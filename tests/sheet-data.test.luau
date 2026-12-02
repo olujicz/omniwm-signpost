@@ -35,6 +35,16 @@ vars["signpost.sheet.2"] = nil
 check("missing chunk", data.assemble(vars) == nil)
 check("nothing published", data.assemble({}) == nil)
 
+-- data.key: cheap identity of the published set, so a broken set isn't re-hashed every render.
+local v1 = { ["signpost.sheet.count"] = "2", ["signpost.sheet.version"] = "9-1", ["signpost.sheet.1"] = "abc", ["signpost.sheet.2"] = "de" }
+local k1 = data.key(v1)
+check("key: stable", data.key(table.clone(v1)) == k1)
+local v2 = table.clone(v1); v2["signpost.sheet.2"] = "def"
+check("key: changes with a chunk", data.key(v2) ~= k1)
+local v3 = table.clone(v1); v3["signpost.sheet.version"] = "9-2"
+check("key: changes with the stamp", data.key(v3) ~= k1)
+check("key: no data", data.key({}) == data.key({}))
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

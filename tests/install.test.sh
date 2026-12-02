@@ -1,0 +1,57 @@
+#!/bin/sh
+# Run: tests/run.sh (or: sh tests/install.test.sh). Installs into throwaway folders only.
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/signpost install.XXXXXX")   # a space in the path on purpose
+trap 'rm -rf "$tmp"' EXIT
+fail=0
+check() { if eval "$2"; then :; else echo "FAIL $1"; fail=1; fi; }
+
+cfg="$tmp/my config"; mkdir -p "$cfg"
+export SIGNPOST_BIN_DIR="$tmp/bin"
+run() { "$here/install.sh" "$@" >"$tmp/out" 2>&1; }
+
+run "$cfg"
+check "copy: config"  '[ -f "$cfg/signpost/setup.luau" ] && [ ! -L "$cfg/signpost" ]'
+check "copy: widget"  '[ -f "$cfg/shell/widgets/signpost/init.luau" ]'
+check "copy: cli"     '[ -x "$tmp/bin/signpost-notice" ]'
+check "copy: no backup when nothing was there" '[ ! -d "$cfg/.backups" ]'
+check "says: init line"   'grep -q "signpost/setup" "$tmp/out"'
+check "says: create shell.luau" 'grep -q "Create shell/shell.luau" "$tmp/out"'
+mkdir -p "$cfg/shell"; printf 'return { profiles = { default = { island = { root = "clock" } } } }\n' > "$cfg/shell/shell.luau"
+run "$cfg"
+check "says: island replaces" 'grep -q "replaces the island" "$tmp/out"'
+
+run "$cfg"; run "$cfg"
+check "same copy twice: no backups" '[ ! -d "$cfg/.backups" ]'
+
+echo "-- changed" >> "$cfg/signpost/setup.luau"
+echo "-- changed" >> "$cfg/shell/widgets/signpost/init.luau"
+run "$cfg"; run "$cfg"
+check "changed copy: backed up once" '[ "$(ls "$cfg/.backups" | wc -l | tr -d " ")" = 1 ]'
+b="$cfg/.backups/$(ls "$cfg/.backups")"
+check "backup mirrors paths" '[ -f "$b/signpost/setup.luau" ] && [ -f "$b/shell/widgets/signpost/init.luau" ]'
+check "fresh copy installed" '! grep -q "changed" "$cfg/signpost/setup.luau"'
+
+# An older install the user never touched: replaced without a backup.
+sum() { find "$1" -type f ! -name .installed | LC_ALL=C sort | while IFS= read -r f; do cat "$f"; done | cksum; }
+rm -rf "$cfg/.backups"
+echo "-- older version" >> "$cfg/signpost/setup.luau"
+sum "$cfg/signpost" > "$cfg/signpost/.installed"
+run "$cfg"
+check "upgrade of untouched install: no backup" '[ ! -d "$cfg/.backups" ]'
+check "upgrade: new copy" '! grep -q "older version" "$cfg/signpost/setup.luau"'
+
+run "$cfg" --link
+check "--link after DIR" '[ -L "$cfg/signpost" ] && [ -L "$cfg/shell/widgets/signpost" ] && [ -L "$tmp/bin/signpost-notice" ]'
+run --link "$cfg"
+check "--link again" '[ -L "$cfg/signpost" ]'
+run "$cfg"
+check "copy over link" '[ -d "$cfg/signpost" ] && [ ! -L "$cfg/signpost" ] && [ -f "$here/config/signpost/setup.luau" ]'
+
+if run --bogus "$cfg"; then echo "FAIL unknown flag accepted"; fail=1; fi
+check "unknown flag: message" 'grep -q "unknown option" "$tmp/out"'
+if run "$tmp/missing"; then echo "FAIL missing dir accepted"; fail=1; fi
+
+[ "$fail" = 0 ] && echo "ok: install"
+exit "$fail"

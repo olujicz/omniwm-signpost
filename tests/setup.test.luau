@@ -1,0 +1,127 @@
+-- Run: tests/run.sh (or: luau tests/setup.test.luau)
+-- setup() against a fake `omniwm`: what each switch registers, and what it cleans up.
+local failures = 0
+local function check(name: string, cond: boolean, got: any?)
+    if not cond then
+        failures += 1
+        print("FAIL " .. name .. (if got ~= nil then ": " .. tostring(got) else ""))
+    end
+end
+
+local calls: { any }
+local stored: { [string]: any }
+local timers: { () -> () }
+local launches: { any }
+
+local function reset(saved: { [string]: any }?)
+    calls, timers, launches = {}, {}, {}
+    stored = saved or {}
+end
+reset()
+
+local fake = {
+    on = function(event: string) table.insert(calls, "on " .. event) end,
+    command = function(name: string) table.insert(calls, "command " .. name) end,
+    keymap = { set = function(chord: string) table.insert(calls, "key " .. chord) end },
+    dispatch = function(...) table.insert(calls, table.concat({ ... }, " ")) end,
+    timer = function(_opts, fn) table.insert(timers, fn) end,
+    launch = function(argv, fn) table.insert(launches, { argv = argv, fn = fn }) end,
+    log = function(...) table.insert(calls, "log " .. table.concat({ ... }, " ")) end,
+    store = {
+        get = function(k: string) return stored[k] end,
+        set = function(k: string, v: any) stored[k] = v end,
+    },
+}
+
+local function has(prefix: string): boolean
+    for _, c in calls do
+        if string.sub(c, 1, #prefix) == prefix then return true end
+    end
+    return false
+end
+
+local settings = { general = { hyperKeyModifiers = "Control+Option+Command" }, hotkeys = {}, appRules = {} }
+
+-- Each test gets a fresh copy of the module (setup refuses a second call per module).
+local core = require("../config/signpost/core")
+local function fresh()
+    return core.make(fake)
+end
+
+local setup = fresh()
+setup({ settings = settings })
+check("both on: notice hook", has("on window.update_state"))
+check("both on: Hyper+I", has("key Control+Option+Command+I"))
+check("both on: Hyper+/", has("key Control+Option+Command+/"))
+check("both on: publish timer", #timers == 1)
+timers[1]()
+check("both on: no app rules, no Spotlight", #launches == 0)
+check("both on: publishes", has("shell set signpost.sheet.count 1"))
+check("both on: remembers chunk count", stored["signpost.sheetChunks"] == 1, stored["signpost.sheetChunks"])
+
+-- Second call: refused, nothing registered twice.
+local before = #calls
+setup({ settings = settings })
+check("second call: refused", has("log signpost: setup() already ran"))
+check("second call: registers nothing", #calls == before + 1, #calls - before)
+
+-- Notices off: no hook, no Hyper+I, no palette looks; the sheet still works.
+reset()
+fresh()({ settings = settings, notices = false })
+check("notices off: no hook", not has("on window.update_state"))
+check("notices off: no Hyper+I", not has("key Control+Option+Command+I"))
+check("notices off: no looks", not has("command Signpost Look"))
+check("notices off: Hyper+/ still bound", has("key Control+Option+Command+/"))
+
+-- Sheet off: no Hyper+/, and the old sheet vars are cleared.
+reset({ ["signpost.sheetChunks"] = 2 })
+fresh()({ settings = settings, cheatSheet = false })
+check("sheet off: no Hyper+/", not has("key Control+Option+Command+/"))
+check("sheet off: Hyper+I still bound", has("key Control+Option+Command+I"))
+check("sheet off: one cleanup timer", #timers == 1)
+timers[1]()
+check("sheet off: chunks unset", has("shell unset signpost.sheet.1") and has("shell unset signpost.sheet.2"))
+check("sheet off: count and version unset", has("shell unset signpost.sheet.count") and has("shell unset signpost.sheet.version"))
+check("sheet off: nothing published", not has("shell set signpost.sheet"))
+
+-- A smaller payload unsets the chunks the last one used.
+reset({ ["signpost.sheetChunks"] = 3 })
+fresh()({ settings = settings })
+timers[1]()
+check("shrink: stale chunks unset", has("shell unset signpost.sheet.2") and has("shell unset signpost.sheet.3"))
+check("shrink: current chunk kept", not has("shell unset signpost.sheet.1"))
+
+-- A key settings.luau already uses is left to settings.luau, and logged.
+reset()
+fresh()({ settings = { hotkeys = { { id = "toggleFloat", binding = "Hyper+I" } } } })
+check("clash: Hyper+I not bound", not has("key Control+Option+Command+I"))
+check("clash: logged", has("log signpost: Hyper+I is already toggleFloat"))
+check("clash: Hyper+/ still bound", has("key Control+Option+Command+/"))
+
+-- Custom keys and a custom Hyper.
+reset()
+fresh()({ settings = settings, hyper = "Control+Option", keys = { windowState = "w", cheatSheet = "." } })
+check("keys: custom window-state key", has("key Control+Option+W"))
+check("keys: custom sheet key", has("key Control+Option+."))
+
+-- Bad options are logged; setup still runs.
+reset()
+fresh()(true :: any)
+check("bad options: logged", has("log signpost: options must be a table"))
+reset()
+fresh()({ settings = settings, hide = "x" })
+check("bad hide: logged, still binds", has("log signpost: hide must be a table") and has("key Control+Option+Command+I"))
+
+-- App rules: Spotlight is asked, and a failed answer still publishes everything.
+reset()
+fresh()({ settings = { workspaces = { { name = "1" } }, appRules = { { bundleId = "com.a", assignToWorkspace = "1" } } } })
+timers[1]()
+check("spotlight: asked", #launches == 1 and launches[1].argv[1] == "/usr/bin/mdfind")
+launches[1].fn({ status = "timed-out", stdout = "", stdoutTruncated = false })
+check("spotlight failed: logged", has("log signpost: couldn't ask Spotlight"))
+check("spotlight failed: still publishes", has("shell set signpost.sheet.count"))
+
+if failures > 0 then
+    error(failures .. " failure(s)")
+end
+print("ok: setup")

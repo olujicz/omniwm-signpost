@@ -81,7 +81,9 @@ local m2 = make(baseData(), { showFloating = false, showWorkspaces = false })
 check("respectsShowWorkspacesAndShowFloating", #m.floating == 0 and #m2.workspaces == 0 and #m2.floating == 0)
 
 m = make({ workspaces = { ws("1") }, floating = { "Calculator" } })
-check("floatingNeedsAVisibleWorkspacesCard", #m.floating == 0)
+check("floatingShowsWithoutWorkspaceApps", list(m.floating) == "Calculator", list(m.floating))
+m = make(baseData(), { showWorkspaces = false })
+check("floatingShowsWithWorkspacesOff", #m.workspaces == 0 and list(m.floating) == "Calculator")
 
 m = make(baseData(), { labels = { ["focus.left"] = "Jump to neighboring window" }, hide = { "move.left" } })
 check("searchMatchesVisibleLabelsAndGroups: blank", search.groups(m, "  \n") == m.groups)

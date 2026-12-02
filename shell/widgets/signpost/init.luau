@@ -223,8 +223,17 @@ local function sheetModel(ctx)
     -- Reassemble (and hash ~7 KB) only when the version stamp changes: render has an 8 ms budget.
     -- Nil while a set is incomplete or mid-publish: keep the last good model then.
     local vars = ctx.data.vars or {}
+    -- A set that didn't assemble (a chunk missing or never sent) is remembered by its cheap key,
+    -- so it isn't joined and hashed again on every render until something changes.
     local stamp = vars["signpost.sheet.version"]
-    local raw = if stamp ~= state.stamp then sheetData.assemble(vars) else nil
+    local raw = nil
+    if stamp ~= state.stamp then
+        local key = sheetData.key(vars)
+        if key ~= state.badKey then
+            raw = sheetData.assemble(vars)
+            state.badKey = if raw then nil else key
+        end
+    end
     if raw and state.rawKey ~= raw then
         state.stamp = stamp
         local ok, data = pcall(json.decode, raw)
@@ -332,6 +341,27 @@ local function noticeLayer(ctx, island)
     return ui.stack{ key = "notice", w = width, h = height, align = "top", build(props) }
 end
 
+-- The sheet tree is rebuilt only when what it shows changes (model, query, size, field), not on
+-- every render while it is open: a big config is ~1000 nodes and render has an 8 ms budget.
+-- The handlers are module-level, so a cached tree never holds stale ones.
+local function sheetView(ctx, w: number, h: number)
+    local state = ctx.state
+    local model = sheetModel(ctx)
+    local query = state.query or ""
+    local inputKey = "q" .. (state.inputSeq or 0)
+    local c = state.viewCache
+    if c and c.model == model and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey then
+        return c.tree
+    end
+    local tree = view.render(model, {
+        w = w, h = h, query = query, inputKey = inputKey,
+        onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
+        onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside,
+    })
+    state.viewCache = { model = model, query = query, w = w, h = h, inputKey = inputKey, tree = tree }
+    return tree
+end
+
 function render(ctx)
     local island = ctx.data.island
     if not island then
@@ -343,12 +373,7 @@ function render(ctx)
     if state.sheet then
         local top = (island.menuBar or 0)
         layers[#layers + 1] = ui.stack{ key = "sheetLayer", w = width, h = height - top, dy = top / 2, align = "center",
-            view.render(sheetModel(ctx), {
-                w = width, h = height - top, query = state.query or "",
-                inputKey = "q" .. (state.inputSeq or 0),
-                onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
-                onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside,
-            }) }
+            sheetView(ctx, width, height - top) }
     end
     -- Notices keep drawing above the sheet.
     local notice = noticeLayer(ctx, island)

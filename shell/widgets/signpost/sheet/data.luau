@@ -28,4 +28,16 @@ function data.assemble(vars: { [string]: string }): string?
     return if data.version(text) == version then text else nil
 end
 
+-- A cheap identity for the published set (stamp, count and chunk sizes), without joining or
+-- hashing it: the widget remembers a set that failed to assemble and skips it until it changes.
+function data.key(vars: { [string]: string }): string
+    local count = tonumber(vars["signpost.sheet.count"] or "") or 0
+    local parts = { vars["signpost.sheet.version"] or "", tostring(count) }
+    for i = 1, count do
+        local part = vars["signpost.sheet." .. i]
+        table.insert(parts, if part then tostring(#part) else "-")
+    end
+    return table.concat(parts, "|")
+end
+
 return data

@@ -25,16 +25,61 @@ export type Prefs = { hide: { string }, labels: { [string]: string }, showWorksp
 local DEFAULT_HYPER = "Control+Option+Command"
 local SWITCHER_DEFAULTS = { { "commandTab", "activeWorkspace", "Command+Tab" }, { "optionTab", "allWorkspaces", "Option+Tab" } }
 
--- Shortcuts setup.luau binds itself (not in settings.luau hotkeys): bound as hyper + key there,
--- listed on the sheet from here, so the two can't disagree.
-cheatsheet.keys = {
-    { id = "signpost.windowState", key = "I", binding = "Hyper+I" },
-    { id = "signpost.cheatSheet", key = "/", binding = "Hyper+Slash" },
+-- What OmniWM calls a key in a binding: "/" is "Slash", "i" is "I"; named keys stay.
+local KEY_NAMES: { [string]: string } = {
+    ["/"] = "Slash", [";"] = "Semicolon", [","] = "Comma", ["."] = "Period", ["`"] = "Grave",
+    ["-"] = "Minus", ["="] = "Equal", ["'"] = "Quote", ["["] = "LeftBracket", ["]"] = "RightBracket",
+    ["\\"] = "Backslash",
 }
+function cheatsheet.keyName(key: string): string
+    return KEY_NAMES[key] or (if #key == 1 then string.upper(key) else key)
+end
+
+export type SignpostKey = { id: string, key: string, binding: string }
+
+-- Shortcuts Signpost binds itself (not in settings.luau hotkeys): bound as hyper + key by
+-- setup, listed on the sheet from here, so the two can't disagree. `keys` overrides the keys.
+function cheatsheet.signpostKeys(keys: { windowState: string?, cheatSheet: string? }?): { SignpostKey }
+    local out: { SignpostKey } = {}
+    for _, d in { { "signpost.windowState", "windowState", "I" }, { "signpost.cheatSheet", "cheatSheet", "/" } } do
+        local key = (keys and (keys :: any)[d[2]]) or d[3]
+        if #key == 1 then key = string.upper(key) end
+        table.insert(out, { id = d[1], key = key, binding = "Hyper+" .. cheatsheet.keyName(key) })
+    end
+    return out
+end
+cheatsheet.keys = cheatsheet.signpostKeys(nil)
 
 -- The keymap chord for a Signpost key: "Control+Option+Command" + "I".
 function cheatsheet.chord(hyper: string, key: string): string
     return hyper .. "+" .. key
+end
+
+-- The settings.luau hotkey already on `binding` ("Hyper+I"), if any. Bindings there may spell
+-- Hyper out as its modifiers, in any case.
+function cheatsheet.clash(settings: any, hyper: string, binding: string): string?
+    local function norm(b: string): string
+        b = string.lower(b)
+        local h = string.lower(hyper) .. "+"
+        if string.sub(b, 1, #h) == h then b = "hyper+" .. string.sub(b, #h + 1) end
+        return b
+    end
+    local want = norm(binding)
+    for _, h in settings.hotkeys or {} do
+        if type(h.binding) == "string" and type(h.id) == "string" and norm(h.binding) == want then
+            return h.id
+        end
+    end
+    return nil
+end
+
+-- Shell var names of chunks a shorter payload no longer uses (old count -> new count).
+function cheatsheet.staleVars(count: number, previous: number?): { string }
+    local out: { string } = {}
+    for i = count + 1, previous or count do
+        table.insert(out, "signpost.sheet." .. i)
+    end
+    return out
 end
 
 -- App-rule keys that narrow a rule to some of an app's windows.
@@ -149,7 +194,7 @@ function cheatsheet.model(settings: any, extra: any?): Model
     for _, r in settings.appRules or {} do
         if type(r.bundleId) ~= "string" or r.bundleId == "" then continue end
         local target = r.assignToWorkspace and byName[r.assignToWorkspace]
-        if installed and not installed[r.bundleId] then continue end
+        if installed and not installed[string.lower(r.bundleId)] then continue end
         if target then
             appendOnce(target.apps, r.bundleId)
         end
@@ -172,19 +217,20 @@ function cheatsheet.appIds(settings: any): { string }
     return out
 end
 
--- A Spotlight query matching apps with these bundle ids (for mdfind). Ids that aren't plain
+-- A Spotlight query matching apps with these bundle ids, ignoring case (the "c" suffix; mdfind). Ids that aren't plain
 -- bundle ids are skipped, so nothing can break out of the quotes. Nil when none are left.
 function cheatsheet.spotlightQuery(ids: { string }): string?
     local parts: { string } = {}
     for _, id in ids do
         if string.match(id, "^[A-Za-z0-9._-]+$") then
-            table.insert(parts, 'kMDItemCFBundleIdentifier == "' .. id .. '"')
+            table.insert(parts, 'kMDItemCFBundleIdentifier == "' .. id .. '"c')
         end
     end
     return if #parts > 0 then table.concat(parts, " || ") else nil
 end
 
--- The bundle ids in `mdfind -attr kMDItemCFBundleIdentifier` output. Nil when it found none,
+-- The bundle ids in `mdfind -attr kMDItemCFBundleIdentifier` output, lower-cased (bundle ids
+-- don't depend on case; app rules may spell them differently). Nil when it found none,
 -- which means "unknown" (Spotlight off or still indexing), not "nothing installed".
 function cheatsheet.installedFrom(stdout: string): { [string]: boolean }?
     local set: { [string]: boolean } = {}
@@ -192,7 +238,7 @@ function cheatsheet.installedFrom(stdout: string): { [string]: boolean }?
     for line in string.gmatch(stdout, "[^\n]+") do
         local id = string.match(line, "kMDItemCFBundleIdentifier = ([A-Za-z0-9._-]+)%s*$")
         if id then
-            set[id] = true
+            set[string.lower(id)] = true
             any = true
         end
     end

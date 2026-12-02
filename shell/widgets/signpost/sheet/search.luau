@@ -37,7 +37,7 @@ function search.make(data: any, options: any): Model
     return {
         groups = groups.build(hotkeys, data.modeKeys or {}, withHotkey(options, data.sheetHotkey), data.hyper),
         workspaces = workspaces,
-        floating = if options.showFloating ~= false and #workspaces > 0 then data.floating or {} else {},
+        floating = if options.showFloating ~= false then data.floating or {} else {},
         hyperGlyphs = groups.modifierGlyphs(data.hyper or "Control+Option+Command"),
     }
 end

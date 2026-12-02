@@ -157,19 +157,52 @@ m = cheatsheet.model(appSettings, {})
 check("installed unknown: keep all", #m.workspaces[1].apps == 2 and #m.floating == 2)
 
 check("spotlight query", cheatsheet.spotlightQuery({ "com.a", "com.b" })
-    == 'kMDItemCFBundleIdentifier == "com.a" || kMDItemCFBundleIdentifier == "com.b"',
+    == 'kMDItemCFBundleIdentifier == "com.a"c || kMDItemCFBundleIdentifier == "com.b"c',
     cheatsheet.spotlightQuery({ "com.a", "com.b" }))
 check("spotlight query skips unsafe ids", cheatsheet.spotlightQuery({ 'x" || y', "a\\b", "com.ok" })
-    == 'kMDItemCFBundleIdentifier == "com.ok"', cheatsheet.spotlightQuery({ 'x" || y', "com.ok" }))
+    == 'kMDItemCFBundleIdentifier == "com.ok"c', cheatsheet.spotlightQuery({ 'x" || y', "com.ok" }))
 check("spotlight query: nothing to ask", cheatsheet.spotlightQuery({}) == nil)
 
 local out = "/Applications/Safari.app   kMDItemCFBundleIdentifier = com.apple.Safari\n"
     .. "/Applications/My App = x.app   kMDItemCFBundleIdentifier = com.my.app\n"
     .. "/Applications/Odd.app   kMDItemCFBundleIdentifier = (null)\n"
 local set = cheatsheet.installedFrom(out)
-check("installedFrom: ids", set ~= nil and set["com.apple.Safari"] == true and set["com.my.app"] == true)
+check("installedFrom: ids", set ~= nil and set["com.apple.safari"] == true and set["com.my.app"] == true)
 check("installedFrom: skips (null)", set ~= nil and set["(null)"] == nil)
 check("installedFrom: nothing found means unknown", cheatsheet.installedFrom("") == nil)
+
+-- Key names and Signpost's own keys.
+check("keyName: slash", cheatsheet.keyName("/") == "Slash")
+check("keyName: letter upper-cased", cheatsheet.keyName("i") == "I")
+check("keyName: named key kept", cheatsheet.keyName("Space") == "Space")
+local ks = cheatsheet.signpostKeys(nil)
+check("signpostKeys: defaults", #ks == 2 and ks[1].key == "I" and ks[1].binding == "Hyper+I" and ks[2].binding == "Hyper+Slash")
+ks = cheatsheet.signpostKeys({ windowState = "w" })
+check("signpostKeys: custom", ks[1].key == "W" and ks[1].binding == "Hyper+W" and ks[2].key == "/")
+
+-- Clashes with settings.luau hotkeys, written as Hyper+ or as the Hyper modifiers.
+local clashSettings = { hotkeys = {
+    { id = "a", binding = "Hyper+I" },
+    { id = "b", binding = "control+option+command+slash" },
+    { id = "c", binding = "Unassigned" },
+} }
+check("clash: Hyper form", cheatsheet.clash(clashSettings, "Control+Option+Command", "Hyper+I") == "a")
+check("clash: modifier form, any case", cheatsheet.clash(clashSettings, "Control+Option+Command", "Hyper+Slash") == "b")
+check("clash: none", cheatsheet.clash(clashSettings, "Control+Option+Command", "Hyper+W") == nil)
+check("clash: no hotkeys", cheatsheet.clash({}, "Control+Option+Command", "Hyper+I") == nil)
+
+-- Bundle ids match without regard to case (Spotlight query and filter).
+check("spotlight query ignores case", string.find(cheatsheet.spotlightQuery({ "com.a" }) or "", '"com.a"c', 1, true) ~= nil,
+    cheatsheet.spotlightQuery({ "com.a" }))
+local upper = { workspaces = { { name = "1" } }, appRules = { { bundleId = "COM.A", assignToWorkspace = "1" } } }
+local found = cheatsheet.installedFrom("/x.app   kMDItemCFBundleIdentifier = com.a\n")
+m = cheatsheet.model(upper, { installed = found })
+check("installed: case-insensitive", #m.workspaces[1].apps == 1)
+
+-- Shell vars left over from a bigger payload.
+check("staleVars: tail", table.concat(cheatsheet.staleVars(3, 5), ",") == "signpost.sheet.4,signpost.sheet.5")
+check("staleVars: none", #cheatsheet.staleVars(3, 3) == 0 and #cheatsheet.staleVars(3, nil) == 0)
+check("staleVars: all", table.concat(cheatsheet.staleVars(0, 1), ",") == "signpost.sheet.1")
 
 if failures > 0 then
     error(failures .. " test(s) failed")

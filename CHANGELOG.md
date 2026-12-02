@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 (2026-12-02)
+
+- `keys` option to change Hyper+I and Hyper+/; a key `settings.luau` already binds is left to it and logged.
+- Wrong option types are logged and replaced by their defaults instead of stopping init.luau; a second `setup()` call is refused.
+- Cheat sheet: columns balanced by height, the panel fits its content, apps that aren't installed are left out (bundle ids match in any case), and "Always floating" shows even without workspace apps.
+- Leftover sheet data is cleared when the sheet shrinks or is switched off.
+- Faster sheet: the view is rebuilt only when it changes, and an incomplete data set isn't re-read on every render.
+- `install.sh`: `--link` for development (anywhere on the line), unknown options rejected, backups only of copies you changed (mirroring their paths), a PATH note, and a complete `shell.luau` when there is none.
+
 ## 0.1.0 (2026-12-02)
 
 - First release: window notices (tiled/floating, Hyper+I) and the Hyper+/ cheat sheet, each behind a switch in `setup()`.

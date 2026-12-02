@@ -1,0 +1,52 @@
+-- Run: tests/run.sh (or: luau tests/options.test.luau)
+-- setup() options: wrong types are dropped with a message, never an error that stops init.luau.
+local options = require("../config/signpost/options")
+
+local failures = 0
+local function check(name: string, cond: boolean, got: any?)
+    if not cond then
+        failures += 1
+        print("FAIL " .. name .. (if got ~= nil then ": " .. tostring(got) else ""))
+    end
+end
+
+local o, problems = options.normalize(nil)
+check("nil: defaults", o.notices == true and o.cheatSheet == true and #problems == 0)
+
+o, problems = options.normalize(true)
+check("not a table: defaults + problem", o.notices == true and #problems == 1, problems[1])
+
+o, problems = options.normalize({ notices = false, cheatSheet = false })
+check("switches off", o.notices == false and o.cheatSheet == false and #problems == 0)
+
+o, problems = options.normalize({ notices = "no" })
+check("bad switch: default kept", o.notices == true and #problems == 1, problems[1])
+
+o, problems = options.normalize({ hide = "x" })
+check("hide string: dropped", o.hide == nil and #problems == 1)
+o, problems = options.normalize({ hide = { "a", 3 } })
+check("hide list: bad entry dropped", o.hide ~= nil and #o.hide == 1 and o.hide[1] == "a" and #problems == 1)
+
+o, problems = options.normalize({ labels = { a = "b", c = 1 } })
+check("labels: bad entry dropped", o.labels ~= nil and o.labels.a == "b" and o.labels.c == nil and #problems == 1)
+
+o, problems = options.normalize({ hyper = {} })
+check("hyper: must be a string", o.hyper == nil and #problems == 1)
+
+o, problems = options.normalize({ keys = { windowState = "W", cheatSheet = 5, other = "x" } })
+check("keys: good kept, bad dropped", o.keys ~= nil and o.keys.windowState == "W" and o.keys.cheatSheet == nil and #problems == 2,
+    table.concat(problems, " | "))
+
+o, problems = options.normalize({ showWorkspaces = 1 })
+check("showWorkspaces: must be boolean", o.showWorkspaces == nil and #problems == 1)
+
+o, problems = options.normalize({ settings = "x" })
+check("settings: must be a table", o.settings == nil and #problems == 1)
+
+o, problems = options.normalize({ fooBar = 1 })
+check("unknown option reported", #problems == 1 and string.find(problems[1], "fooBar", 1, true) ~= nil, problems[1])
+
+if failures > 0 then
+    error(failures .. " failure(s)")
+end
+print("ok: options")

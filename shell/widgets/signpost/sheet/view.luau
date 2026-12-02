@@ -131,10 +131,14 @@ local function workspacesCard(model, w: number)
         end
     end
     if #model.floating > 0 then
-        table.insert(lines, ui.text{ key = "floating", text = "Always floating", size = 12.5, color = MUTED, align = "leading" })
+        -- Without workspace rows the card is just this list, under its own title.
+        if #model.workspaces > 0 then
+            table.insert(lines, ui.text{ key = "floating", text = "Always floating", size = 12.5, color = MUTED, align = "leading" })
+        end
         iconRows(model.floating, inner, 0, "f", lines)
     end
-    return card("Workspaces", lines, "card-workspaces", w), #lines
+    local title = if #model.workspaces > 0 then "Workspaces" else "Always floating"
+    return card(title, lines, "card-workspaces", w), #lines
 end
 
 function view.render(model, env)
