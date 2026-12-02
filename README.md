@@ -56,6 +56,7 @@ The palette also gets "Signpost Look: …" commands.
 ## Develop
 
 ```sh
+./install.sh --link   # config points at this checkout: edit, then Reload Config
 tests/run.sh          # needs luau (mise exec luau@0.748)
 ```
 
