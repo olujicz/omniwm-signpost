@@ -1,0 +1,142 @@
+-- Run: tests/run.sh (or: luau tests/cheatsheet.test.luau)
+-- Ported from ~/Projects/tilecue/Tests/TileCueCoreTests/OmniWMSettingsTests.swift (Luau tables
+-- instead of TOML; apps are bundle ids, since the sheet shows their icons).
+local cheatsheet = require("../config/signpost/cheatsheet")
+
+local failures = 0
+local function check(name: string, cond: boolean, got: any?)
+    if not cond then
+        failures += 1
+        print("FAIL " .. name .. (if got ~= nil then ": " .. tostring(got) else ""))
+    end
+end
+
+local function same(a: any, b: any): boolean
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in a do
+        if not same(v, b[k]) then return false end
+    end
+    for k in b do
+        if a[k] == nil then return false end
+    end
+    return true
+end
+
+local m = cheatsheet.model({})
+check("emptyFileGivesDefaults", m.hyper == "Control+Option+Command" and #m.hotkeys == 0 and #m.switcher == 0
+    and #m.modeKeys == 0 and #m.workspaces == 0 and #m.floating == 0)
+
+m = cheatsheet.model({ general = { hyperKeyModifiers = "Control+Option" } })
+check("reads hyper", m.hyper == "Control+Option", m.hyper)
+
+m = cheatsheet.model({ hotkeys = {
+    { binding = "Hyper+S", id = "toggleScratchpad.1" },
+    { binding = "Unassigned", id = "toggleScratchpad.2" },
+    { id = "noBinding" },
+} })
+check("skipsUnassignedAndIncompleteHotkeys", same(m.hotkeys, { { id = "toggleScratchpad.1", binding = "Hyper+S" } }))
+
+m = cheatsheet.model({ hotkeys = {
+    { binding = "Hyper+Minus", id = "resizeContainerPrimarySpan.shrink", modeKey = "H" },
+    { binding = "Unassigned", id = "cycleSizeBackward", modeKey = "Shift+R" },
+    { binding = "Hyper+B", id = "balanceSizes" },
+} })
+check("readsModeKeysEvenWithoutBinding: modeKeys", same(m.modeKeys, {
+    { id = "resizeContainerPrimarySpan.shrink", binding = "H" },
+    { id = "cycleSizeBackward", binding = "Shift+R" },
+}))
+check("readsModeKeysEvenWithoutBinding: hotkeys", #m.hotkeys == 2 and m.hotkeys[1].id == "resizeContainerPrimarySpan.shrink"
+    and m.hotkeys[2].id == "balanceSizes")
+
+m = cheatsheet.model({ windowSwitcher = { enabled = true, commandTab = "remembered", optionTab = "disabled" } })
+check("windowSwitcherShortcutsFollowItsSettings", same(m.switcher, { { id = "windowSwitcher.remembered", binding = "Command+Tab" } })
+    and #m.hotkeys == 0)
+
+m = cheatsheet.model({ windowSwitcher = { enabled = true } })
+check("windowSwitcherDefaults", same(m.switcher, {
+    { id = "windowSwitcher.activeWorkspace", binding = "Command+Tab" },
+    { id = "windowSwitcher.allWorkspaces", binding = "Option+Tab" },
+}))
+m = cheatsheet.model({ windowSwitcher = { commandTab = "allWorkspaces" } })
+check("windowSwitcherDisabled", #m.switcher == 0)
+
+-- parsesFixture (workspaces part), with bundle ids for apps.
+m = cheatsheet.model({
+    workspaces = {
+        { name = "1", displayName = "Code",
+            monitorAssignment = { type = "specificDisplay", output = { name = "Built-in Retina Display" } } },
+        { name = "2", monitorAssignment = { type = "main" } },
+        { name = "3" },
+    },
+    appRules = {
+        { bundleId = "com.example.editor", assignToWorkspace = "1" },
+        { bundleId = "com.example.terminal", assignToWorkspace = "1" },
+        { bundleId = "com.example.editor", assignToWorkspace = "1", minWidth = 800 },
+        { bundleId = "com.example.browser", assignToWorkspace = "2" },
+        { bundleId = "com.apple.calculator", layout = "float" },
+        { bundleId = "com.example.gone", assignToWorkspace = "9" },
+    },
+})
+check("parsesFixture: workspaces", same(m.workspaces, {
+    { name = "1", displayName = "Code", display = "Built-in Retina Display", apps = { "com.example.editor", "com.example.terminal" } },
+    { name = "2", displayName = "", display = "main", apps = { "com.example.browser" } },
+    { name = "3", displayName = "", display = "", apps = {} },
+}))
+check("parsesFixture: floating", same(m.floating, { "com.apple.calculator" }))
+
+m = cheatsheet.model({ appRules = {
+    { bundleId = "a", layout = "float" }, { bundleId = "a", layout = "float", titleSubstring = "x" },
+} })
+check("listsEachFloatingAppOnce", same(m.floating, { "a" }))
+
+local p = cheatsheet.payload({ hotkeys = { { binding = "Hyper+S", id = "a" } } })
+check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"}],"hyper":"Control+Option+Command","modeKeys":[],"prefs":{"hide":[],"labels":[],"showFloating":true,"showWorkspaces":true},"switcher":[],"workspaces":[]}', p)
+
+-- Float rules (TileCue's floatRules): only a rule that floats every window, and isn't contested by
+-- another layout for the same app, lists the app as always floating.
+m = cheatsheet.model({ appRules = {
+    { bundleId = "com.apple.finder", layout = "float", titleRegex = " Info$" },
+    { bundleId = "mixed", layout = "float" }, { bundleId = "mixed", layout = "tile", axSubrole = "AXStandardWindow" },
+    { bundleId = "calc", layout = "float" },
+} })
+check("narrowedOrContestedFloatRulesMayApply", same(m.floating, { "calc" }), table.concat(m.floating, ","))
+local all, some = cheatsheet.floatRules({
+    { bundleId = "com.apple.finder", layout = "float", titleSubstring = "Info" },
+    { bundleId = "calc", layout = "float" },
+})
+check("floatRules", all.calc == true and all["com.apple.finder"] == nil and some["com.apple.finder"] == true)
+
+-- Shortcuts that init.luau binds itself (Hyper+I, Hyper+/) are listed from the same definitions.
+m = cheatsheet.model({}, { hotkeys = { { id = "signpost.windowState", binding = "Hyper+I" } }, sheetHotkey = "Hyper+Slash" })
+check("extra hotkeys listed", #m.hotkeys == 1 and m.hotkeys[1].id == "signpost.windowState" and m.sheetHotkey == "Hyper+Slash")
+check("signpost keys", #cheatsheet.keys == 2 and cheatsheet.keys[1].key == "I" and cheatsheet.keys[2].binding == "Hyper+Slash")
+check("chord from hyper", cheatsheet.chord("Control+Option", "I") == "Control+Option+I")
+
+-- Sheet prefs from setup(): only well-typed values, defaults otherwise.
+local prefs = cheatsheet.prefs({ hide = { "toggleOverview", 3 }, labels = { a = "Alpha", b = 2 }, showFloating = false })
+check("prefs", same(prefs, { hide = { "toggleOverview" }, labels = { a = "Alpha" }, showWorkspaces = true, showFloating = false }))
+check("prefs default", same(cheatsheet.prefs(nil), { hide = {}, labels = {}, showWorkspaces = true, showFloating = true }))
+m = cheatsheet.model({}, { prefs = { hide = { "x" } } })
+check("prefs in the model", m.prefs ~= nil and m.prefs.hide[1] == "x")
+
+-- Publishing: chunks of at most `size` bytes, never splitting a UTF-8 character, that join back.
+local text = string.rep("ab·", 3000) -- "·" is 2 bytes
+local chunks = cheatsheet.chunks(text, 4000)
+check("chunks: sizes", #chunks >= 3)
+local okSizes, okUtf8 = true, true
+for _, c in chunks do
+    if #c > 4000 then okSizes = false end
+    if utf8.len(c) == nil then okUtf8 = false end
+end
+check("chunks: at most size", okSizes)
+check("chunks: valid UTF-8", okUtf8)
+check("chunks: join back", table.concat(chunks) == text)
+check("chunks: empty text", #cheatsheet.chunks("", 4000) == 1 and cheatsheet.chunks("", 4000)[1] == "")
+
+check("version: ASCII stamp", string.match(cheatsheet.version("a·b"), "^%d+%-%x+$") ~= nil, cheatsheet.version("a·b"))
+check("version: changes with payload", cheatsheet.version("ab") ~= cheatsheet.version("ba"))
+
+if failures > 0 then
+    error(failures .. " test(s) failed")
+end
+print("ok: cheatsheet")

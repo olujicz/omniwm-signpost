@@ -1,0 +1,215 @@
+--!nonstrict
+-- The cheat sheet panel (in the Signpost island). Pure layout: init.luau owns the
+-- state and passes handlers in `env`.
+--   env = { w, h, query, inputKey, onChange, onCancel, onKey, onOutside }
+
+local entries = require("./entries")
+
+local view = {}
+
+local TEXT = "#f2f2f4"
+local MUTED = "#a7a9b2"
+local ACCENT = "#ffb340"
+local CAP_FILL = "#ffffff1f"
+local CARD_FILL = "#ffffff08"
+local CARD_BORDER = "#ffffff0f"
+
+local function cap(text: string, key: string)
+    local label = if text == "Hyper" then "✦" else text
+    return ui.box{ key = key, h = 20, pad = 5, radius = 5, fill = CAP_FILL, center = true,
+        ui.text{ text = label, size = 12, weight = "semibold", color = if text == "Hyper" then ACCENT else TEXT } }
+end
+
+-- Key caps for modifiers plus key ("1–9" and "H/J/K/L" stay one cap).
+local function caps(modifiers, key: string?, prefix: string)
+    local row = { key = prefix, gap = 3 }
+    for i, m in modifiers do
+        row[#row + 1] = cap(m, prefix .. "m" .. i)
+    end
+    if key and key ~= "" then
+        row[#row + 1] = cap(key, prefix .. "k")
+    end
+    return ui.row(row)
+end
+
+local function line(key: string, keysEl, action: string, indent: number?, muted: boolean?)
+    return ui.row{ key = key, gap = 10, align = "leading",
+        ui.box{ key = "indent", w = indent or 0, h = 1 },
+        keysEl,
+        ui.text{ key = "action", text = action, size = 12.5, color = if muted then MUTED else TEXT, lines = 1 },
+    }
+end
+
+local function splitKeys(s: string)
+    local out = {}
+    for token in string.gmatch(s, "[^ ]+") do
+        table.insert(out, token)
+    end
+    return out
+end
+
+local function entryLines(entry, i: number, out)
+    local k = "e" .. i
+    if entry.kind == "shortcut" then
+        local r = entry.row
+        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c"), r.action))
+        if entry.shifted then
+            local s = entry.shifted
+            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc"), s.action, 0, true))
+        end
+    elseif entry.kind == "pair" then
+        local keysEl = ui.row{ key = k .. "c", gap = 3,
+            caps(splitKeys(entry.modifiers), nil, k .. "cm"),
+            cap(entry.next, k .. "n"),
+            ui.text{ text = "/", size = 11, color = MUTED },
+            cap(entry.previous, k .. "p") }
+        table.insert(out, line(k, keysEl, entry.action))
+    elseif entry.kind == "family" then
+        local head = ui.row{ key = k .. "c", gap = 3, caps(splitKeys(entry.modifiers), nil, k .. "cm"),
+            if entry.modifiers ~= "" then ui.text{ text = "+", size = 11, color = MUTED } else nil }
+        table.insert(out, line(k, head, entry.name))
+        for j, m in entry.members do
+            table.insert(out, line(k .. "m" .. j, caps(m.modifiers, m.key, k .. "m" .. j .. "c"), m.action, 14))
+        end
+    end
+end
+
+local function card(title: string, lines, key: string, w: number)
+    local col = { key = key, w = w, gap = 6, pad = 14, radius = 14, fill = CARD_FILL, border = CARD_BORDER, borderWidth = 1, center = false,
+        ui.text{ key = "title", text = title, size = 13, weight = "bold", color = ACCENT, align = "leading" } }
+    for _, l in lines do
+        col[#col + 1] = l
+    end
+    return ui.column(col)
+end
+
+local ICON = 18
+local ICON_STEP = 22
+
+local function icon(app: string, key: string)
+    return ui.icon{ key = key, app = app, w = ICON, h = ICON, placeholder = "app.dashed", help = app }
+end
+
+-- App icons in rows that fit `width`, each row indented by `indent`; appended to `out`.
+local function iconRows(apps, width: number, indent: number, key: string, out)
+    local per = math.max(1, math.floor((width - indent) / ICON_STEP))
+    local rows = {}
+    for j, app in apps do
+        local r = rows[#rows]
+        if (j - 1) % per == 0 then
+            r = { key = key .. j, gap = ICON_STEP - ICON, align = "leading", ui.box{ key = "indent", w = indent, h = 1 } }
+            rows[#rows + 1] = r
+        end
+        r[#r + 1] = icon(app, "a" .. j)
+    end
+    for _, r in rows do
+        table.insert(out, ui.row(r))
+    end
+end
+
+local function workspacesCard(model, w: number)
+    local inner = w - 24
+    local lines = {}
+    for i, ws in model.workspaces do
+        local head = { key = "w" .. i, gap = 8, align = "leading",
+            cap(ws.name, "name"),
+            ui.text{ key = "label", text = if ws.displayName ~= "" then ws.displayName else "Workspace " .. ws.name,
+                size = 12.5, color = TEXT, lines = 1 } }
+        if ws.display ~= "" then
+            head[#head + 1] = ui.text{ key = "display", text = ws.display, size = 11, color = MUTED, lines = 1 }
+        end
+        local inlineFit = math.floor((inner - 190) / ICON_STEP)
+        if #ws.apps <= inlineFit then
+            for j, app in ws.apps do
+                head[#head + 1] = icon(app, "a" .. j)
+            end
+            table.insert(lines, ui.row(head))
+        else
+            table.insert(lines, ui.row(head))
+            iconRows(ws.apps, inner, 30, "w" .. i .. "i", lines)
+        end
+    end
+    if #model.floating > 0 then
+        table.insert(lines, ui.text{ key = "floating", text = "Always floating", size = 12.5, color = MUTED, align = "leading" })
+        iconRows(model.floating, inner, 0, "f", lines)
+    end
+    return card("Workspaces", lines, "card-workspaces", w)
+end
+
+function view.render(model, env)
+    local narrow = env.w < 1440
+    local panelW = math.floor(env.w * (if narrow then 0.95 else 0.75))
+    local panelH = math.floor(env.h * 0.94)
+    local columns = if narrow then 2 else 3
+    local colW = math.floor((panelW - 40 - (columns - 1) * 14) / columns)
+
+    -- Cards go to the shortest column, in group order.
+    local cols, heights = {}, {}
+    for c = 1, columns do
+        cols[c] = { key = "col" .. c, gap = 14, w = colW, center = false }
+        heights[c] = 0
+    end
+    local function place(el, rows: number)
+        local best = 1
+        for c = 2, columns do
+            if heights[c] < heights[best] then best = c end
+        end
+        local col = cols[best]
+        col[#col + 1] = el
+        heights[best] += rows + 2
+    end
+    for g, group in model.groups do
+        local lines = {}
+        for i, entry in entries.make(group.rows) do
+            entryLines(entry, i, lines)
+        end
+        place(card(group.title, lines, "card" .. g .. group.title, colW), #lines)
+    end
+    if #model.workspaces > 0 or #model.floating > 0 then
+        place(workspacesCard(model, colW), #model.workspaces * 2 + math.ceil(#model.floating / 8))
+    end
+
+    local body
+    if #model.groups == 0 and #model.workspaces == 0 and #model.floating == 0 then
+        body = ui.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
+            else "No cheat-sheet data yet", size = 14, color = MUTED }
+    else
+        local row = { key = "cols", gap = 14, center = false }
+        for c = 1, columns do
+            row[#row + 1] = ui.column(cols[c])
+        end
+        body = ui.row(row)
+    end
+
+    -- Search: one rounded field with the glass inside, no system focus ring; Hyper as a badge.
+    local search = ui.row{ key = "search", h = 40, gap = 10, pad = 12, radius = 12, grow = 1,
+        fill = "#ffffff10", border = "#ffffff1f", borderWidth = 1,
+        ui.symbol{ key = "glass", name = "magnifyingglass", size = 14, weight = "medium", color = MUTED },
+        ui.input{ key = env.inputKey, placeholder = "Search shortcuts, keys or apps",
+            -- multiline: the editor behind it draws no system focus ring (the one-line field
+            -- does, and the shell can't turn it off). A typed Return is removed by init.luau,
+            -- which remounts the field with `text` (the shell applies it only when not editing).
+            text = env.query, multiline = true, wrap = false, focus = true, focusRing = false,
+            size = 15, color = TEXT, grow = 1, h = 24,
+            onChange = env.onChange, onCancel = env.onCancel },
+        ui.box{ key = "esc", h = 20, pad = 6, radius = 5, fill = "#ffffff14", center = true,
+            ui.text{ text = "esc", size = 11, weight = "medium", color = MUTED } },
+    }
+    local hyper = ui.row{ key = "hyper", h = 40, gap = 6, pad = 12, radius = 12, fill = ACCENT .. "1f",
+        ui.text{ text = "✦ Hyper", size = 13, weight = "semibold", color = ACCENT },
+        ui.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = ACCENT .. "cc" } }
+    local header = ui.row{ key = "header", gap = 10, w = panelW - 40, search, hyper }
+
+    return ui.column{ key = "sheet", w = panelW, maxHeight = panelH, gap = 16, pad = 20, radius = 24,
+        align = "center", material = "popover", fill = "#101114eb",
+        border = "#ffffff12", borderWidth = 0.5,
+        shadow = "#00000099", shadowRadius = 30, shadowOffset = { x = 0, y = 10 },
+        appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = 0.1 } },
+        exit = { opacity = 0, scale = 0.98, animate = 0.15 },
+        focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
+        header,
+        ui.column{ key = "scroll", w = panelW - 40, h = panelH - 90, scroll = true, center = false, body },
+    }
+end
+
+return view

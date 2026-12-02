@@ -1,0 +1,52 @@
+#!/bin/sh
+# Show a Signpost notice in the OmniWM island (shell/widgets/signpost).
+# Usage: signpost-notice [--] <title> [--text s] [--detail s] [--bundle id] [--symbol name]
+#                   [--accent c] [--look l] [--seconds n] [--display name]
+# The widget checks the values; a bad one shows nothing and is logged by OmniWM.
+set -eu
+
+usage() {
+    echo "usage: signpost-notice [--] <title> [--text s] [--detail s] [--bundle id] [--symbol name] [--accent c] [--look l] [--seconds n] [--display name]" >&2
+    exit 2
+}
+
+[ $# -ge 1 ] || usage
+case "$1" in
+    --) shift; [ $# -ge 1 ] || usage ;;   # signpost-notice -- "-3 tests failed"
+    -*) usage ;;
+esac
+title=$1
+shift
+
+json=$(jq -cn --arg title "$title" '{title: $title}')
+while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] || usage
+    key=${1#--}
+    value=$2
+    shift 2
+    case "$key" in
+        look)
+            case "$value" in
+                pill|glass|banner|chip|hud) ;;
+                *) echo "signpost-notice: unknown look: $value (pill, glass, banner, chip, hud)" >&2; exit 2 ;;
+            esac
+            json=$(printf '%s' "$json" | jq -c --arg v "$value" '.look = $v') ;;
+        accent)
+            case "$value" in
+                blue|amber|green|red|purple|gray) ;;
+                \#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
+                *) echo "signpost-notice: unknown accent: $value (blue, amber, green, red, purple, gray or #rrggbb)" >&2; exit 2 ;;
+            esac
+            json=$(printf '%s' "$json" | jq -c --arg v "$value" '.accent = $v') ;;
+        text|detail|bundle|symbol|display)
+            json=$(printf '%s' "$json" | jq -c --arg k "$key" --arg v "$value" '.[$k] = $v') ;;
+        seconds)
+            case "$value" in
+                ''|*[!0-9.]*|*.*.*|.) echo "signpost-notice: seconds must be a number" >&2; exit 2 ;;
+            esac
+            json=$(printf '%s' "$json" | jq -c --argjson v "$value" '.seconds = $v') ;;
+        *) echo "signpost-notice: unknown option --$key" >&2; usage ;;
+    esac
+done
+
+exec omniwmctl shell trigger signpost show "$json"

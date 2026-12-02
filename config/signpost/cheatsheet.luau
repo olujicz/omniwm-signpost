@@ -1,0 +1,196 @@
+--!strict
+-- Cheat-sheet data from settings.luau, published to the Signpost island (shell/widgets/signpost/sheet).
+-- Same rules as TileCue's OmniWMSettings.swift; apps are bundle ids (the sheet shows icons).
+-- Tested by tests/cheatsheet.test.luau.
+
+local json = require("./json")
+
+local cheatsheet = {}
+
+export type Binding = { id: string, binding: string }
+export type Workspace = { name: string, displayName: string, display: string, apps: { string } }
+export type Model = {
+    hyper: string,
+    hotkeys: { Binding },
+    switcher: { Binding },
+    modeKeys: { Binding },
+    workspaces: { Workspace },
+    floating: { string },
+    sheetHotkey: string?,
+    prefs: Prefs?,
+}
+-- The sheet's own options, set in setup() and carried to the widget in the payload.
+export type Prefs = { hide: { string }, labels: { [string]: string }, showWorkspaces: boolean, showFloating: boolean }
+
+local DEFAULT_HYPER = "Control+Option+Command"
+local SWITCHER_DEFAULTS = { { "commandTab", "activeWorkspace", "Command+Tab" }, { "optionTab", "allWorkspaces", "Option+Tab" } }
+
+-- Shortcuts setup.luau binds itself (not in settings.luau hotkeys): bound as hyper + key there,
+-- listed on the sheet from here, so the two can't disagree.
+cheatsheet.keys = {
+    { id = "signpost.windowState", key = "I", binding = "Hyper+I" },
+    { id = "signpost.cheatSheet", key = "/", binding = "Hyper+Slash" },
+}
+
+-- The keymap chord for a Signpost key: "Control+Option+Command" + "I".
+function cheatsheet.chord(hyper: string, key: string): string
+    return hyper .. "+" .. key
+end
+
+-- App-rule keys that narrow a rule to some of an app's windows.
+local MATCHERS = { "titleRegex", "titleSubstring", "titleContains", "titlePrefix", "appNameSubstring", "axRole", "axSubrole" }
+
+-- Bundle ids whose float rule covers every window (`all`), and those whose rule may not (`some`):
+-- it matches on a title or AX role, or another rule for the app sets its own layout.
+function cheatsheet.floatRules(rules: { any }?): ({ [string]: boolean }, { [string]: boolean })
+    local all: { [string]: boolean }, some: { [string]: boolean }, other: { [string]: boolean } = {}, {}, {}
+    for _, r in rules or {} do
+        local id, layout = r.bundleId, r.layout
+        if type(id) ~= "string" or id == "" or type(layout) ~= "string" then continue end
+        if layout ~= "float" then
+            other[id] = true
+        else
+            local narrowed = false
+            for _, key in MATCHERS do
+                if r[key] ~= nil and r[key] ~= "" then narrowed = true end
+            end
+            if narrowed then some[id] = true else all[id] = true end
+        end
+    end
+    for id in all do
+        if other[id] then
+            all[id] = nil
+            some[id] = true
+        end
+    end
+    return all, some
+end
+
+-- Only well-typed prefs reach the widget: hide = {id}, labels = {id = text}, two booleans.
+function cheatsheet.prefs(raw: any): Prefs
+    local out: Prefs = { hide = {}, labels = {}, showWorkspaces = true, showFloating = true }
+    if type(raw) ~= "table" then return out end
+    for _, id in (if type(raw.hide) == "table" then raw.hide else {}) do
+        if type(id) == "string" then table.insert(out.hide, id) end
+    end
+    for id, text in (if type(raw.labels) == "table" then raw.labels else {}) do
+        if type(id) == "string" and type(text) == "string" then out.labels[id] = text end
+    end
+    if raw.showWorkspaces == false then out.showWorkspaces = false end
+    if raw.showFloating == false then out.showFloating = false end
+    return out
+end
+
+local function present(s: any): boolean
+    return type(s) == "string" and s ~= "" and s ~= "Unassigned"
+end
+
+local function appendOnce(list: { string }, value: string)
+    if not table.find(list, value) then
+        table.insert(list, value)
+    end
+end
+
+-- `extra`: { hotkeys = {Binding}, sheetHotkey = string, prefs = table } from setup.luau.
+function cheatsheet.model(settings: any, extra: any?): Model
+    local m: Model = {
+        hyper = (settings.general and settings.general.hyperKeyModifiers) or DEFAULT_HYPER,
+        hotkeys = {},
+        switcher = {},
+        modeKeys = {},
+        workspaces = {},
+        floating = {},
+        sheetHotkey = extra and extra.sheetHotkey,
+        prefs = cheatsheet.prefs(extra and extra.prefs),
+    }
+
+    for _, h in settings.hotkeys or {} do
+        if type(h.id) ~= "string" then continue end
+        if present(h.binding) then
+            table.insert(m.hotkeys, { id = h.id, binding = h.binding })
+        end
+        if present(h.modeKey) then
+            table.insert(m.modeKeys, { id = h.id, binding = h.modeKey })
+        end
+    end
+
+    for _, h in (extra and extra.hotkeys) or {} do
+        table.insert(m.hotkeys, { id = h.id, binding = h.binding })
+    end
+
+    local ws = settings.windowSwitcher
+    if ws and ws.enabled == true then
+        for _, d in SWITCHER_DEFAULTS do
+            local scope = ws[d[1]] or d[2]
+            if scope ~= "disabled" then
+                table.insert(m.switcher, { id = "windowSwitcher." .. scope, binding = d[3] })
+            end
+        end
+    end
+
+    local byName: { [string]: Workspace } = {}
+    for _, w in settings.workspaces or {} do
+        if type(w.name) ~= "string" then continue end
+        local a = w.monitorAssignment
+        local display = ""
+        if a and a.type == "specificDisplay" then
+            display = (a.output and a.output.name) or ""
+        elseif a and type(a.type) == "string" then
+            display = a.type
+        end
+        local entry: Workspace = { name = w.name, displayName = w.displayName or "", display = display, apps = {} }
+        table.insert(m.workspaces, entry)
+        byName[w.name] = entry
+    end
+
+    local floatsAll = cheatsheet.floatRules(settings.appRules)
+    for _, r in settings.appRules or {} do
+        if type(r.bundleId) ~= "string" or r.bundleId == "" then continue end
+        local target = r.assignToWorkspace and byName[r.assignToWorkspace]
+        if target then
+            appendOnce(target.apps, r.bundleId)
+        end
+        if r.layout == "float" and floatsAll[r.bundleId] then
+            appendOnce(m.floating, r.bundleId)
+        end
+    end
+
+    return m
+end
+
+function cheatsheet.payload(settings: any, extra: any?): string
+    return json.encode(cheatsheet.model(settings, extra))
+end
+
+-- Split `text` into pieces of at most `size` bytes, never inside a UTF-8 character.
+-- Shell vars hold at most 4096 bytes each (Task 1 of the cheat-sheet plan).
+function cheatsheet.chunks(text: string, size: number): { string }
+    local out: { string } = {}
+    local i = 1
+    while i <= #text do
+        local j = math.min(i + size - 1, #text)
+        -- Back off while the next byte is a continuation byte (10xxxxxx).
+        while j < #text and j > i do
+            local b = string.byte(text, j + 1)
+            if b < 0x80 or b >= 0xC0 then break end
+            j -= 1
+        end
+        table.insert(out, string.sub(text, i, j))
+        i = j + 1
+    end
+    if #out == 0 then
+        table.insert(out, "")
+    end
+    return out
+end
+
+-- A short stamp that changes when the payload does (length + checksum), ASCII only.
+function cheatsheet.version(text: string): string
+    local h = 0
+    for i = 1, #text do
+        h = (h * 31 + string.byte(text, i)) % 2147483647
+    end
+    return string.format("%d-%x", #text, h)
+end
+
+return cheatsheet

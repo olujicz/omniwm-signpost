@@ -1,0 +1,357 @@
+--!nonstrict
+-- Island root: short notices under the menu bar, the shell version of TileCue's notices.
+-- Driven by triggers (any tool, init.luau or the signpost-notice command):
+--   omniwmctl shell trigger signpost show '<json>'   fields: title (required), text, detail, bundle,
+--                                               symbol, accent, look, seconds, display
+--   omniwmctl shell trigger signpost look <pill|glass|banner|chip|hud>   default look, kept across restarts
+--   omniwmctl shell trigger signpost hide
+--   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau)
+-- Without `display` a notice shows on the focused display only. With windowX/Y/W/H (display
+-- top-left points; init.luau sends them) it sits at the bottom of that window, else at the top.
+-- The island envelope covers the whole display (shell.luau); empty areas pass clicks through.
+
+local message = require("@self/message")
+local search = require("@self/sheet/search")
+local view = require("@self/sheet/view")
+local sheetData = require("@self/sheet/data")
+
+local MOTION = { response = 0.34, bounce = 0.18 }
+local SOFT = { response = 0.42, bounce = 0.08 }
+local TEXT = "#f2f2f4"
+local MUTED = "#a7a9b2"
+local DEFAULT_SYMBOL = "bell.fill"
+local WINDOW_INSET = 28 -- gap between a window notice and the window's bottom edge
+
+local function hide(ctx)
+    local state = ctx.state
+    if state.timer then
+        state.timer:cancel()
+        state.timer = nil
+    end
+    state.notice = nil
+end
+
+-- The notice looks build with U: plain `ui`, or (for notices on a window) constructors that mark
+-- every node decorative, so the notice never takes the clicks meant for the window under it.
+local DECORATIVE = setmetatable({}, { __index = function(_, name)
+    local make = ui[name]
+    return function(props)
+        props.decorative = true
+        return make(props)
+    end
+end })
+local U = ui
+
+local function icon(m, size: number)
+    if not m.bundle then return nil end
+    return U.icon{ key = "icon", app = m.bundle, w = size, h = size, placeholder = "app.dashed" }
+end
+
+local function muted(text: string, size: number, maxWidth: number)
+    if text == "" then return nil end
+    return U.text{ key = "detail", text = text, size = size, color = MUTED, maxWidth = maxWidth }
+end
+
+local function body(text: string, size: number, weight: string, maxWidth: number)
+    if text == "" then return nil end
+    return U.text{ key = "text", text = text, size = size, weight = weight, color = TEXT, maxWidth = maxWidth }
+end
+
+-- Append the non-nil items of `items` to `t` (nil holes would end the child list).
+local function push(t, ...)
+    for i = 1, select("#", ...) do
+        local v = select(i, ...)
+        if v ~= nil then t[#t + 1] = v end
+    end
+    return t
+end
+
+-- Each look returns a constructor and its props; render places it under the menu bar.
+local LOOKS = {}
+
+-- Dark capsule with an accent outline.
+function LOOKS.pill(m)
+    return U.row, push({
+        key = "pill", h = 44, gap = 10, pad = 12, radius = 22,
+        material = "popover", fill = "#121317d9", border = m.accent, borderWidth = 1.5,
+        shadow = "#00000066", shadowRadius = 18, shadowOffset = { x = 0, y = 6 },
+        appear = { opacity = 0, dy = -14, scale = 0.92, animate = MOTION },
+        exit = { opacity = 0, dy = -10, animate = 0.16 },
+    }, icon(m, 26),
+        U.symbol{ key = "symbol", name = m.symbol, size = 15, weight = "semibold", color = m.accent },
+        U.text{ key = "label", text = m.title, size = 14, weight = "bold", color = m.accent },
+        body(m.text, 14, "medium", 200),
+        muted(m.detail, 12, 220))
+end
+
+-- Frosted glass, no outline, coloured glow; the title sits in a tinted badge.
+function LOOKS.glass(m)
+    return U.row, push({
+        key = "glass", h = 50, gap = 12, pad = 10, radius = 25,
+        material = "glass", fill = "#ffffff10",
+        shadow = m.accent .. "73", shadowRadius = 26, shadowOffset = { x = 0, y = 4 },
+        appear = { opacity = 0, scale = 0.85, dy = -6, animate = MOTION },
+        exit = { opacity = 0, scale = 0.94, animate = 0.18 },
+    }, icon(m, 30),
+        U.row{ key = "badge", h = 28, gap = 6, pad = 10, radius = 14, fill = m.accent .. "33",
+            U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
+            U.text{ text = m.title, size = 13, weight = "bold", color = m.accent } },
+        body(m.text, 15, "semibold", 200),
+        muted(m.detail, 12, 200),
+        U.box{ key = "end", w = 2, h = 1 })
+end
+
+-- Notification-style card: accent bar, big icon, two lines.
+function LOOKS.banner(m)
+    local subtitle = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
+        else if m.text ~= "" then m.text else m.detail
+    local lines = push({ key = "lines", gap = 3, align = "leading",
+        U.row{ gap = 6,
+            U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
+            U.text{ text = m.title, size = 15, weight = "bold", color = m.accent } },
+    }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = TEXT, maxWidth = 320 } else nil)
+    return U.row, push({
+        key = "banner", h = 64, gap = 12, pad = 12, radius = 16, fill = "#16171bf0",
+        border = "#ffffff14", borderWidth = 1,
+        shadow = "#00000080", shadowRadius = 22, shadowOffset = { x = 0, y = 8 },
+        appear = { opacity = 0, dy = -24, animate = SOFT },
+        exit = { opacity = 0, dy = -18, animate = 0.18 },
+        U.box{ key = "bar", w = 4, h = 40, radius = 2, fill = m.accent },
+    }, icon(m, 38), U.column(lines))
+end
+
+-- Small and quiet: a dot and one line of text.
+function LOOKS.chip(m)
+    local line = if m.text ~= "" then m.title .. " · " .. m.text else m.title
+    if m.detail ~= "" then line ..= " · " .. m.detail end
+    return U.row, {
+        key = "chip", h = 28, gap = 7, pad = 10, radius = 14, fill = "#000000b3",
+        appear = { opacity = 0, scale = 0.9, animate = MOTION },
+        exit = { opacity = 0, animate = 0.14 },
+        U.box{ key = "dot", w = 8, h = 8, radius = 4, fill = m.accent },
+        U.text{ key = "text", text = line, size = 12, weight = "semibold", color = TEXT, maxWidth = 360 },
+    }
+end
+
+-- Big square HUD, like the macOS volume overlay.
+function LOOKS.hud(m)
+    local mark = if m.bundle
+        then U.stack{ key = "mark", w = 52, h = 52,
+            icon(m, 46),
+            U.stack{ w = 22, h = 22, radius = 11, fill = m.accent, align = "bottomTrailing",
+                U.symbol{ name = m.symbol, size = 11, weight = "bold", color = "#ffffff" } } }
+        else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = m.accent }
+    return U.column, push({
+        key = "hud", w = 200, h = 150, gap = 6, pad = 12, radius = 22, align = "center",
+        material = "popover", fill = "#121317e6",
+        shadow = "#00000080", shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
+        appear = { opacity = 0, scale = 0.8, animate = MOTION },
+        exit = { opacity = 0, scale = 0.9, animate = 0.18 },
+        mark,
+        U.text{ key = "label", text = m.title, size = 16, weight = "bold", color = m.accent },
+    }, body(m.text, 12, "regular", 166), muted(m.detail, 11, 166))
+end
+
+local function savedLook(): string
+    local look = omniwm.store.get("look")
+    if type(look) == "string" and message.isLook(look) then return look end
+    return "pill"
+end
+
+-- The globally focused workspace's id (its raw name), to find the bar that holds it.
+local function focusedWorkspace(ctx): string?
+    for _, w in ctx.data.workspaces or {} do
+        if w.focused then return w.id end
+    end
+    return nil
+end
+
+local function show(ctx, raw: string)
+    local notice, err = message.parse(raw, json.decode)
+    if not notice then
+        omniwm.log("signpost: " .. tostring(err))
+        return
+    end
+    local island = ctx.data.island
+    if not island then return end
+    local bar = ctx.data.bar
+    if not message.isTarget(notice, island.display, bar and bar.workspaces, focusedWorkspace(ctx),
+        bar and bar.monitorId) then return end
+    local state = ctx.state
+    hide(ctx)
+    state.seq = (state.seq or 0) + 1
+    state.notice = notice
+    local seq = state.seq
+    state.timer = omniwm.after(notice.seconds, function()
+        if state.seq == seq then
+            state.timer = nil
+            state.notice = nil
+        end
+    end)
+end
+
+-- Cheat sheet ---------------------------------------------------------------------------
+
+local function closeSheet(ctx)
+    local state = ctx.state
+    state.sheet = false
+    state.query = ""
+end
+
+-- Only the focused display's instance opens; every other display closes its sheet.
+local function sheet(ctx, value: string?)
+    local action, display = message.sheetCommand(value)
+    local island = ctx.data.island
+    local bar = ctx.data.bar
+    -- A hidden island (fullscreen app) doesn't open: the sheet would pop up later, unasked.
+    local here = island ~= nil and island.visible ~= false and message.isTarget({ display = display } :: any,
+        island.display, bar and bar.workspaces, focusedWorkspace(ctx), bar and bar.monitorId)
+    local open = if action == "close" then false
+        elseif action == "open" then here
+        else here and not ctx.state.sheet
+    if open then
+        ctx.state.sheet = true
+        ctx.state.query = ""
+    else
+        closeSheet(ctx)
+    end
+end
+
+-- The model is rebuilt only when the payload or the query changes.
+local function sheetModel(ctx)
+    local state = ctx.state
+    -- Reassemble (and hash ~7 KB) only when the version stamp changes: render has an 8 ms budget.
+    -- Nil while a set is incomplete or mid-publish: keep the last good model then.
+    local vars = ctx.data.vars or {}
+    local stamp = vars["signpost.sheet.version"]
+    local raw = if stamp ~= state.stamp then sheetData.assemble(vars) else nil
+    if raw and state.rawKey ~= raw then
+        state.stamp = stamp
+        local ok, data = pcall(json.decode, raw)
+        if ok and type(data) == "table" then
+            state.rawKey = raw
+            state.base = search.make(data, if type(data.prefs) == "table" then data.prefs else {})
+            state.filterKey = nil
+        else
+            omniwm.log("signpost: cheat-sheet data: " .. tostring(data))
+        end
+    end
+    if not state.base then
+        state.base = search.make({}, {})
+        state.filterKey = nil
+    end
+    local query = state.query or ""
+    if state.filterKey ~= query then
+        state.filterKey = query
+        state.filtered = search.filter(state.base, query)
+    end
+    return state.filtered
+end
+
+-- Esc clears a non-empty query, else closes.
+local function escape(ctx)
+    local state = ctx.state
+    if (state.query or "") ~= "" then
+        state.query = ""
+        state.inputSeq = (state.inputSeq or 0) + 1 -- a fresh field, so the text really clears
+    else
+        closeSheet(ctx)
+    end
+end
+
+local SHEET_ENV = {
+    onChange = function(ctx, e)
+        local text = e.text or ""
+        -- The field is multiline (no focus ring); Return must not add a line. Strip it and
+        -- remount the field with the clean text, since the shell won't change a field being edited.
+        if string.find(text, "[\r\n]") then
+            text = string.gsub(text, "[\r\n]", "")
+            ctx.state.inputSeq = (ctx.state.inputSeq or 0) + 1
+        end
+        ctx.state.query = text
+    end,
+    onCancel = function(ctx) escape(ctx) end,
+    onKey = function(ctx, e)
+        if e.key == "escape" then escape(ctx) end
+    end,
+    onOutside = function(ctx) closeSheet(ctx) end,
+}
+
+function trigger(ctx, event)
+    if event.source == "host" then return end
+    if event.name == "show" then
+        show(ctx, event.value or "")
+    elseif event.name == "look" then
+        local look = event.value or ""
+        if message.isLook(look) then
+            omniwm.store.set("look", look)
+        else
+            omniwm.log("signpost: unknown look: " .. look)
+        end
+    elseif event.name == "hide" then
+        hide(ctx)
+    elseif event.name == "sheet" then
+        sheet(ctx, event.value)
+    end
+end
+
+-- Card heights of the looks, to check a window notice fits inside the window.
+local LOOK_HEIGHT = { pill = 44, glass = 50, banner = 64, chip = 28, hud = 150 }
+
+local function noticeLayer(ctx, island)
+    local width, height = island.size.w, island.size.h
+    local notice = ctx.state.notice
+    if not notice then return nil end
+    local m = {
+        title = notice.title, text = notice.text, detail = notice.detail, bundle = notice.bundle,
+        symbol = notice.symbol or DEFAULT_SYMBOL, accent = notice.accent,
+    }
+    local look = notice.look or savedLook()
+    local top = (island.menuBar or 0) + 8
+    -- At the window: bottom centre, inside the part of the window on this display; at the top of
+    -- the display when the card wouldn't fit there (window mostly off-screen or too short).
+    local place = notice.window and message.windowPlacement(notice.window, width, height, top,
+        LOOK_HEIGHT[look] or 64, WINDOW_INSET)
+    U = if place then DECORATIVE else ui
+    local build, props = LOOKS[look](m)
+    U = ui
+    -- A new key per notice, so a repeat of the same notice animates in again.
+    props.key = props.key .. ctx.state.seq
+    if place then
+        -- Decorative: clicks go to the window under the notice. A child's own `align` places it
+        -- in its parent (as in focus-ribbon).
+        props.align = "bottom"
+        props.dy = -WINDOW_INSET
+        return ui.stack{ key = "notice", w = width, h = height, align = "topLeading",
+            ui.stack{ key = "window", w = place.w, h = place.h, dx = place.x, dy = place.y, align = "topLeading",
+                build(props) } }
+    end
+    props.onClick = function(next) hide(next) end
+    props.align = "top"
+    props.dy = top
+    return ui.stack{ key = "notice", w = width, h = height, align = "top", build(props) }
+end
+
+function render(ctx)
+    local island = ctx.data.island
+    if not island then
+        return ui.box{ w = 0, h = 0 }
+    end
+    local width, height = island.size.w, island.size.h
+    local state = ctx.state
+    local layers = { w = width, h = height, align = "center" }
+    if state.sheet then
+        local top = (island.menuBar or 0)
+        layers[#layers + 1] = ui.stack{ key = "sheetLayer", w = width, h = height - top, dy = top / 2, align = "center",
+            view.render(sheetModel(ctx), {
+                w = width, h = height - top, query = state.query or "",
+                inputKey = "q" .. (state.inputSeq or 0),
+                onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
+                onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside,
+            }) }
+    end
+    -- Notices keep drawing above the sheet.
+    local notice = noticeLayer(ctx, island)
+    if notice then layers[#layers + 1] = notice end
+    return ui.stack(layers)
+end

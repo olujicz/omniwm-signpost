@@ -1,0 +1,99 @@
+--!strict
+-- Float/tile notices for the Signpost island widget (shell/widgets/signpost).
+-- Pure helpers used by setup.luau; tested by tests/notice.test.luau.
+
+local json = require("./json")
+local cheatsheet = require("./cheatsheet")
+
+local notices = {}
+
+-- "2" and "display:2" name the same display; window rows use the first, bars the second.
+local function displayId(id: any): string
+    local s = tostring(id)
+    return if string.sub(s, 1, 8) == "display:" then s else "display:" .. s
+end
+
+notices.displayId = displayId
+
+-- The display OmniWM calls current ("display:N"), from a context that read "monitors".
+function notices.currentDisplay(e: any): string?
+    for _, m in e.monitors or {} do
+        if m.current then return displayId(m.id) end
+    end
+    return nil
+end
+
+-- Why a window is in its current mode, plus the workspace it is on.
+function notices.describe(e: any, w: any): string
+    local parts: { string } = {}
+    if w.floating then
+        if w.scratchpad then
+            table.insert(parts, "scratchpad " .. tostring(w.scratchpadSlot or ""))
+        elseif w.manualOverride == "force-float" then
+            table.insert(parts, "you toggled it")
+        else
+            local all, some = cheatsheet.floatRules(e.rules)
+            table.insert(parts, if all[w.bundleId] then "app rule"
+                elseif some[w.bundleId] then "app rule (some windows) or OmniWM's guess"
+                else "OmniWM's guess")
+        end
+    elseif w.column then
+        local columns = 0
+        for _, o in e.windows or {} do
+            if o.workspace == w.workspace and o.column and not o.floating then
+                columns = math.max(columns, o.column)
+            end
+        end
+        table.insert(parts, "column " .. w.column .. " of " .. columns)
+    end
+    for _, ws in e.workspaces or {} do
+        if ws.name == w.workspace then
+            table.insert(parts, ws.displayName or ws.name)
+            break
+        end
+    end
+    return table.concat(parts, " · ")
+end
+
+-- Flat JSON object with sorted keys (kept as an alias; see json.luau).
+notices.encode = json.encode
+
+-- The notice for window `id`, or nil when the event has no such window.
+function notices.noticeFor(e: any, id: string?): string?
+    if not id or not e.windows then return nil end
+    local w: any = nil
+    for _, row in e.windows do
+        if row.id == id then
+            w = row
+            break
+        end
+    end
+    if not w then return nil end
+    local notice: { [string]: string | number } = {
+        title = if w.floating then "Floating" else "Tiled",
+        text = w.app or w.bundleId or "Window",
+        detail = notices.describe(e, w),
+        symbol = if w.floating then "macwindow.on.rectangle" else "rectangle.split.3x1",
+        accent = if w.floating then "amber" else "blue",
+    }
+    if w.bundleId then notice.bundle = w.bundleId end
+    -- The monitor id, not its name: names repeat on identical monitors (the widget matches bar.monitorId).
+    -- Window rows give the bare number ("2"); bar.monitorId is "display:2".
+    if w.monitor then notice.display = displayId(w.monitor) end
+    -- Window position in the display's top-left points, for a notice at the window.
+    -- OmniWM frames are Cocoa global (y up); the island draws from the display's top-left.
+    local f = w.frame
+    for _, m in e.monitors or {} do
+        local mf = m.frame
+        if f and mf and w.monitor and displayId(m.id) == displayId(w.monitor) then
+            notice.windowX = f.x - mf.x
+            notice.windowY = (mf.y + mf.height) - (f.y + f.height)
+            notice.windowW = f.width
+            notice.windowH = f.height
+            break
+        end
+    end
+    return notices.encode(notice)
+end
+
+return notices

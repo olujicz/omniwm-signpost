@@ -1,0 +1,118 @@
+-- Run: tests/run.sh (or: luau tests/message.test.luau)
+local message = require("../shell/widgets/signpost/message")
+
+local failures = 0
+local function check(name: string, cond: boolean)
+    if not cond then
+        failures += 1
+        print("FAIL " .. name)
+    end
+end
+
+-- The shell injects json.decode; here raw strings map to fixed tables.
+local FIXTURES: { [string]: any } = {}
+local count = 0
+local function fixture(t: any): string
+    count += 1
+    local key = "fixture" .. count
+    FIXTURES[key] = t
+    return key
+end
+local function decode(raw: string): (any, string?)
+    local t = FIXTURES[raw]
+    if t == nil then return nil, "invalid JSON" end
+    return t, nil
+end
+
+local function parse(t: any)
+    return message.parse(fixture(t), decode)
+end
+
+local n, err = parse({ title = "Built" })
+check("defaults: ok", n ~= nil and err == nil)
+check("defaults: seconds", n and n.seconds == 1.8)
+check("defaults: accent", n and n.accent == "#0a84ff")
+check("defaults: text", n and n.text == "" and n.detail == "")
+check("defaults: look", n and n.look == nil)
+
+n = parse({ title = "a", accent = "amber" })
+check("accent amber", n and n.accent == "#ffb340")
+n = parse({ title = "a", accent = "#12ab34" })
+check("accent hex", n and n.accent == "#12ab34")
+n, err = parse({ title = "a", accent = "pink" })
+check("accent unknown", n == nil and err == "unknown accent: pink")
+
+n = parse({ title = "a", seconds = 0.1 })
+check("seconds low clamp", n and n.seconds == 0.5)
+n = parse({ title = "a", seconds = 99 })
+check("seconds high clamp", n and n.seconds == 10)
+n, err = parse({ title = "a", seconds = "abc" })
+check("seconds not a number", n == nil and err ~= nil)
+
+n = parse({ title = "a", look = "hud" })
+check("look hud", n and n.look == "hud")
+n, err = parse({ title = "a", look = "neon" })
+check("look unknown", n == nil and err == "unknown look: neon")
+
+n, err = parse({})
+check("title missing", n == nil and err == "title is required")
+n, err = parse({ title = "" })
+check("title empty", n == nil and err == "title is required")
+
+n, err = message.parse(string.rep("x", 4097), decode)
+check("too large", n == nil and err == "notice too large")
+n, err = message.parse("{not json", decode)
+check("bad json", n == nil and err ~= nil)
+n, err = message.parse("[1]", function() return { 1 }, nil end)
+check("not an object", n == nil and err ~= nil)
+
+n = parse({ title = "a", foo = "bar", bundle = "com.apple.Safari", symbol = "star", display = "DELL" })
+check("unknown field ignored", n ~= nil)
+check("optional fields kept", n and n.bundle == "com.apple.Safari" and n.symbol == "star" and n.display == "DELL")
+
+n = parse({ title = "a", bundle = "", display = "" })
+check("empty optionals become nil", n and n.bundle == nil and n.display == nil)
+
+-- Window anchor: all four numbers give notice.window; anything less is ignored.
+n = parse({ title = "a", windowX = 10, windowY = 33, windowW = 800, windowH = 600 })
+check("window anchor", n and n.window and n.window.x == 10 and n.window.y == 33 and n.window.w == 800 and n.window.h == 600)
+n = parse({ title = "a", windowX = 10, windowY = 33 })
+check("partial window anchor ignored", n and n.window == nil)
+n = parse({ title = "a" })
+check("no window anchor", n and n.window == nil)
+
+-- Which island instance shows a notice: the named display (id or name), else the one whose bar
+-- holds the focused workspace, matched by id (the raw name; display names can repeat).
+local phl = { display = "PHL", workspaces = { { id = "2", name = "🌐", focused = false }, { id = "3", name = "🤖", focused = true } } }
+local dell = { display = "DELL", workspaces = { { id = "1", name = "🤖", focused = true } } }
+local focused = "3"
+check("target: named display", message.isTarget({ display = "DELL" } :: any, dell.display, dell.workspaces, focused))
+check("target: named other display", not message.isTarget({ display = "DELL" } :: any, phl.display, phl.workspaces, focused))
+check("target: focused display", message.isTarget({} :: any, phl.display, phl.workspaces, focused))
+check("target: same display name on the other bar", not message.isTarget({} :: any, dell.display, dell.workspaces, focused))
+check("target: by id", message.isTarget({ display = "display:2" } :: any, "LG", nil, focused, "display:2"))
+check("target: same name, other id", not message.isTarget({ display = "display:2" } :: any, "LG", nil, focused, "display:3"))
+check("target: by id without a workspace bar", message.isTarget({ display = "display:3" } :: any, "PHL", {}, focused, "display:3"))
+check("target: no bar data", not message.isTarget({} :: any, "PHL", nil, focused))
+
+-- `sheet` trigger values: "<action>" or "<action> <display id>".
+local action, display = message.sheetCommand("toggle display:3")
+check("sheet command with display", action == "toggle" and display == "display:3")
+action, display = message.sheetCommand("close")
+check("sheet command alone", action == "close" and display == nil)
+action = message.sheetCommand("")
+check("sheet command default", action == "toggle")
+
+-- A window notice sits inside the visible part of the window, `inset` above its bottom edge;
+-- nil (show it at the top instead) when the card wouldn't fit there.
+local place = message.windowPlacement({ x = 100, y = 50, w = 800, h = 600 }, 1920, 1080, 33, 44, 28)
+check("window placement", place and place.x == 100 and place.y == 50 and place.w == 800 and place.h == 600)
+check("window mostly above the display", message.windowPlacement({ x = 0, y = -500, w = 800, h = 550 }, 1920, 1080, 33, 150, 28) == nil)
+check("window off the display", message.windowPlacement({ x = 2000, y = 0, w = 800, h = 600 }, 1920, 1080, 33, 44, 28) == nil)
+place = message.windowPlacement({ x = -100, y = 600, w = 800, h = 900 }, 1920, 1080, 33, 44, 28)
+check("window clipped to the display", place and place.x == 0 and place.y == 600 and place.w == 700 and place.h == 480)
+
+if failures > 0 then
+    error(failures .. " test(s) failed")
+end
+print("ok: message")

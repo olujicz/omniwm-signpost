@@ -1,0 +1,80 @@
+-- Run: tests/run.sh (or: luau tests/notice.test.luau)
+local notices = require("../config/signpost/notice")
+
+local failures = 0
+local function check(name: string, cond: boolean, got: any?)
+    if not cond then
+        failures += 1
+        print("FAIL " .. name .. (if got ~= nil then ": " .. tostring(got) else ""))
+    end
+end
+
+local function lookups(windows): any
+    return {
+        windows = windows,
+        workspaces = { { name = "2", displayName = "Code" }, { name = "3" } },
+        -- Cocoa global frames (y up), as OmniWM reports them: display 2 sits above display 1.
+        monitors = {
+            { id = "1", name = "PHL", frame = { x = 0, y = 0, width = 1920, height = 1080 } },
+            { id = "2", name = "ANMITE", frame = { x = 1920, y = 1080, width = 1600, height = 900 } },
+        },
+        rules = {
+            { bundleId = "com.apple.calculator", layout = "float" },
+            { bundleId = "com.example.dialogs", layout = "float", titleRegex = "Preferences" },
+        },
+    }
+end
+
+local finder = { id = "w1", bundleId = "com.apple.finder", app = "Finder", workspace = "2", monitor = "2", -- live rows use the bare number
+    frame = { x = 1923, y = 1083, width = 1594, height = 863 },
+    floating = true, manualOverride = "force-float" }
+local calc = { id = "w2", bundleId = "com.apple.calculator", app = "Calculator", workspace = "3", monitor = "display:1",
+    floating = true }
+local other = { id = "w3", bundleId = "com.example.x", app = "X", workspace = "3", floating = true }
+local tiledA = { id = "t1", bundleId = "a", app = "A", workspace = "2", floating = false, column = 1 }
+local tiledB = { id = "t2", bundleId = "b", app = "B", workspace = "2", floating = false, column = 2 }
+local tiledC = { id = "t3", bundleId = "c", app = "C", workspace = "2", floating = false, column = 3 }
+local pad = { id = "s1", bundleId = "s", app = "S", workspace = "2", floating = true, scratchpad = true, scratchpadSlot = 4 }
+local dialog = { id = "w4", bundleId = "com.example.dialogs", app = "D", workspace = "3", floating = true }
+local e = lookups({ finder, calc, other, tiledA, tiledB, tiledC, pad, dialog })
+
+check("current display: none", notices.currentDisplay(e) == nil)
+check("current display", notices.currentDisplay({ monitors = { { id = "1" }, { id = "2", current = true } } }) == "display:2")
+local d = notices.describe(e, finder)
+check("describe force-float", d == "you toggled it · Code", d)
+d = notices.describe(e, calc)
+check("describe app rule", d == "app rule · 3", d)
+d = notices.describe(e, dialog)
+check("describe narrowed rule", d == "app rule (some windows) or OmniWM's guess · 3", d)
+d = notices.describe(e, other)
+check("describe guess", d == "OmniWM's guess · 3", d)
+d = notices.describe(e, tiledB)
+check("describe column", d == "column 2 of 3 · Code", d)
+d = notices.describe(e, pad)
+check("describe scratchpad", d == "scratchpad 4 · Code", d)
+
+local j = notices.encode({ title = 'a"b\\c' })
+check("encode escapes", j == '{"title":"a\\"b\\\\c"}', j)
+j = notices.encode({ title = "line\nbreak\t" })
+check("encode control chars", j == '{"title":"line\\nbreak\\t"}', j)
+j = notices.encode({ title = "✅ ok" })
+check("encode emoji", j == '{"title":"✅ ok"}', j)
+j = notices.encode({ title = "a · b \u{85} 🤖" })
+check("encode keeps UTF-8 bytes 0x80-0x9f", j == '{"title":"a · b \u{85} 🤖"}', j)
+j = notices.encode({ seconds = 2.5, a = "x" })
+check("encode sorted keys and numbers", j == '{"a":"x","seconds":2.5}', j)
+
+check("noticeFor unknown id", notices.noticeFor(e, "nope") == nil)
+check("noticeFor nil id", notices.noticeFor(e, nil) == nil)
+j = notices.noticeFor(e, "w1")
+check("noticeFor floating", j == '{"accent":"amber","bundle":"com.apple.finder","detail":"you toggled it · Code",'
+    .. '"display":"display:2","symbol":"macwindow.on.rectangle","text":"Finder","title":"Floating",'
+    .. '"windowH":863,"windowW":1594,"windowX":3,"windowY":34}', j)
+j = notices.noticeFor(e, "t2")
+check("noticeFor tiled without monitor", j == '{"accent":"blue","bundle":"b","detail":"column 2 of 3 · Code",'
+    .. '"symbol":"rectangle.split.3x1","text":"B","title":"Tiled"}', j)
+
+if failures > 0 then
+    error(failures .. " test(s) failed")
+end
+print("ok: notice")
