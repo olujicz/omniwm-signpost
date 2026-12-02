@@ -6,6 +6,7 @@
 --   omniwmctl shell trigger signpost look <pill|glass|banner|chip|hud>   default look, kept across restarts
 --   omniwmctl shell trigger signpost hide
 --   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau)
+--   omniwmctl shell trigger signpost mode <name> [display]       keyboard mode (setup.luau sends it)
 -- Without `display` a notice shows on the focused display only. With windowX/Y/W/H (display
 -- top-left points; init.luau sends them) it sits at the bottom of that window, else at the top.
 -- The island envelope covers the whole display (shell.luau); empty areas pass clicks through.
@@ -14,6 +15,7 @@ local message = require("@self/message")
 local search = require("@self/sheet/search")
 local view = require("@self/sheet/view")
 local sheetData = require("@self/sheet/data")
+local mode = require("@self/mode")
 
 local MOTION = { response = 0.34, bounce = 0.18 }
 local SOFT = { response = 0.42, bounce = 0.08 }
@@ -239,7 +241,9 @@ local function sheetModel(ctx)
         local ok, data = pcall(json.decode, raw)
         if ok and type(data) == "table" then
             state.rawKey = raw
-            state.base = search.make(data, if type(data.prefs) == "table" then data.prefs else {})
+            local prefs = if type(data.prefs) == "table" then data.prefs else {}
+            state.base = search.make(data, prefs)
+            state.followMode = prefs.followMode ~= false
             state.filterKey = nil
         else
             omniwm.log("signpost: cheat-sheet data: " .. tostring(data))
@@ -301,7 +305,21 @@ function trigger(ctx, event)
         hide(ctx)
     elseif event.name == "sheet" then
         sheet(ctx, event.value)
+    elseif event.name == "mode" then
+        local value = event.value or ""
+        local name, display = string.match(value, "^(%S+)%s+(%S+)$")
+        ctx.state.mode = name or string.match(value, "^(%S+)$") or "normal"
+        ctx.state.modeDisplay = display
     end
+end
+
+-- The keyboard mode now: the bar reports its kind live (when this display has a native bar);
+-- the trigger from setup.luau carries a named mode's name and covers displays without a bar.
+local function currentMode(ctx): string?
+    local bar = ctx.data.bar
+    local kind = bar and bar.style and bar.style.keyboardMode
+    if kind == "named" then return ctx.state.mode or "named" end
+    return kind or ctx.state.mode
 end
 
 -- Card heights of the looks, to check a window notice fits inside the window.
@@ -349,16 +367,18 @@ local function sheetView(ctx, w: number, h: number)
     local model = sheetModel(ctx)
     local query = state.query or ""
     local inputKey = "q" .. (state.inputSeq or 0)
+    local focus = mode.focusGroup(currentMode(ctx), state.followMode ~= false)
     local c = state.viewCache
-    if c and c.model == model and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey then
+    if c and c.model == model and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey
+        and c.focus == focus then
         return c.tree
     end
     local tree = view.render(model, {
-        w = w, h = h, query = query, inputKey = inputKey,
+        w = w, h = h, query = query, inputKey = inputKey, focus = focus,
         onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
         onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside,
     })
-    state.viewCache = { model = model, query = query, w = w, h = h, inputKey = inputKey, tree = tree }
+    state.viewCache = { model = model, query = query, w = w, h = h, inputKey = inputKey, focus = focus, tree = tree }
     return tree
 end
 

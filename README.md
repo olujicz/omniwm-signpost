@@ -2,8 +2,8 @@
 
 Window notices and a searchable keyboard cheat sheet for [OmniWM](https://github.com/OmniNull/OmniWM) 0.8+, in one shell island widget.
 
-- **Notices**: a short notice when a window turns tiled or floating, at the window (top of the screen as fallback). Hyper+I shows the focused window's state and why (app rule, manual toggle, size limits).
-- **Cheat sheet**: Hyper+/ opens a panel with every shortcut from your `settings.luau`, your workspaces and their apps. Apps that aren't installed are left out (Spotlight tells which are). Type to search; Esc clears, then closes.
+- **Notices**: a short notice when a window turns tiled or floating, at the window (top of the screen as fallback). A change by an app rule says so; after your own toggle (Hyper+F) it just confirms where the window is. Hyper+I shows the focused window's state and why (app rule, manual toggle, size limits).
+- **Cheat sheet**: Hyper+/ opens a panel with every shortcut from your `settings.luau`, your workspaces and their apps. Apps that aren't installed are left out (Spotlight tells which are). Type to search; Esc clears, then closes. Opened in Window mode, it puts the Window mode card first, marked "on now".
 
 ## Install
 
@@ -34,6 +34,8 @@ Then Reload Config. The island covers the whole display so a notice can sit at a
 require("./signpost/setup")({
     notices = true,            -- false: no window notices, no Hyper+I
     cheatSheet = true,         -- false: no Hyper+/ sheet
+    noticeOwnToggles = true,   -- false: no notice after your own float/tile toggle
+    sheetFollowsMode = true,   -- false: the sheet keeps its order in Window mode
     keys = { windowState = "I", cheatSheet = "/" },   -- the keys after Hyper
     hide = { "switchWorkspace" },               -- ids or bases to leave off the sheet
     labels = { toggleOverview = "Overview" },   -- rename rows on the sheet
@@ -53,6 +55,7 @@ omniwmctl shell trigger signpost sheet toggle|open|close [display:N]   # ids fro
 omniwmctl shell trigger signpost show '<json>'                         # a notice
 omniwmctl shell trigger signpost look pill|glass|banner|chip|hud
 omniwmctl shell trigger signpost hide
+omniwmctl shell trigger signpost mode <name> [display:N]               # setup sends this on each mode change
 signpost-notice "Build done" --text "42 tests" --symbol checkmark.circle --seconds 4
 ```
 

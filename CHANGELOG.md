@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (2026-12-02)
+
+- After your own float/tile toggle (Hyper+F, palette, CLI) the notice no longer says "you toggled it"; it just confirms where the window is. Switch: `noticeOwnToggles = false` turns those notices off (rule changes still show).
+- The cheat sheet follows the mode: opened in Window mode, the Window mode card comes first, marked "on now". Switch: `sheetFollowsMode`.
+
 ## 0.2.0 (2026-12-02)
 
 - `keys` option to change Hyper+I and Hyper+/; a key `settings.luau` already binds is left to it and logged.

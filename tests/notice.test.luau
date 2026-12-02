@@ -42,6 +42,8 @@ check("current display: none", notices.currentDisplay(e) == nil)
 check("current display", notices.currentDisplay({ monitors = { { id = "1" }, { id = "2", current = true } } }) == "display:2")
 local d = notices.describe(e, finder)
 check("describe force-float", d == "you toggled it · Code", d)
+d = notices.describe(e, finder, true)
+check("describe own toggle: no reason, just where", d == "Code", d)
 d = notices.describe(e, calc)
 check("describe app rule", d == "app rule · 3", d)
 d = notices.describe(e, dialog)
@@ -73,6 +75,17 @@ check("noticeFor floating", j == '{"accent":"amber","bundle":"com.apple.finder",
 j = notices.noticeFor(e, "t2")
 check("noticeFor tiled without monitor", j == '{"accent":"blue","bundle":"b","detail":"column 2 of 3 · Code",'
     .. '"symbol":"rectangle.split.3x1","text":"B","title":"Tiled"}', j)
+
+-- Your own float/tile toggle (Hyper+F, palette, CLI) sets a manual override, and toggling back
+-- clears it: no notice for either. A change with no override before or after is the rules'.
+local quiet = notices.noticeFor(e, "w1", true)
+check("noticeFor own toggle: no 'you toggled it'", quiet ~= nil and string.find(quiet, "toggled", 1, true) == nil, quiet)
+check("ownToggle: override set", notices.ownToggle(nil, "force-float") == true)
+check("ownToggle: override cleared", notices.ownToggle("force-tile", nil) == true)
+check("ownToggle: rule change", notices.ownToggle(nil, nil) == false)
+check("manualOverride: row value", notices.manualOverride({ windows = { { id = "a", manualOverride = "force-float" } } }, "a") == "force-float")
+check("manualOverride: none", notices.manualOverride({ windows = { { id = "a" } } }, "a") == nil)
+check("manualOverride: unknown window", notices.manualOverride({ windows = {} }, "a") == nil)
 
 if failures > 0 then
     error(failures .. " test(s) failed")

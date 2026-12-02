@@ -19,8 +19,12 @@ local function reset(saved: { [string]: any }?)
 end
 reset()
 
+local handlers: { [string]: any } = {}
 local fake = {
-    on = function(event: string) table.insert(calls, "on " .. event) end,
+    on = function(event: string, fn)
+        table.insert(calls, "on " .. event)
+        handlers[event] = fn
+    end,
     command = function(name: string) table.insert(calls, "command " .. name) end,
     keymap = { set = function(chord: string) table.insert(calls, "key " .. chord) end },
     dispatch = function(...) table.insert(calls, table.concat({ ... }, " ")) end,
@@ -58,6 +62,40 @@ timers[1]()
 check("both on: no app rules, no Spotlight", #launches == 0)
 check("both on: publishes", has("shell set signpost.sheet.count 1"))
 check("both on: remembers chunk count", stored["signpost.sheetChunks"] == 1, stored["signpost.sheetChunks"])
+
+check("both on: mode hook", has("on keybinds.submap"))
+check("both on: old chip var cleared", has("shell unset signpost.chip"))
+
+-- Float/tile notices: your own toggle too, without "you toggled it"; rules' changes as before.
+local function state(override: string?)
+    return { id = "w1", floating = override == "force-float", windows = { { id = "w1", floating = true, app = "Finder",
+        manualOverride = override } }, workspaces = {} }
+end
+local function shown(): { string }
+    local out = {}
+    for _, c in calls do
+        if string.find(c, "shell trigger signpost show", 1, true) then table.insert(out, c) end
+    end
+    return out
+end
+local update = handlers["window.update_state"]
+update(state("force-float"))
+check("own toggle: notice", #shown() == 1)
+check("own toggle: no 'you toggled it'", #shown() == 1 and string.find(shown()[1], "toggled", 1, true) == nil, shown()[1])
+update(state(nil))
+check("own toggle back: notice", #shown() == 2)
+update(state(nil))
+check("rule change: notice with its reason", #shown() == 3 and string.find(shown()[3], "OmniWM's guess", 1, true) ~= nil, shown()[3])
+
+-- noticeOwnToggles = false: your toggles stay quiet, rules' changes still show.
+reset()
+fresh()({ settings = settings, noticeOwnToggles = false })
+update = handlers["window.update_state"]
+update(state("force-float"))
+update(state(nil))
+check("own toggles off: no notice", #shown() == 0)
+update(state(nil))
+check("own toggles off: rule change still shows", #shown() == 1)
 
 -- Second call: refused, nothing registered twice.
 local before = #calls
@@ -103,6 +141,28 @@ reset()
 fresh()({ settings = settings, hyper = "Control+Option", keys = { windowState = "w", cheatSheet = "." } })
 check("keys: custom window-state key", has("key Control+Option+W"))
 check("keys: custom sheet key", has("key Control+Option+."))
+
+-- Both mode features off: no hook at all.
+reset()
+fresh()({ settings = settings, sheetFollowsMode = false })
+check("sheet not following the mode: no hook", not has("on keybinds.submap"))
+reset()
+fresh()({ settings = settings, cheatSheet = false })
+check("no sheet: no mode hook", not has("on keybinds.submap"))
+
+-- The hook passes the mode to the widget.
+local submap
+fake.on = function(event: string, fn)
+    table.insert(calls, "on " .. event)
+    if event == "keybinds.submap" then submap = fn end
+end
+reset()
+fresh()({ settings = settings })
+check("hook captured", submap ~= nil)
+if submap then
+    submap({ name = "window" })
+    check("hook: mode trigger", has("shell trigger signpost mode window"))
+end
 
 -- Bad options are logged; setup still runs.
 reset()

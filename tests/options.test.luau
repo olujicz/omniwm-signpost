@@ -46,6 +46,15 @@ check("settings: must be a table", o.settings == nil and #problems == 1)
 o, problems = options.normalize({ fooBar = 1 })
 check("unknown option reported", #problems == 1 and string.find(problems[1], "fooBar", 1, true) ~= nil, problems[1])
 
+o, problems = options.normalize({ sheetFollowsMode = false, noticeOwnToggles = false })
+check("switches off", o.sheetFollowsMode == false and o.noticeOwnToggles == false and #problems == 0)
+o, problems = options.normalize(nil)
+check("switches default on", o.sheetFollowsMode == true and o.noticeOwnToggles == true)
+o, problems = options.normalize({ noticeOwnToggles = "yes" })
+check("noticeOwnToggles: must be boolean", o.noticeOwnToggles == true and #problems == 1)
+o, problems = options.normalize({ modeChip = true })
+check("modeChip: gone, reported unknown", #problems == 1)
+
 if failures > 0 then
     error(failures .. " failure(s)")
 end

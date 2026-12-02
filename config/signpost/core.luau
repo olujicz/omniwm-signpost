@@ -15,8 +15,8 @@ local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars th
 function core.make(wm: any): (options: any?) -> ()
     local done = false
 
-    local function show(e: any, id: string?)
-        local notice = notices.noticeFor(e, id)
+    local function show(e: any, id: string?, own: boolean?)
+        local notice = notices.noticeFor(e, id, own)
         if notice then
             wm.dispatch("shell", "trigger", WIDGET, "show", notice)
         end
@@ -77,9 +77,21 @@ function core.make(wm: any): (options: any?) -> ()
             or "Control+Option+Command"
 
         if opts.notices then
+            -- Your own toggle gets a notice without "you toggled it" (or none, with
+            -- noticeOwnToggles = false). The last override seen per window tells a toggle back
+            -- (override cleared) from a rule's change.
+            local overrides: { [string]: string } = {}
             wm.on("window.update_state", function(e: any)
-                show(e, e.id)
+                local now = notices.manualOverride(e, e.id)
+                local previous = overrides[e.id]
+                overrides[e.id] = now
+                local own = notices.ownToggle(previous, now)
+                if own and not opts.noticeOwnToggles then return end
+                show(e, e.id, own)
             end, { reads = READS })
+            wm.on("window.close", function(e: any)
+                if e.id then overrides[e.id] = nil end
+            end)
             for _, look in LOOKS do
                 wm.command("Signpost Look: " .. look:sub(1, 1):upper() .. look:sub(2), function(ctx: any)
                     wm.dispatch("shell", "trigger", WIDGET, "look", look)
@@ -122,8 +134,19 @@ function core.make(wm: any): (options: any?) -> ()
             end
         end
 
+        -- The keyboard mode goes to the widget for the mode-aware sheet.
+        if opts.cheatSheet and opts.sheetFollowsMode then
+            -- The focused display goes along for displays without a bar (they can't tell focus).
+            wm.on("keybinds.submap", function(e: any)
+                local name = string.gsub(tostring(e.name or "normal"), "%s+", "-")
+                local display: string? = notices.currentDisplay(e)
+                wm.dispatch("shell", "trigger", WIDGET, "mode", if display then name .. " " .. display else name)
+            end, { reads = READS })
+        end
+
         if not opts.cheatSheet then
             wm.timer({ afterSeconds = 1 }, function()
+                wm.dispatch("shell", "unset", "signpost.chip") -- from 0.3.0's pause chip
                 forget(0)
             end)
             return
@@ -139,11 +162,13 @@ function core.make(wm: any): (options: any?) -> ()
                 labels = opts.labels,
                 showWorkspaces = opts.showWorkspaces,
                 showFloating = opts.showFloating,
+                followMode = opts.sheetFollowsMode,
             },
         }
         -- Spotlight says which of the rules' apps are installed; the rest stay off the sheet.
         -- If it can't tell (no answer, Spotlight off), the sheet shows every app.
         wm.timer({ afterSeconds = 1 }, function()
+            wm.dispatch("shell", "unset", "signpost.chip") -- from 0.3.0's pause chip
             local query = cheatsheet.spotlightQuery(cheatsheet.appIds(settings))
             if not query then
                 publish(settings, extra)

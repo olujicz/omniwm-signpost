@@ -1,7 +1,8 @@
 --!nonstrict
 -- The cheat sheet panel (in the Signpost island). Pure layout: init.luau owns the
 -- state and passes handlers in `env`.
---   env = { w, h, query, inputKey, onChange, onCancel, onKey, onOutside }
+--   env = { w, h, query, inputKey, focus?, onChange, onCancel, onKey, onOutside }
+--   focus: title of the card for the keyboard mode that is on; it goes first, highlighted.
 
 local entries = require("./entries")
 local layout = require("./layout")
@@ -75,9 +76,15 @@ local function entryLines(entry, i: number, out)
     end
 end
 
-local function card(title: string, lines, key: string, w: number)
-    local col = { key = key, w = w, gap = 6, pad = 14, radius = 14, fill = CARD_FILL, border = CARD_BORDER, borderWidth = 1, center = false,
-        ui.text{ key = "title", text = title, size = 13, weight = "bold", color = ACCENT, align = "leading" } }
+-- `active`: the card for the keyboard mode that is on (accent border, "on now" beside the title).
+local function card(title: string, lines, key: string, w: number, active: boolean?)
+    local head = ui.row{ key = "title", gap = 8, align = "leading",
+        ui.text{ key = "text", text = title, size = 13, weight = "bold", color = ACCENT },
+        if active then ui.text{ key = "on", text = "on now", size = 11, weight = "semibold", color = ACCENT .. "cc" } else nil }
+    local col = { key = key, w = w, gap = 6, pad = 14, radius = 14, center = false,
+        fill = if active then ACCENT .. "14" else CARD_FILL,
+        border = if active then ACCENT .. "99" else CARD_BORDER, borderWidth = if active then 1.5 else 1,
+        head }
     for _, l in lines do
         col[#col + 1] = l
     end
@@ -155,8 +162,11 @@ function view.render(model, env)
         for i, entry in entries.make(group.rows) do
             entryLines(entry, i, lines)
         end
-        table.insert(cards, card(group.title, lines, "card" .. g .. group.title, colW))
-        table.insert(sizes, #lines + 2)
+        -- The active mode's card goes first, so it lands top left.
+        local active = env.focus ~= nil and group.title == env.focus
+        local at = if active then 1 else #cards + 1
+        table.insert(cards, at, card(group.title, lines, "card" .. g .. group.title, colW, active))
+        table.insert(sizes, at, #lines + 2)
     end
     if #model.workspaces > 0 or #model.floating > 0 then
         local el, rows = workspacesCard(model, colW)

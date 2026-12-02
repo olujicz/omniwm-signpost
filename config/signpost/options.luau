@@ -9,6 +9,8 @@ export type Keys = { windowState: string?, cheatSheet: string? }
 export type Options = {
     notices: boolean,
     cheatSheet: boolean,
+    noticeOwnToggles: boolean,
+    sheetFollowsMode: boolean,
     hyper: string?,
     settings: any?,
     keys: Keys?,
@@ -19,14 +21,14 @@ export type Options = {
 }
 
 local KNOWN = {
-    notices = "boolean", cheatSheet = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
+    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", sheetFollowsMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
     hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true }
 
 function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
-    local out: Options = { notices = true, cheatSheet = true }
+    local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
         table.insert(problems, "options must be a table, got " .. type(raw))
@@ -47,6 +49,8 @@ function options.normalize(raw: any): (Options, { string })
 
     if ok("notices") then out.notices = raw.notices end
     if ok("cheatSheet") then out.cheatSheet = raw.cheatSheet end
+    if ok("noticeOwnToggles") then out.noticeOwnToggles = raw.noticeOwnToggles end
+    if ok("sheetFollowsMode") then out.sheetFollowsMode = raw.sheetFollowsMode end
     if ok("showWorkspaces") then out.showWorkspaces = raw.showWorkspaces end
     if ok("showFloating") then out.showFloating = raw.showFloating end
     if ok("hyper") then out.hyper = raw.hyper end

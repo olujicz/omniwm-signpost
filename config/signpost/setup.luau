@@ -5,6 +5,8 @@
 -- Options (all optional; a wrong type is logged and its default used):
 --   notices        window notices: tiled <-> floating, Hyper+I for the focused window (default true)
 --   cheatSheet     Hyper+/ cheat sheet built from settings.luau (default true)
+--   noticeOwnToggles  a notice after your own float/tile toggle too (default true)
+--   sheetFollowsMode  in Window mode the sheet opens with that card first (default true)
 --   keys           { windowState = "I", cheatSheet = "/" }: the keys after Hyper
 --   hyper          modifiers for Hyper (default: settings.general.hyperKeyModifiers)
 --   settings       the settings table (default: require("../settings"))

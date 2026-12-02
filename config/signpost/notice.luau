@@ -23,14 +23,15 @@ function notices.currentDisplay(e: any): string?
     return nil
 end
 
--- Why a window is in its current mode, plus the workspace it is on.
-function notices.describe(e: any, w: any): string
+-- Why a window is in its current mode, plus the workspace it is on. `own`: the change was your
+-- own toggle, so "you toggled it" is left out (you know); just where the window is.
+function notices.describe(e: any, w: any, own: boolean?): string
     local parts: { string } = {}
     if w.floating then
         if w.scratchpad then
             table.insert(parts, "scratchpad " .. tostring(w.scratchpadSlot or ""))
         elseif w.manualOverride == "force-float" then
-            table.insert(parts, "you toggled it")
+            if not own then table.insert(parts, "you toggled it") end
         else
             local all, some = cheatsheet.floatRules(e.rules)
             table.insert(parts, if all[w.bundleId] then "app rule"
@@ -58,8 +59,22 @@ end
 -- Flat JSON object with sorted keys (kept as an alias; see json.luau).
 notices.encode = json.encode
 
--- The notice for window `id`, or nil when the event has no such window.
-function notices.noticeFor(e: any, id: string?): string?
+-- The manual float/tile override on window `id` ("force-float", "force-tile"), if any.
+function notices.manualOverride(e: any, id: string?): string?
+    for _, row in e.windows or {} do
+        if row.id == id then return row.manualOverride end
+    end
+    return nil
+end
+
+-- Whether a float/tile change is your own toggle (Hyper+F, palette, CLI): toggling sets a manual
+-- override, toggling again clears it. `previous` is the override seen before this change.
+function notices.ownToggle(previous: string?, now: string?): boolean
+    return now ~= nil or previous ~= nil
+end
+
+-- The notice for window `id`, or nil when the event has no such window. `own`: see describe.
+function notices.noticeFor(e: any, id: string?, own: boolean?): string?
     if not id or not e.windows then return nil end
     local w: any = nil
     for _, row in e.windows do
@@ -72,7 +87,7 @@ function notices.noticeFor(e: any, id: string?): string?
     local notice: { [string]: string | number } = {
         title = if w.floating then "Floating" else "Tiled",
         text = w.app or w.bundleId or "Window",
-        detail = notices.describe(e, w),
+        detail = notices.describe(e, w, own),
         symbol = if w.floating then "macwindow.on.rectangle" else "rectangle.split.3x1",
         accent = if w.floating then "amber" else "blue",
     }
