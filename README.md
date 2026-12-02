@@ -1,74 +1,172 @@
 # Signpost
 
-Window notices and a searchable keyboard cheat sheet for [OmniWM](https://github.com/OmniNull/OmniWM) 0.8+, in one shell island widget.
+Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](https://github.com/OmniNull/OmniWM), the tiling window manager for macOS. It runs as one widget in OmniWM's shell island, so there is no extra app to install or keep running.
 
-- **Notices**: a short notice when a window turns tiled or floating, at the window (top of the screen as fallback). A change by an app rule says so; after your own toggle (Hyper+F) it just confirms where the window is. Hyper+I shows the focused window's state and why (app rule, manual toggle, size limits). A new window that opens on a workspace no display shows gets "Opened on Chat · Slack · ✦ 3 to go there".
-- **Cheat sheet**: Hyper+/ opens a panel with every shortcut from your `settings.luau`, your workspaces and their apps. Apps that aren't installed are left out (Spotlight tells which are). Type to search; Esc clears, then closes. Opened in Window mode, it puts the Window mode card first, marked "on now". Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
+## What it does
+
+**Notices.** When a window switches between tiled and floating, a short notice appears at that window. If an app rule caused the change, the notice says so. After your own toggle (Hyper+F) it only confirms where the window is.
+
+**Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating, and why: an app rule, your own toggle, or OmniWM's guess.
+
+**Opened elsewhere.** When a new window opens on a workspace you can't see, a notice tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 to go there".
+
+**Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. Type to filter. Esc clears the search, and a second Esc closes the panel.
+
+The cheat sheet adapts to what you are doing:
+
+- In Window mode, the Window mode card comes first, marked "on now".
+- Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
+- Apps that aren't installed are left off the Workspaces card.
+
+Every feature can be turned off. See [Options](#options).
+
+## Requirements
+
+- macOS with OmniWM 0.8 or later
+- `jq`, only for the `signpost-notice` command (`brew install jq`)
 
 ## Install
 
-```sh
-git clone https://github.com/olujicz/omniwm-signpost ~/Projects/omniwm-signpost
-~/Projects/omniwm-signpost/install.sh            # or: install.sh /path/to/omniwm-config
-```
+1. Clone the repository and run the installer:
 
-It copies `signpost/` and `shell/widgets/signpost/` into your config and `signpost-notice` into `~/.local/bin` (put that on your `PATH` to use it by name). A copy you changed is moved to `.backups/` first; add `.backups/` to your dotfiles' ignore list. It never edits your files; it prints what to add:
+   ```sh
+   git clone https://github.com/olujicz/omniwm-signpost ~/Projects/omniwm-signpost
+   ~/Projects/omniwm-signpost/install.sh
+   ```
 
-```lua
--- init.luau (call it once)
-require("./signpost/setup")({ notices = true, cheatSheet = true })
-```
+   By default it installs into `~/.config/omniwm`. Pass another folder as the first argument to install somewhere else.
 
-```lua
--- shell/shell.luau, in your profile
-island = { root = "signpost", displays = "all", width = 8192, height = 8192, fullscreen = "hide" },
-```
+2. Add this line to `init.luau`, once:
 
-⚠️ This **replaces your current island**: OmniWM has one island root per profile. If the profile already has an `island = { ... }`, change that one instead of adding a second. No `shell/shell.luau` yet? The installer prints a complete one.
+   ```lua
+   require("./signpost/setup")({ notices = true, cheatSheet = true })
+   ```
 
-Then Reload Config. The island covers the whole display so a notice can sit at a window; clicks pass through it.
+3. Point your shell profile's island at Signpost in `shell/shell.luau`:
+
+   ```lua
+   island = { root = "signpost", displays = "all", width = 8192, height = 8192, fullscreen = "hide" },
+   ```
+
+   OmniWM has one island root per profile, so this replaces the island you have now. If your profile already has an `island = { ... }` entry, change that one instead of adding a second. If you don't have a `shell/shell.luau` yet, the installer prints a complete one to start from.
+
+4. Choose **Reload Config** in OmniWM.
+
+The island covers the whole display so a notice can appear next to any window. Clicks pass through it.
+
+### What the installer changes
+
+- It copies `signpost/` and `shell/widgets/signpost/` into your config folder, and `signpost-notice` into `~/.local/bin`.
+- If you edited an installed copy since the last install, it moves that copy to `.backups/` first. An untouched copy is simply replaced.
+- It never edits `init.luau`, `shell.luau` or any other file of yours. It prints what to add instead.
+
+It is safe to run again, for example after `git pull`. If you keep your config in git or yadm, add `.backups/` to your ignore list.
 
 ## Options
 
+Pass options to `setup()` in `init.luau`. All are optional, and every switch is on by default.
+
 ```lua
 require("./signpost/setup")({
-    notices = true,            -- false: no window notices, no Hyper+I
-    cheatSheet = true,         -- false: no Hyper+/ sheet
-    noticeOwnToggles = true,   -- false: no notice after your own float/tile toggle
-    noticeOpenedElsewhere = true,  -- false: no "Opened on …" notice
-    sheetFollowsLayout = true, -- false: no dimming of other-layout keys
-    sheetFollowsMode = true,   -- false: the sheet keeps its order in Window mode
-    keys = { windowState = "I", cheatSheet = "/" },   -- the keys after Hyper
-    hide = { "switchWorkspace" },               -- ids or bases to leave off the sheet
-    labels = { toggleOverview = "Overview" },   -- rename rows on the sheet
-    showWorkspaces = true,
-    showFloating = true,
-    -- hyper = "Control+Option+Command",        -- default: settings.general.hyperKeyModifiers
-    -- settings = require("./settings"),        -- default: settings.luau next to signpost/
+    notices = true,
+    cheatSheet = true,
+    hide = { "switchWorkspace" },
+    labels = { toggleOverview = "Overview" },
 })
 ```
 
-A wrong option type is logged (`signpost: ...` in Console, subsystem `com.barut.OmniWM`) and its default used. If `settings.luau` already binds Hyper+I or Hyper+/, that binding wins: Signpost logs it and skips its own key; pick another with `keys`.
+| Option | Default | What it does |
+|---|---|---|
+| `notices` | `true` | Window notices and Hyper+I. `false` turns all notices off. |
+| `noticeOwnToggles` | `true` | A notice after your own float or tile toggle. `false` keeps only the ones caused by rules. |
+| `noticeOpenedElsewhere` | `true` | The "Opened on …" notice for windows that open out of sight. |
+| `cheatSheet` | `true` | The Hyper+/ cheat sheet. |
+| `sheetFollowsMode` | `true` | In Window mode, the sheet opens with the Window mode card first. |
+| `sheetFollowsLayout` | `true` | Dims keys that only work in the other layout. |
+| `showWorkspaces` | `true` | The Workspaces card on the sheet. |
+| `showFloating` | `true` | The "Always floating" apps on the sheet. |
+| `hide` | none | Action ids, or the first part of an id, to leave off the sheet, such as `"switchWorkspace"`. |
+| `labels` | none | New names for rows on the sheet, keyed by action id. |
+| `keys` | `{ windowState = "I", cheatSheet = "/" }` | The keys Signpost binds after Hyper. |
+| `hyper` | your Hyper modifiers | Defaults to `settings.general.hyperKeyModifiers`. |
+| `settings` | `settings.luau` | The settings table to read. You only need this if `settings.luau` isn't next to the `signpost/` folder. |
 
-## Triggers and CLI
+If an option has the wrong type, Signpost logs a message and uses the default, so a typo doesn't stop the rest of `init.luau`. If `settings.luau` already binds Hyper+I or Hyper+/, your binding wins. Signpost logs the clash and skips its own key, and you can pick another one with `keys`.
+
+## Shortcuts
+
+| Keys | What they do |
+|---|---|
+| Hyper+I | Show the focused window's state and why |
+| Hyper+/ | Open or close the cheat sheet |
+| Esc | In the cheat sheet: clear the search, then close |
+
+Hyper means the modifiers in your OmniWM settings, Control+Option+Command by default.
+
+## Show your own notices
+
+Any script can post a notice. The `signpost-notice` command is the easy way:
 
 ```sh
-omniwmctl shell trigger signpost sheet toggle|open|close [display:N]   # ids from: omniwmctl query displays
-omniwmctl shell trigger signpost show '<json>'                         # a notice
-omniwmctl shell trigger signpost look pill|glass|banner|chip|hud
+signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle --seconds 4
+```
+
+| Flag | Value |
+|---|---|
+| `--text`, `--detail` | Second and third lines |
+| `--bundle` | App bundle id, to show its icon |
+| `--symbol` | SF Symbol name |
+| `--accent` | `blue`, `amber`, `green`, `red`, `purple`, `gray` or `#rrggbb` |
+| `--look` | `pill`, `glass`, `banner`, `chip` or `hud` |
+| `--seconds` | How long it stays, from 0.5 to 10 |
+| `--display` | A display id such as `display:2` |
+
+If the title starts with a dash, put `--` before it: `signpost-notice -- "-3 tests failed"`.
+
+The widget also takes triggers straight from `omniwmctl`:
+
+```sh
+omniwmctl shell trigger signpost show '{"title":"Hello","accent":"green"}'
+omniwmctl shell trigger signpost look glass        # default look, kept across restarts
 omniwmctl shell trigger signpost hide
-omniwmctl shell trigger signpost mode <name> [display:N]               # setup sends this on each mode change
-signpost-notice "Build done" --text "42 tests" --symbol checkmark.circle --seconds 4
+omniwmctl shell trigger signpost sheet toggle      # also: open, close
+omniwmctl shell trigger signpost sheet open display:2
 ```
 
-The palette also gets "Signpost Look: …" commands.
+Get display ids from `omniwmctl query displays`. The command palette also has "Signpost Look" commands for trying the five looks.
 
-## Develop
+## Troubleshooting
+
+**Nothing happens after installing.** Check that `init.luau` has the `setup` line and that the island root in `shell/shell.luau` is `"signpost"`. Then choose Reload Config.
+
+**A key doesn't work, or an option seems ignored.** Signpost writes its messages to the macOS log with a `signpost:` prefix:
 
 ```sh
-./install.sh --link   # config points at this checkout: edit, then Reload Config
-tests/run.sh          # needs luau (mise exec luau@0.748)
+log show --last 10m --style compact --predicate 'subsystem == "com.barut.OmniWM"' | grep signpost
 ```
+
+**An app is missing from the Workspaces card.** Signpost asks Spotlight which apps are installed when OmniWM loads your config. Choose Reload Config after installing a new app. If Spotlight doesn't answer, Signpost shows every app instead.
+
+## Uninstall
+
+1. Remove the `require("./signpost/setup")` line from `init.luau`.
+2. Set your island root in `shell/shell.luau` back to what it was.
+3. Delete `signpost/` and `shell/widgets/signpost/` from your config folder, and `~/.local/bin/signpost-notice`.
+4. Choose Reload Config.
+
+## Development
+
+```sh
+./install.sh --link   # link your config to this checkout; edits take effect on Reload Config
+tests/run.sh          # every test; needs luau (mise exec luau@0.748) and sh
+```
+
+The code is in two parts:
+
+- `config/signpost/` runs in OmniWM's config. It binds the keys, listens for window events and publishes the cheat-sheet data.
+- `shell/widgets/signpost/` is the island widget that draws the notices and the sheet.
+
+The config side sends the cheat-sheet data to the widget as JSON in shell variables (`signpost.sheet.*`). The widget reads it only when the version stamp matches.
 
 ## License
 
