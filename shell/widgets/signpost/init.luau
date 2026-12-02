@@ -244,6 +244,7 @@ local function sheetModel(ctx)
             local prefs = if type(data.prefs) == "table" then data.prefs else {}
             state.base = search.make(data, prefs)
             state.followMode = prefs.followMode ~= false
+            state.followLayout = prefs.followLayout ~= false
             state.filterKey = nil
         else
             omniwm.log("signpost: cheat-sheet data: " .. tostring(data))
@@ -313,6 +314,16 @@ function trigger(ctx, event)
     end
 end
 
+-- The focused workspace's layout ("niri" or "dwindle"): the island's navigation snapshot,
+-- else this display's bar.
+local function focusedLayout(ctx): string?
+    local island = ctx.data.island
+    local nav = island and island.navigation
+    if nav and nav.layout then return nav.layout end
+    local bar = ctx.data.bar
+    return bar and bar.layout
+end
+
 -- The keyboard mode now: the bar reports its kind live (when this display has a native bar);
 -- the trigger from setup.luau carries a named mode's name and covers displays without a bar.
 local function currentMode(ctx): string?
@@ -368,17 +379,24 @@ local function sheetView(ctx, w: number, h: number)
     local query = state.query or ""
     local inputKey = "q" .. (state.inputSeq or 0)
     local focus = mode.focusGroup(currentMode(ctx), state.followMode ~= false)
+    local layout = if state.followLayout ~= false then focusedLayout(ctx) else nil
     local c = state.viewCache
     if c and c.model == model and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey
-        and c.focus == focus then
+        and c.focus == focus and c.layout == layout then
         return c.tree
     end
+    if layout then
+        local m = table.clone(model)
+        m.groups = search.forLayout(model.groups, layout)
+        model = m
+    end
     local tree = view.render(model, {
-        w = w, h = h, query = query, inputKey = inputKey, focus = focus,
+        w = w, h = h, query = query, inputKey = inputKey, focus = focus, layout = layout,
         onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
         onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside,
     })
-    state.viewCache = { model = model, query = query, w = w, h = h, inputKey = inputKey, focus = focus, tree = tree }
+    state.viewCache = { model = sheetModel(ctx), query = query, w = w, h = h, inputKey = inputKey, focus = focus,
+        layout = layout, tree = tree }
     return tree
 end
 

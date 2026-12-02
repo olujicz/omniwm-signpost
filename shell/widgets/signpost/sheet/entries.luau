@@ -9,7 +9,8 @@ local catalog = require("./catalog")
 
 local entries = {}
 
-type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string } }
+-- `inactive`: the key only works in the other layout (search.forLayout); the sheet dims it.
+type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string }, inactive: boolean? }
 
 -- A row from shown keys: "Hyper ⇧ R" -> modifiers {"Hyper", "⇧"}, key "R".
 function entries.row(keys: string, action: string, actionID: string?): Row
@@ -59,6 +60,7 @@ local function pair(first: Row, second: Row): any?
                 modifiers = table.concat(nx.modifiers, " "),
                 next = nx.key,
                 previous = pv.key,
+                inactive = (nx.inactive and pv.inactive) or nil,
             }
         end
     end
@@ -79,12 +81,16 @@ local function family(name: string, rows: { Row }): any
     end
     local prefix = name .. ": "
     local members: { Row } = {}
+    local allInactive = true
     for _, r in rows do
+        if not r.inactive then allInactive = false end
         local mods = table.move(r.modifiers, shared + 1, #r.modifiers, 1, {})
         local action = if string.sub(r.action, 1, #prefix) == prefix then string.sub(r.action, #prefix + 1) else r.action
-        table.insert(members, { modifiers = mods, key = r.key, action = action, actionID = r.actionID, seriesKeys = r.seriesKeys })
+        table.insert(members, { modifiers = mods, key = r.key, action = action, actionID = r.actionID,
+            seriesKeys = r.seriesKeys, inactive = r.inactive })
     end
-    return { kind = "family", name = name, modifiers = table.concat(first, " ", 1, shared), members = members }
+    return { kind = "family", name = name, modifiers = table.concat(first, " ", 1, shared), members = members,
+        inactive = allInactive or nil }
 end
 
 function entries.make(rows: { Row }): { any }

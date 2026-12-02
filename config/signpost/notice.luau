@@ -73,6 +73,56 @@ function notices.ownToggle(previous: string?, now: string?): boolean
     return now ~= nil or previous ~= nil
 end
 
+-- "Hyper+3" -> "✦ 3", as the sheet writes Hyper.
+local function keyText(binding: string): string
+    local rest = string.match(binding, "^Hyper%+(.+)$")
+    return if rest then "✦ " .. rest else binding
+end
+
+-- A notice for a new window that opened on a workspace no display shows (window.open event,
+-- read "windows", "workspaces", "monitors"), or nil. It shows on the display you're on and
+-- names the key that switches there, if settings.luau has one.
+function notices.openedElsewhere(e: any, settings: any): string?
+    local w: any = nil
+    for _, row in e.windows or {} do
+        if row.id == e.id then
+            w = row
+            break
+        end
+    end
+    if w and w.scratchpad then return nil end
+    local ws: any = nil
+    for _, row in e.workspaces or {} do
+        if (e.workspaceId and row.id == e.workspaceId) or (e.workspaceName and row.name == e.workspaceName) then
+            ws = row
+            break
+        end
+    end
+    if not ws or ws.visible then return nil end
+    local notice: { [string]: string | number } = {
+        title = "Opened on " .. (if ws.displayName and ws.displayName ~= "" then ws.displayName else ws.name),
+        text = (w and (w.app or w.bundleId)) or "A window",
+        symbol = "arrow.up.forward.app",
+        accent = "blue",
+        seconds = 3,
+    }
+    local bundle = (w and w.bundleId) or e.bundleId
+    if bundle then notice.bundle = bundle end
+    local n = tonumber(ws.name)
+    if n then
+        for _, h in settings.hotkeys or {} do
+            if h.id == "switchWorkspace." .. (n - 1) and type(h.binding) == "string"
+                and h.binding ~= "" and h.binding ~= "Unassigned" then
+                notice.detail = keyText(h.binding) .. " to go there"
+                break
+            end
+        end
+    end
+    local display = notices.currentDisplay(e)
+    if display then notice.display = display end
+    return json.encode(notice)
+end
+
 -- The notice for window `id`, or nil when the event has no such window. `own`: see describe.
 function notices.noticeFor(e: any, id: string?, own: boolean?): string?
     if not id or not e.windows then return nil end

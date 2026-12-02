@@ -87,6 +87,32 @@ check("manualOverride: row value", notices.manualOverride({ windows = { { id = "
 check("manualOverride: none", notices.manualOverride({ windows = { { id = "a" } } }, "a") == nil)
 check("manualOverride: unknown window", notices.manualOverride({ windows = {} }, "a") == nil)
 
+-- Opened elsewhere: a new window on a workspace no display shows.
+local function openEvent(visible3: boolean): any
+    return {
+        id = "n1", workspaceName = "3", workspaceId = "ws3",
+        windows = { { id = "n1", bundleId = "com.tinyspeck.slackmacgap", app = "Slack", workspace = "3" } },
+        workspaces = { { id = "ws2", name = "2", displayName = "Code", visible = true },
+            { id = "ws3", name = "3", displayName = "Chat", visible = visible3 } },
+        monitors = { { id = "1", current = true } },
+    }
+end
+local keys = { hotkeys = { { id = "switchWorkspace.2", binding = "Hyper+3" } } }
+local j2 = notices.openedElsewhere(openEvent(false), keys)
+check("elsewhere: notice", j2 ~= nil)
+check("elsewhere: names the workspace", j2 ~= nil and string.find(j2, '"title":"Opened on Chat"', 1, true) ~= nil, j2)
+check("elsewhere: the app", j2 ~= nil and string.find(j2, '"text":"Slack"', 1, true) ~= nil, j2)
+check("elsewhere: how to get there", j2 ~= nil and string.find(j2, '"detail":"✦ 3 to go there"', 1, true) ~= nil, j2)
+check("elsewhere: on the display you're on", j2 ~= nil and string.find(j2, '"display":"display:1"', 1, true) ~= nil, j2)
+check("elsewhere: no window position (it isn't on screen)", j2 ~= nil and string.find(j2, "windowX", 1, true) == nil)
+check("elsewhere: visible workspace, no notice", notices.openedElsewhere(openEvent(true), keys) == nil)
+local noKey = notices.openedElsewhere(openEvent(false), { hotkeys = {} })
+check("elsewhere: no switch key, no hint", noKey ~= nil and string.find(noKey, "detail", 1, true) == nil, noKey)
+local pad = openEvent(false); pad.windows[1].scratchpad = true
+check("elsewhere: scratchpad window, no notice", notices.openedElsewhere(pad, keys) == nil)
+local unknown = openEvent(false); unknown.workspaceName = "9"; unknown.workspaceId = "ws9"
+check("elsewhere: unknown workspace, no notice", notices.openedElsewhere(unknown, keys) == nil)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

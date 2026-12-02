@@ -139,19 +139,243 @@ local function has(s: string, part: string): boolean
 end
 
 function catalog.group(base: string): string
-    if navigation[base] then return catalog.Group.navigate end
-    if modeActions[base] then return catalog.Group.windowMode end
-    if string.sub(base, -10) == "WindowMark" then return catalog.Group.windows end
-    if base == "toggleWorkspaceLayout" then return catalog.Group.tools end
-    if has(string.lower(base), "workspace") or has(base, "Monitor") then return catalog.Group.workspaces end
+    if navigation[base] then -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
+end
+
+return catalog.Group.navigate end
+    if modeActions[base] then -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
+end
+
+return catalog.Group.windowMode end
+    if string.sub(base, -10) == "WindowMark" then -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
+end
+
+return catalog.Group.windows end
+    if base == "toggleWorkspaceLayout" then -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
+end
+
+return catalog.Group.tools end
+    if has(string.lower(base), "workspace") or has(base, "Monitor") then -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
+end
+
+return catalog.Group.workspaces end
     if has(base, "Span") or has(base, "Size") or has(base, "Fullscreen")
         or base == "centerColumn" or base == "centerVisibleColumns" or base == "toggleColumnTabbed" then
-        return catalog.Group.columns
+        -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
+end
+
+return catalog.Group.columns
     end
     if has(base, "Float") or has(base, "Scratchpad") or base == "closeFocusedWindow" then
-        return catalog.Group.windows
+        -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
+end
+
+return catalog.Group.windows
     end
-    return catalog.Group.tools
+    -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
+end
+
+return catalog.Group.tools
 end
 
 -- "switchWorkspace.next" -> "Switch workspace next"
@@ -160,6 +384,34 @@ function catalog.humanize(id: string): string
         return " " .. string.lower(c)
     end)
     return string.upper(string.sub(out, 1, 1)) .. string.sub(out, 2)
+end
+
+-- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or
+-- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
+local LAYOUT_ONLY: { [string]: string } = {}
+for _, id in {
+    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
+    "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
+    "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",
+    "focusUpOrRight", "focusWindowBottom", "focusWindowInColumn", "focusWindowOrWorkspaceDown",
+    "focusWindowOrWorkspaceUp", "focusWindowTop", "moveColumnToFirst", "moveColumnToIndex", "moveColumnToLast",
+    "moveColumnToWorkspace", "moveColumnToWorkspaceDown", "moveColumnToWorkspaceUp",
+    "moveWindowDownOrToWorkspaceDown", "moveWindowUpOrToWorkspaceUp", "resetWindowSecondarySpan",
+    "resizeContainerPrimarySpan", "resizeWindowPrimarySpan", "resizeWindowSecondarySpan", "toggleColumnTabbed",
+    "toggleContainerFullPrimarySpan",
+} do
+    LAYOUT_ONLY[id] = "niri"
+end
+for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow", "resizeGrow",
+    "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
+    LAYOUT_ONLY[id] = "dwindle"
+end
+
+-- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
+function catalog.layoutOf(actionID: string): string?
+    local base = string.match(actionID, "^[^.]*") or actionID
+    return LAYOUT_ONLY[base]
 end
 
 return catalog

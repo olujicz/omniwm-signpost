@@ -1,8 +1,9 @@
 --!nonstrict
 -- The cheat sheet panel (in the Signpost island). Pure layout: init.luau owns the
 -- state and passes handlers in `env`.
---   env = { w, h, query, inputKey, focus?, onChange, onCancel, onKey, onOutside }
+--   env = { w, h, query, inputKey, focus?, layout?, onChange, onCancel, onKey, onOutside }
 --   focus: title of the card for the keyboard mode that is on; it goes first, highlighted.
+--   layout: the focused workspace's layout when keys for the other one are dimmed (header tag).
 
 local entries = require("./entries")
 local layout = require("./layout")
@@ -34,8 +35,9 @@ local function caps(modifiers, key: string?, prefix: string)
     return ui.row(row)
 end
 
-local function line(key: string, keysEl, action: string, indent: number?, muted: boolean?)
-    return ui.row{ key = key, gap = 10, align = "leading",
+-- `dim`: the key only works in the other layout; the whole line fades.
+local function line(key: string, keysEl, action: string, indent: number?, muted: boolean?, dim: boolean?)
+    return ui.row{ key = key, gap = 10, align = "leading", opacity = if dim then 0.35 else nil,
         ui.box{ key = "indent", w = indent or 0, h = 1 },
         keysEl,
         ui.text{ key = "action", text = action, size = 12.5, color = if muted then MUTED else TEXT, lines = 1 },
@@ -54,10 +56,10 @@ local function entryLines(entry, i: number, out)
     local k = "e" .. i
     if entry.kind == "shortcut" then
         local r = entry.row
-        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c"), r.action))
+        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c"), r.action, nil, nil, r.inactive))
         if entry.shifted then
             local s = entry.shifted
-            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc"), s.action, 0, true))
+            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc"), s.action, 0, true, s.inactive))
         end
     elseif entry.kind == "pair" then
         local keysEl = ui.row{ key = k .. "c", gap = 3,
@@ -65,13 +67,13 @@ local function entryLines(entry, i: number, out)
             cap(entry.next, k .. "n"),
             ui.text{ text = "/", size = 11, color = MUTED },
             cap(entry.previous, k .. "p") }
-        table.insert(out, line(k, keysEl, entry.action))
+        table.insert(out, line(k, keysEl, entry.action, nil, nil, entry.inactive))
     elseif entry.kind == "family" then
         local head = ui.row{ key = k .. "c", gap = 3, caps(splitKeys(entry.modifiers), nil, k .. "cm"),
             if entry.modifiers ~= "" then ui.text{ text = "+", size = 11, color = MUTED } else nil }
-        table.insert(out, line(k, head, entry.name))
+        table.insert(out, line(k, head, entry.name, nil, nil, entry.inactive))
         for j, m in entry.members do
-            table.insert(out, line(k .. "m" .. j, caps(m.modifiers, m.key, k .. "m" .. j .. "c"), m.action, 14))
+            table.insert(out, line(k .. "m" .. j, caps(m.modifiers, m.key, k .. "m" .. j .. "c"), m.action, 14, nil, m.inactive))
         end
     end
 end
@@ -211,7 +213,12 @@ function view.render(model, env)
     local hyper = ui.row{ key = "hyper", h = 40, gap = 6, pad = 12, radius = 12, fill = ACCENT .. "1f",
         ui.text{ text = "✦ Hyper", size = 13, weight = "semibold", color = ACCENT },
         ui.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = ACCENT .. "cc" } }
-    local header = ui.row{ key = "header", gap = 10, w = panelW - 40, search, hyper }
+    -- The focused workspace's layout, when the sheet dims keys for the other one.
+    local layoutTag = if env.layout then ui.row{ key = "layout", h = 40, gap = 6, pad = 12, radius = 12, fill = "#ffffff0d",
+        ui.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",
+            size = 13, color = MUTED },
+        ui.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = MUTED } } else nil
+    local header = ui.row{ key = "header", gap = 10, w = panelW - 40, search, layoutTag, hyper }
 
     return ui.column{ key = "sheet", w = panelW, maxHeight = panelH, gap = 16, pad = 20, radius = 24,
         align = "center", material = "popover", fill = "#101114eb",

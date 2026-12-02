@@ -2,8 +2,8 @@
 
 Window notices and a searchable keyboard cheat sheet for [OmniWM](https://github.com/OmniNull/OmniWM) 0.8+, in one shell island widget.
 
-- **Notices**: a short notice when a window turns tiled or floating, at the window (top of the screen as fallback). A change by an app rule says so; after your own toggle (Hyper+F) it just confirms where the window is. Hyper+I shows the focused window's state and why (app rule, manual toggle, size limits).
-- **Cheat sheet**: Hyper+/ opens a panel with every shortcut from your `settings.luau`, your workspaces and their apps. Apps that aren't installed are left out (Spotlight tells which are). Type to search; Esc clears, then closes. Opened in Window mode, it puts the Window mode card first, marked "on now".
+- **Notices**: a short notice when a window turns tiled or floating, at the window (top of the screen as fallback). A change by an app rule says so; after your own toggle (Hyper+F) it just confirms where the window is. Hyper+I shows the focused window's state and why (app rule, manual toggle, size limits). A new window that opens on a workspace no display shows gets "Opened on Chat · Slack · ✦ 3 to go there".
+- **Cheat sheet**: Hyper+/ opens a panel with every shortcut from your `settings.luau`, your workspaces and their apps. Apps that aren't installed are left out (Spotlight tells which are). Type to search; Esc clears, then closes. Opened in Window mode, it puts the Window mode card first, marked "on now". Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
 
 ## Install
 
@@ -35,6 +35,8 @@ require("./signpost/setup")({
     notices = true,            -- false: no window notices, no Hyper+I
     cheatSheet = true,         -- false: no Hyper+/ sheet
     noticeOwnToggles = true,   -- false: no notice after your own float/tile toggle
+    noticeOpenedElsewhere = true,  -- false: no "Opened on …" notice
+    sheetFollowsLayout = true, -- false: no dimming of other-layout keys
     sheetFollowsMode = true,   -- false: the sheet keeps its order in Window mode
     keys = { windowState = "I", cheatSheet = "/" },   -- the keys after Hyper
     hide = { "switchWorkspace" },               -- ids or bases to leave off the sheet

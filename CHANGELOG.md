@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 (2026-12-02)
+
+- "Opened elsewhere" notice: a new window on a workspace no display shows says where it went and which key switches there. Quiet for the first seconds after loading. Switch: `noticeOpenedElsewhere`.
+- Layout-aware sheet: keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout. Switch: `sheetFollowsLayout`.
+
 ## 0.3.0 (2026-12-02)
 
 - After your own float/tile toggle (Hyper+F, palette, CLI) the notice no longer says "you toggled it"; it just confirms where the window is. Switch: `noticeOwnToggles = false` turns those notices off (rule changes still show).

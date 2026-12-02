@@ -37,6 +37,10 @@ local fake = {
     },
 }
 
+local function runTimers()
+    for _, t in timers do t() end
+end
+
 local function has(prefix: string): boolean
     for _, c in calls do
         if string.sub(c, 1, #prefix) == prefix then return true end
@@ -57,8 +61,8 @@ setup({ settings = settings })
 check("both on: notice hook", has("on window.update_state"))
 check("both on: Hyper+I", has("key Control+Option+Command+I"))
 check("both on: Hyper+/", has("key Control+Option+Command+/"))
-check("both on: publish timer", #timers == 1)
-timers[1]()
+check("both on: timers (start-up, publish)", #timers == 2, #timers)
+runTimers()
 check("both on: no app rules, no Spotlight", #launches == 0)
 check("both on: publishes", has("shell set signpost.sheet.count 1"))
 check("both on: remembers chunk count", stored["signpost.sheetChunks"] == 1, stored["signpost.sheetChunks"])
@@ -86,6 +90,28 @@ update(state(nil))
 check("own toggle back: notice", #shown() == 2)
 update(state(nil))
 check("rule change: notice with its reason", #shown() == 3 and string.find(shown()[3], "OmniWM's guess", 1, true) ~= nil, shown()[3])
+
+-- Opened elsewhere: only after the start-up window (OmniWM admits every window at launch).
+local function opened(visible: boolean): any
+    return { id = "n1", workspaceName = "3", workspaceId = "ws3",
+        windows = { { id = "n1", app = "Slack", workspace = "3" } },
+        workspaces = { { id = "ws3", name = "3", visible = visible } } }
+end
+reset()
+fresh()({ settings = settings })
+local open = handlers["window.open"]
+check("elsewhere: hook", open ~= nil)
+open(opened(false))
+check("elsewhere: quiet while starting up", #shown() == 0)
+runTimers()
+open(opened(false))
+check("elsewhere: notice once started", #shown() == 1)
+open(opened(true))
+check("elsewhere: visible workspace, none", #shown() == 1)
+reset()
+handlers["window.open"] = nil
+fresh()({ settings = settings, noticeOpenedElsewhere = false })
+check("elsewhere off: no hook", handlers["window.open"] == nil)
 
 -- noticeOwnToggles = false: your toggles stay quiet, rules' changes still show.
 reset()
@@ -116,8 +142,8 @@ reset({ ["signpost.sheetChunks"] = 2 })
 fresh()({ settings = settings, cheatSheet = false })
 check("sheet off: no Hyper+/", not has("key Control+Option+Command+/"))
 check("sheet off: Hyper+I still bound", has("key Control+Option+Command+I"))
-check("sheet off: one cleanup timer", #timers == 1)
-timers[1]()
+check("sheet off: timers (start-up, cleanup)", #timers == 2, #timers)
+runTimers()
 check("sheet off: chunks unset", has("shell unset signpost.sheet.1") and has("shell unset signpost.sheet.2"))
 check("sheet off: count and version unset", has("shell unset signpost.sheet.count") and has("shell unset signpost.sheet.version"))
 check("sheet off: nothing published", not has("shell set signpost.sheet"))
@@ -125,7 +151,7 @@ check("sheet off: nothing published", not has("shell set signpost.sheet"))
 -- A smaller payload unsets the chunks the last one used.
 reset({ ["signpost.sheetChunks"] = 3 })
 fresh()({ settings = settings })
-timers[1]()
+runTimers()
 check("shrink: stale chunks unset", has("shell unset signpost.sheet.2") and has("shell unset signpost.sheet.3"))
 check("shrink: current chunk kept", not has("shell unset signpost.sheet.1"))
 
@@ -175,7 +201,7 @@ check("bad hide: logged, still binds", has("log signpost: hide must be a table")
 -- App rules: Spotlight is asked, and a failed answer still publishes everything.
 reset()
 fresh()({ settings = { workspaces = { { name = "1" } }, appRules = { { bundleId = "com.a", assignToWorkspace = "1" } } } })
-timers[1]()
+runTimers()
 check("spotlight: asked", #launches == 1 and launches[1].argv[1] == "/usr/bin/mdfind")
 launches[1].fn({ status = "timed-out", stdout = "", stdoutTruncated = false })
 check("spotlight failed: logged", has("log signpost: couldn't ask Spotlight"))

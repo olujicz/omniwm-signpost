@@ -8,6 +8,7 @@
 -- match UTF-8 bytes, which corrupts glyphs like ⇧ and ⌘.
 
 local groups = require("./groups")
+local catalog = require("./catalog")
 
 local search = {}
 
@@ -40,6 +41,28 @@ function search.make(data: any, options: any): Model
         floating = if options.showFloating ~= false then data.floating or {} else {},
         hyperGlyphs = groups.modifierGlyphs(data.hyper or "Control+Option+Command"),
     }
+end
+
+-- Groups with rows for the other layout marked `inactive` (copies; the input is untouched).
+-- With no layout known, the groups themselves.
+function search.forLayout(gs: { any }, layout: string?): { any }
+    if layout ~= "niri" and layout ~= "dwindle" then return gs end
+    local out = {}
+    for _, g in gs do
+        local rows = {}
+        for _, r in g.rows do
+            local only = catalog.layoutOf(r.actionID or "")
+            if only and only ~= layout then
+                local copy = table.clone(r)
+                copy.inactive = true
+                table.insert(rows, copy)
+            else
+                table.insert(rows, r)
+            end
+        end
+        table.insert(out, { title = g.title, rows = rows })
+    end
+    return out
 end
 
 -- Case and accent folding. Luau has no Unicode folding: ASCII lower-case plus the accented

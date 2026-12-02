@@ -6,6 +6,8 @@
 --   notices        window notices: tiled <-> floating, Hyper+I for the focused window (default true)
 --   cheatSheet     Hyper+/ cheat sheet built from settings.luau (default true)
 --   noticeOwnToggles  a notice after your own float/tile toggle too (default true)
+--   noticeOpenedElsewhere  "Opened on 3 · Slack" when a new window lands out of sight (default true)
+--   sheetFollowsLayout  dim keys that only work in the other layout, niri or dwindle (default true)
 --   sheetFollowsMode  in Window mode the sheet opens with that card first (default true)
 --   keys           { windowState = "I", cheatSheet = "/" }: the keys after Hyper
 --   hyper          modifiers for Hyper (default: settings.general.hyperKeyModifiers)

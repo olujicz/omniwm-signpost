@@ -92,6 +92,22 @@ function core.make(wm: any): (options: any?) -> ()
             wm.on("window.close", function(e: any)
                 if e.id then overrides[e.id] = nil end
             end)
+        end
+
+        -- A new window on a workspace no display shows: say where it went. Quiet for the first
+        -- seconds after loading, when OmniWM admits every open window.
+        if opts.notices and opts.noticeOpenedElsewhere then
+            local started = false
+            wm.timer({ afterSeconds = 5 }, function()
+                started = true
+            end)
+            wm.on("window.open", function(e: any)
+                if not started then return end
+                local notice = notices.openedElsewhere(e, settings)
+                if notice then
+                    wm.dispatch("shell", "trigger", WIDGET, "show", notice)
+                end
+            end, { reads = READS })
             for _, look in LOOKS do
                 wm.command("Signpost Look: " .. look:sub(1, 1):upper() .. look:sub(2), function(ctx: any)
                     wm.dispatch("shell", "trigger", WIDGET, "look", look)
@@ -163,6 +179,7 @@ function core.make(wm: any): (options: any?) -> ()
                 showWorkspaces = opts.showWorkspaces,
                 showFloating = opts.showFloating,
                 followMode = opts.sheetFollowsMode,
+                followLayout = opts.sheetFollowsLayout,
             },
         }
         -- Spotlight says which of the rules' apps are installed; the rest stay off the sheet.
