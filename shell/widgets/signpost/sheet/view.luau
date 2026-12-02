@@ -4,6 +4,7 @@
 --   env = { w, h, query, inputKey, onChange, onCancel, onKey, onOutside }
 
 local entries = require("./entries")
+local layout = require("./layout")
 
 local view = {}
 
@@ -133,7 +134,7 @@ local function workspacesCard(model, w: number)
         table.insert(lines, ui.text{ key = "floating", text = "Always floating", size = 12.5, color = MUTED, align = "leading" })
         iconRows(model.floating, inner, 0, "f", lines)
     end
-    return card("Workspaces", lines, "card-workspaces", w)
+    return card("Workspaces", lines, "card-workspaces", w), #lines
 end
 
 function view.render(model, env)
@@ -143,30 +144,28 @@ function view.render(model, env)
     local columns = if narrow then 2 else 3
     local colW = math.floor((panelW - 40 - (columns - 1) * 14) / columns)
 
-    -- Cards go to the shortest column, in group order.
-    local cols, heights = {}, {}
-    for c = 1, columns do
-        cols[c] = { key = "col" .. c, gap = 14, w = colW, center = false }
-        heights[c] = 0
-    end
-    local function place(el, rows: number)
-        local best = 1
-        for c = 2, columns do
-            if heights[c] < heights[best] then best = c end
-        end
-        local col = cols[best]
-        col[#col + 1] = el
-        heights[best] += rows + 2
-    end
+    -- Cards in group order, Workspaces last; layout.columns balances the column heights.
+    local cards, sizes = {}, {}
     for g, group in model.groups do
         local lines = {}
         for i, entry in entries.make(group.rows) do
             entryLines(entry, i, lines)
         end
-        place(card(group.title, lines, "card" .. g .. group.title, colW), #lines)
+        table.insert(cards, card(group.title, lines, "card" .. g .. group.title, colW))
+        table.insert(sizes, #lines + 2)
     end
     if #model.workspaces > 0 or #model.floating > 0 then
-        place(workspacesCard(model, colW), #model.workspaces * 2 + math.ceil(#model.floating / 8))
+        local el, rows = workspacesCard(model, colW)
+        table.insert(cards, el)
+        table.insert(sizes, rows + 2)
+    end
+    local cols = {}
+    for c = 1, columns do
+        cols[c] = { key = "col" .. c, gap = 14, w = colW, center = false }
+    end
+    for i, c in layout.columns(sizes, columns) do
+        local col = cols[c]
+        col[#col + 1] = cards[i]
     end
 
     local body
@@ -208,7 +207,7 @@ function view.render(model, env)
         exit = { opacity = 0, scale = 0.98, animate = 0.15 },
         focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
         header,
-        ui.column{ key = "scroll", w = panelW - 40, h = panelH - 90, scroll = true, center = false, body },
+        ui.column{ key = "scroll", w = panelW - 40, maxHeight = panelH - 90, scroll = true, center = false, body },
     }
 end
 
