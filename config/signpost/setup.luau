@@ -99,7 +99,7 @@ return function(options: Options?)
     if useSheet then
         -- settings.luau as JSON in shell vars signpost.sheet.<n> (a var holds at most 4096
         -- bytes), then count and version; the widget reads them only when the hash matches.
-        local extra = {
+        local extra: { [string]: any } = {
             hotkeys = listed,
             sheetHotkey = sheetHotkey,
             prefs = {
@@ -109,8 +109,22 @@ return function(options: Options?)
                 showFloating = opts.showFloating,
             },
         }
+        -- Spotlight says which of the rules' apps are installed; the rest stay off the sheet.
+        -- If it can't tell (no answer, Spotlight off), the sheet shows every app.
         omniwm.timer({ afterSeconds = 1 }, function()
-            publish(settings, extra)
+            local query = cheatsheet.spotlightQuery(cheatsheet.appIds(settings))
+            if not query then
+                publish(settings, extra)
+                return
+            end
+            omniwm.launch({ "/usr/bin/mdfind", "-attr", "kMDItemCFBundleIdentifier", query }, function(result: ConfigLaunchResult)
+                if result.status == "exited" and result.code == 0 and not result.stdoutTruncated then
+                    extra.installed = cheatsheet.installedFrom(result.stdout)
+                else
+                    omniwm.log("signpost: couldn't ask Spotlight for installed apps (" .. result.status .. ")")
+                end
+                publish(settings, extra)
+            end)
         end)
     end
 end

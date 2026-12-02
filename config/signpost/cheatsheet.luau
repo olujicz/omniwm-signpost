@@ -91,7 +91,8 @@ local function appendOnce(list: { string }, value: string)
     end
 end
 
--- `extra`: { hotkeys = {Binding}, sheetHotkey = string, prefs = table } from setup.luau.
+-- `extra`: { hotkeys = {Binding}, sheetHotkey = string, prefs = table, installed = {[id]: true}? }
+-- from setup.luau. With `installed`, apps not in it are left off the Workspaces card.
 function cheatsheet.model(settings: any, extra: any?): Model
     local m: Model = {
         hyper = (settings.general and settings.general.hyperKeyModifiers) or DEFAULT_HYPER,
@@ -143,10 +144,12 @@ function cheatsheet.model(settings: any, extra: any?): Model
         byName[w.name] = entry
     end
 
+    local installed: { [string]: boolean }? = extra and extra.installed
     local floatsAll = cheatsheet.floatRules(settings.appRules)
     for _, r in settings.appRules or {} do
         if type(r.bundleId) ~= "string" or r.bundleId == "" then continue end
         local target = r.assignToWorkspace and byName[r.assignToWorkspace]
+        if installed and not installed[r.bundleId] then continue end
         if target then
             appendOnce(target.apps, r.bundleId)
         end
@@ -156,6 +159,44 @@ function cheatsheet.model(settings: any, extra: any?): Model
     end
 
     return m
+end
+
+-- Every bundle id the app rules name, once each, in rule order.
+function cheatsheet.appIds(settings: any): { string }
+    local out: { string } = {}
+    for _, r in settings.appRules or {} do
+        if type(r.bundleId) == "string" and r.bundleId ~= "" then
+            appendOnce(out, r.bundleId)
+        end
+    end
+    return out
+end
+
+-- A Spotlight query matching apps with these bundle ids (for mdfind). Ids that aren't plain
+-- bundle ids are skipped, so nothing can break out of the quotes. Nil when none are left.
+function cheatsheet.spotlightQuery(ids: { string }): string?
+    local parts: { string } = {}
+    for _, id in ids do
+        if string.match(id, "^[A-Za-z0-9._-]+$") then
+            table.insert(parts, 'kMDItemCFBundleIdentifier == "' .. id .. '"')
+        end
+    end
+    return if #parts > 0 then table.concat(parts, " || ") else nil
+end
+
+-- The bundle ids in `mdfind -attr kMDItemCFBundleIdentifier` output. Nil when it found none,
+-- which means "unknown" (Spotlight off or still indexing), not "nothing installed".
+function cheatsheet.installedFrom(stdout: string): { [string]: boolean }?
+    local set: { [string]: boolean } = {}
+    local any = false
+    for line in string.gmatch(stdout, "[^\n]+") do
+        local id = string.match(line, "kMDItemCFBundleIdentifier = ([A-Za-z0-9._-]+)%s*$")
+        if id then
+            set[id] = true
+            any = true
+        end
+    end
+    return if any then set else nil
 end
 
 function cheatsheet.payload(settings: any, extra: any?): string

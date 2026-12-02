@@ -3,7 +3,7 @@
 Window notices and a searchable keyboard cheat sheet for [OmniWM](https://github.com/OmniNull/OmniWM) 0.8+, in one shell island widget.
 
 - **Notices**: a short notice when a window turns tiled or floating, at the window (top of the screen as fallback). Hyper+I shows the focused window's state and why (app rule, manual toggle, size limits).
-- **Cheat sheet**: Hyper+/ opens a panel with every shortcut from your `settings.luau`, your workspaces and their apps. Type to search; Esc closes.
+- **Cheat sheet**: Hyper+/ opens a panel with every shortcut from your `settings.luau`, your workspaces and their apps (apps that aren't installed are left out; Spotlight tells which are). Type to search; Esc closes.
 
 ## Install
 

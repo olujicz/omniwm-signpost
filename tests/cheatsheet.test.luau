@@ -136,6 +136,41 @@ check("chunks: empty text", #cheatsheet.chunks("", 4000) == 1 and cheatsheet.chu
 check("version: ASCII stamp", string.match(cheatsheet.version("a·b"), "^%d+%-%x+$") ~= nil, cheatsheet.version("a·b"))
 check("version: changes with payload", cheatsheet.version("ab") ~= cheatsheet.version("ba"))
 
+-- Installed apps: the sheet leaves out apps that aren't installed (setup.luau asks Spotlight).
+local appSettings = {
+    workspaces = { { name = "1" } },
+    appRules = {
+        { bundleId = "com.a", assignToWorkspace = "1" },
+        { bundleId = "com.gone", assignToWorkspace = "1" },
+        { bundleId = "com.float", layout = "float" },
+        { bundleId = "com.gonefloat", layout = "float" },
+        { bundleId = "com.a", layout = "tile" },
+    },
+}
+check("appIds: unique rule bundles", table.concat(cheatsheet.appIds(appSettings), ",") == "com.a,com.gone,com.float,com.gonefloat",
+    table.concat(cheatsheet.appIds(appSettings), ","))
+local installed = { ["com.a"] = true, ["com.float"] = true }
+m = cheatsheet.model(appSettings, { installed = installed })
+check("installed: workspace apps filtered", table.concat(m.workspaces[1].apps, ",") == "com.a", table.concat(m.workspaces[1].apps, ","))
+check("installed: floating filtered", table.concat(m.floating, ",") == "com.float", table.concat(m.floating, ","))
+m = cheatsheet.model(appSettings, {})
+check("installed unknown: keep all", #m.workspaces[1].apps == 2 and #m.floating == 2)
+
+check("spotlight query", cheatsheet.spotlightQuery({ "com.a", "com.b" })
+    == 'kMDItemCFBundleIdentifier == "com.a" || kMDItemCFBundleIdentifier == "com.b"',
+    cheatsheet.spotlightQuery({ "com.a", "com.b" }))
+check("spotlight query skips unsafe ids", cheatsheet.spotlightQuery({ 'x" || y', "a\\b", "com.ok" })
+    == 'kMDItemCFBundleIdentifier == "com.ok"', cheatsheet.spotlightQuery({ 'x" || y', "com.ok" }))
+check("spotlight query: nothing to ask", cheatsheet.spotlightQuery({}) == nil)
+
+local out = "/Applications/Safari.app   kMDItemCFBundleIdentifier = com.apple.Safari\n"
+    .. "/Applications/My App = x.app   kMDItemCFBundleIdentifier = com.my.app\n"
+    .. "/Applications/Odd.app   kMDItemCFBundleIdentifier = (null)\n"
+local set = cheatsheet.installedFrom(out)
+check("installedFrom: ids", set ~= nil and set["com.apple.Safari"] == true and set["com.my.app"] == true)
+check("installedFrom: skips (null)", set ~= nil and set["(null)"] == nil)
+check("installedFrom: nothing found means unknown", cheatsheet.installedFrom("") == nil)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end
