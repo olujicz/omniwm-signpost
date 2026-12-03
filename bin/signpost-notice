@@ -20,6 +20,10 @@ shift
 
 json=$(jq -cn --arg title "$title" '{title: $title}')
 while [ $# -gt 0 ]; do
+    case "$1" in
+        --?*) ;;
+        *) echo "signpost-notice: expected an option such as --text, got: $1" >&2; usage ;;
+    esac
     [ $# -ge 2 ] || usage
     key=${1#--}
     value=$2

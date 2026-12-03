@@ -33,6 +33,19 @@ b="$cfg/.backups/$(ls "$cfg/.backups")"
 check "backup mirrors paths" '[ -f "$b/signpost/setup.luau" ] && [ -f "$b/shell/widgets/signpost/init.luau" ]'
 check "fresh copy installed" '! grep -q "changed" "$cfg/signpost/setup.luau"'
 
+# The command: a changed copy is backed up, an untouched one just replaced.
+rm -rf "$cfg/.backups"
+echo "# changed" >> "$tmp/bin/signpost-notice"
+run "$cfg"
+check "changed cli: backed up" 'grep -q "# changed" "$cfg"/.backups/*/bin/signpost-notice'
+check "changed cli: fresh copy" '! grep -q "# changed" "$tmp/bin/signpost-notice" && [ -x "$tmp/bin/signpost-notice" ]'
+rm -rf "$cfg/.backups"
+echo "# older version" >> "$tmp/bin/signpost-notice"
+cksum < "$tmp/bin/signpost-notice" > "$cfg/.signpost-notice.installed"
+run "$cfg"
+check "untouched older cli: no backup" '[ ! -d "$cfg/.backups" ]'
+check "untouched older cli: replaced" '! grep -q "older version" "$tmp/bin/signpost-notice"'
+
 # An older install the user never touched: replaced without a backup.
 sum() { find "$1" -type f ! -name .installed | LC_ALL=C sort | while IFS= read -r f; do cat "$f"; done | cksum; }
 rm -rf "$cfg/.backups"

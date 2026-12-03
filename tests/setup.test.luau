@@ -313,8 +313,8 @@ reset()
 fresh()({ settings = settings })
 check("hook captured", submap ~= nil)
 if submap then
-    submap({ name = "window" })
-    check("hook: mode trigger", has("shell trigger signpost mode window"))
+    submap({ name = "window", monitors = { { id = 2, current = true } } })
+    check("hook: mode trigger, the name only", table.find(calls, "shell trigger signpost mode window") ~= nil)
 end
 
 -- Bad options are logged; setup still runs.

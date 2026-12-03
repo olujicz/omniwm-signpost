@@ -1,4 +1,6 @@
 --!nonstrict
+--!nolint FunctionUnused
+-- (render and trigger are called by OmniShell, not from this file.)
 -- Island root: short notices under the menu bar, the shell version of TileCue's notices.
 -- Driven by triggers (any tool, init.luau or the signpost-notice command):
 --   omniwmctl shell trigger signpost show '<json>'   fields: title (required), text, detail, bundle,
@@ -7,7 +9,7 @@
 --   omniwmctl shell trigger signpost hide
 --   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau);
 --                                               click a row, or type and press Return, to run it
---   omniwmctl shell trigger signpost mode <name> [display]       keyboard mode (setup.luau sends it)
+--   omniwmctl shell trigger signpost mode <name>       keyboard mode (setup.luau sends it)
 --   omniwmctl shell trigger signpost meeting <off|json>   meeting-mode chip (setup.luau sends it);
 --                                               fields: app, bundle, display
 -- Without `display` a notice shows on the focused display only. With windowX/Y/W/H (display
@@ -344,10 +346,8 @@ function trigger(ctx, event)
             end
         end
     elseif event.name == "mode" then
-        local value = event.value or ""
-        local name, display = string.match(value, "^(%S+)%s+(%S+)$")
-        ctx.state.mode = name or string.match(value, "^(%S+)$") or "normal"
-        ctx.state.modeDisplay = display
+        -- The first word; older setups sent a display after it, which no one needs.
+        ctx.state.mode = string.match(event.value or "", "^(%S+)") or "normal"
     end
 end
 
@@ -555,14 +555,15 @@ end
 -- The handlers are module-level, so a cached tree never holds stale ones.
 local function sheetView(ctx, w: number, h: number)
     local state = ctx.state
-    local model = sheetModel(ctx)
+    local base = sheetModel(ctx)
+    local model = base
     local query = state.query or ""
     local inputKey = "q" .. (state.inputSeq or 0)
     local focus = mode.focusGroup(currentMode(ctx), state.followMode ~= false)
     local layout = if state.followLayout ~= false then focusedLayout(ctx) else nil
     local runs = state.runs ~= false
     local c = state.viewCache
-    if c and c.model == model and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey
+    if c and c.model == base and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey
         and c.focus == focus and c.layout == layout and c.runs == runs and c.colors == C then
         return c.tree
     end
@@ -583,7 +584,7 @@ local function sheetView(ctx, w: number, h: number)
         onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
         onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside, onRun = SHEET_ENV.onRun,
     })
-    state.viewCache = { model = sheetModel(ctx), query = query, w = w, h = h, inputKey = inputKey, focus = focus,
+    state.viewCache = { model = base, query = query, w = w, h = h, inputKey = inputKey, focus = focus,
         layout = layout, runs = runs, colors = C, tree = tree }
     return tree
 end

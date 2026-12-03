@@ -1,1 +1,1 @@
-{"languageMode": "strict"}
+{"languageMode": "strict", "globals": ["omniwm", "ui", "json"]}

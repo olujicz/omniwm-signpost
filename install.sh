@@ -54,13 +54,29 @@ place() { # place SRC REL: install SRC at $dir/REL
 
 place "$here/config/signpost" "signpost"
 place "$here/shell/widgets/signpost" "shell/widgets/signpost"
+# The command gets the same care: its checksum is kept next to the config (a bin folder is
+# no place for extra files), and a copy changed since is backed up before it is replaced.
+cli="$bin/signpost-notice"
+cli_sum="$dir/.signpost-notice.installed"
 mkdir -p "$bin"
-rm -f "$bin/signpost-notice"
+if [ -L "$cli" ]; then
+    rm "$cli"
+elif [ -e "$cli" ]; then
+    if cmp -s "$here/bin/signpost-notice" "$cli" ||
+        { [ -f "$cli_sum" ] && [ "$(cksum < "$cli")" = "$(cat "$cli_sum")" ]; }; then
+        rm -f "$cli"
+    else
+        mkdir -p "$backup/bin"
+        mv "$cli" "$backup/bin/signpost-notice"
+    fi
+fi
 if [ "$link" = 1 ]; then
-    ln -s "$here/bin/signpost-notice" "$bin/signpost-notice"
+    ln -s "$here/bin/signpost-notice" "$cli"
+    rm -f "$cli_sum"
 else
-    cp "$here/bin/signpost-notice" "$bin/signpost-notice"
-    chmod +x "$bin/signpost-notice"
+    cp "$here/bin/signpost-notice" "$cli"
+    chmod +x "$cli"
+    cksum < "$cli" > "$cli_sum"
 fi
 
 how=installed; [ "$link" = 1 ] && how="linked from $here"

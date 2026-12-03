@@ -15,6 +15,10 @@
 - Fixed: a `settings.luau` hotkey that writes Hyper's modifiers in another order, or as `cmd`/`ctrl`/`alt`, now counts as a clash with Signpost's keys.
 - Fixed: "Nothing to bring" says why: the window is in a scratchpad, it has closed, or nothing opened elsewhere.
 - Fixed: the column map no longer flashes an old change when you close the sheet or come back to a display.
+- `signpost-notice` wants options with their dashes: `text foo` is an error now, not `--text foo`.
+- `install.sh` backs up a `signpost-notice` you changed, like the config folders. The first run after this update may back up an older copy once, since it has no checksum yet.
+- The `mode` trigger takes just the mode's name; a display after it is still accepted and ignored.
+- Tests also type-check the sources (`luau-analyze`) and the `signpost-notice` command, and run on GitHub for every push and pull request.
 
 ## 0.4.0 (2026-12-02)
 

@@ -263,12 +263,11 @@ function core.make(wm: any): (options: any?) -> ()
 
         -- The keyboard mode goes to the widget for the mode-aware sheet.
         if opts.cheatSheet and opts.sheetFollowsMode then
-            -- The focused display goes along for displays without a bar (they can't tell focus).
+            -- The mode is global, so every display's instance takes it as is.
             wm.on("keybinds.submap", function(e: any)
                 local name = string.gsub(tostring(e.name or "normal"), "%s+", "-")
-                local display: string? = notices.currentDisplay(e)
-                wm.dispatch("shell", "trigger", WIDGET, "mode", if display then name .. " " .. display else name)
-            end, { reads = READS })
+                wm.dispatch("shell", "trigger", WIDGET, "mode", name)
+            end)
         end
 
         if not opts.cheatSheet then
