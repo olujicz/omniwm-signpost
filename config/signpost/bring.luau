@@ -42,4 +42,12 @@ function bring.plan(e: any, id: string?): ({ Dispatch }?, string?)
     return { { "window", "move-to-workspace", id, ws.name }, { "window", "focus", id } }, nil
 end
 
+-- The notice text for a plan that came back nil: `reason` from bring.plan, `id` the window asked for.
+function bring.why(reason: string?, id: string?): string
+    if reason == "scratchpad" then return "it's in a scratchpad" end
+    if reason == "no workspace" then return "no focused workspace" end
+    if id then return "that window has closed" end
+    return "no window opened elsewhere"
+end
+
 return bring

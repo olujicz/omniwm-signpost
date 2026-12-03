@@ -147,6 +147,35 @@ check("bring without notices: no notice", #shown() == 0)
 keyed["Control+Option+Command+G"](here)
 check("bring without notices: still brings", has("window summon-right n1"))
 
+-- Bring says why it can't: a window put in a scratchpad stays there.
+reset()
+fresh()({ settings = settings })
+runTimers()
+handlers["window.open"](opened(false))
+local stashed = table.clone(here)
+stashed.windows = { { id = "n1", app = "Slack", workspace = "3", scratchpad = true }, here.windows[2] }
+keyed["Control+Option+Command+G"](stashed)
+local said = shown()
+check("bring: says the window is in a scratchpad", not has("window summon-right n1")
+    and string.find(said[#said] or "", "in a scratchpad", 1, true) ~= nil, said[#said])
+
+-- Two Signpost keys on one chord: the first keeps it, the other is logged and left unbound.
+reset()
+fresh()({ settings = settings, keys = { bring = "I" } })
+local onI = 0
+for _, c in calls do
+    if c == "key Control+Option+Command+I" then onI += 1 end
+end
+check("same key twice: bound once", onI == 1, onI)
+check("same key twice: logged", has("log signpost: Hyper+I is already signpost.windowState"))
+
+-- A settings.luau hotkey with Hyper's modifiers in another order still clashes.
+reset()
+fresh()({ settings = { general = settings.general, appRules = {},
+    hotkeys = { { id = "focusPrevious", binding = "Option+Control+Command+G" } } } })
+check("clash in any modifier order: G left alone", not has("key Control+Option+Command+G"))
+check("clash in any modifier order: logged", has("log signpost: Hyper+G is already focusPrevious"))
+
 -- Meeting mode: palette toggle; the call comes here, notices pause, then it goes back.
 local commands = {}
 fake.command = function(name: string, fn) table.insert(calls, "command " .. name); commands[name] = fn end

@@ -412,14 +412,22 @@ end
 local MAP_SECONDS = 1.3
 
 -- Shown for a moment when the focused column, the column count or the workspace changes; not
--- for the first snapshot after loading. Only on the focused display.
+-- for the first snapshot after loading. Only on the focused display. A change made while the
+-- map can't show (sheet open, display not focused) is still recorded, so it doesn't flash later.
 local function columnMapLayer(ctx, island)
     local state = ctx.state
-    if (ctx.data.vars or {})["signpost.columnMap"] == "off" or island.focused == false or state.sheet then
-        return nil
-    end
+    local quiet = (ctx.data.vars or {})["signpost.columnMap"] == "off" or island.focused == false or state.sheet
     local m = columnmap.model(island.navigation)
     local key = if m then m.key else ""
+    if quiet then
+        state.mapKey = key
+        if state.mapTimer then
+            state.mapTimer:cancel()
+            state.mapTimer = nil
+        end
+        state.mapShown = false
+        return nil
+    end
     if key ~= state.mapKey then
         local seen = state.mapKey ~= nil
         state.mapKey = key

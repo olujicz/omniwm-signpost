@@ -37,6 +37,12 @@ local current = table.clone(e)
 current.workspaces = { { id = "ws1", name = "1", current = true }, { id = "ws3", name = "3" } }
 check("current workspace when none is focused", bring.focusedWorkspace(current).name == "1")
 
+-- Why nothing was brought.
+check("why: nothing opened elsewhere", bring.why("gone", nil) == "no window opened elsewhere")
+check("why: closed since", bring.why("gone", "n1") == "that window has closed")
+check("why: scratchpad", bring.why("scratchpad", "s1") == "it's in a scratchpad")
+check("why: no workspace", bring.why("no workspace", "n1") == "no focused workspace")
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

@@ -195,6 +195,14 @@ check("clash: Hyper form", cheatsheet.clash(clashSettings, "Control+Option+Comma
 check("clash: modifier form, any case", cheatsheet.clash(clashSettings, "Control+Option+Command", "Hyper+Slash") == "b")
 check("clash: none", cheatsheet.clash(clashSettings, "Control+Option+Command", "Hyper+W") == nil)
 check("clash: no hotkeys", cheatsheet.clash({}, "Control+Option+Command", "Hyper+I") == nil)
+check("clash: modifiers in another order",
+    cheatsheet.clash({ hotkeys = { { id = "d", binding = "Command+Control+Option+G" } } }, "Control+Option+Command", "Hyper+G") == "d")
+check("clash: aliases and a raw key",
+    cheatsheet.clash({ hotkeys = { { id = "e", binding = "cmd+alt+ctrl+/" } } }, "Control+Option+Command", "Hyper+Slash") == "e")
+check("clash: fewer modifiers isn't Hyper",
+    cheatsheet.clash({ hotkeys = { { id = "f", binding = "Control+Option+G" } } }, "Control+Option+Command", "Hyper+G") == nil)
+check("normalBinding: same chord, same text",
+    cheatsheet.normalBinding("Hyper+I", "Control+Option+Command") == cheatsheet.normalBinding("option+command+control+i", "Control+Option+Command"))
 
 -- Bundle ids match without regard to case (Spotlight query and filter).
 check("spotlight query ignores case", string.find(cheatsheet.spotlightQuery({ "com.a" }) or "", '"com.a"c', 1, true) ~= nil,

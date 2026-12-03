@@ -103,14 +103,21 @@ function core.make(wm: any): (options: any?) -> ()
             ["signpost.windowState"] = opts.notices, ["signpost.cheatSheet"] = opts.cheatSheet,
             ["signpost.bring"] = opts.bringHere, ["signpost.meeting"] = opts.meetingMode,
         }
+        -- Two Signpost keys on one chord: the first in signpostKeys order keeps it.
         local free: { [string]: any } = {}
+        local claimed: { [string]: string } = {}
         for _, k in cheatsheet.signpostKeys(opts.keys) do
             if not wanted[k.id] then continue end
             local taken = cheatsheet.clash(settings, hyper, k.binding)
+            local chord = cheatsheet.normalBinding(k.binding, hyper)
             if taken then
                 wm.log("signpost: " .. k.binding .. " is already " .. taken .. " in settings.luau; "
                     .. "pick another key with setup{ keys = { ... } }")
+            elseif claimed[chord] then
+                wm.log("signpost: " .. k.binding .. " is already " .. claimed[chord] .. "; "
+                    .. k.id .. " gets no key, pick another with setup{ keys = { ... } }")
             else
+                claimed[chord] = k.id
                 free[k.id] = k
             end
         end
@@ -187,10 +194,10 @@ function core.make(wm: any): (options: any?) -> ()
         end
         if opts.bringHere then
             local function bringIt(ctx: any)
-                local plan = bring.plan(ctx, lastElsewhere)
+                local plan, reason = bring.plan(ctx, lastElsewhere)
                 if not plan then
+                    say("Nothing to bring", bring.why(reason, lastElsewhere), ctx)
                     lastElsewhere = nil
-                    say("Nothing to bring", "no window opened elsewhere", ctx)
                     return
                 end
                 lastElsewhere = nil

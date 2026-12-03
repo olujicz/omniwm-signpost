@@ -11,6 +11,11 @@
 - The cheat sheet runs actions: click a row to run it, or type and press Return to run the first match (marked ↩). Click a workspace to switch to it. Rows OmniWM can't run from outside a key press (undo, marks, opening apps) stay plain text. Switch: `sheetRunsActions`.
 - Island components: the components listed under `island.components` in `shell.luau` show in a strip on the menu bar, split around the notch. Click one to open its expanded view. Nothing shows when the list is empty.
 
+- Fixed: two Signpost keys set to the same key (say `keys = { bring = "I" }`) were both bound. The first one keeps the key now, and the log names the one left without.
+- Fixed: a `settings.luau` hotkey that writes Hyper's modifiers in another order, or as `cmd`/`ctrl`/`alt`, now counts as a clash with Signpost's keys.
+- Fixed: "Nothing to bring" says why: the window is in a scratchpad, it has closed, or nothing opened elsewhere.
+- Fixed: the column map no longer flashes an old change when you close the sheet or come back to a display.
+
 ## 0.4.0 (2026-12-02)
 
 - "Opened elsewhere" notice: a new window on a workspace no display shows says where it went and which key switches there. Quiet for the first seconds after loading. Switch: `noticeOpenedElsewhere`.

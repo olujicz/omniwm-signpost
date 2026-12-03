@@ -68,18 +68,50 @@ function cheatsheet.chord(hyper: string, key: string): string
     return hyper .. "+" .. key
 end
 
--- The settings.luau hotkey already on `binding` ("Hyper+I"), if any. Bindings there may spell
--- Hyper out as its modifiers, in any case.
-function cheatsheet.clash(settings: any, hyper: string, binding: string): string?
-    local function norm(b: string): string
-        b = string.lower(b)
-        local h = string.lower(hyper) .. "+"
-        if string.sub(b, 1, #h) == h then b = "hyper+" .. string.sub(b, #h + 1) end
-        return b
+local MODIFIER_ALIASES: { [string]: string } = { cmd = "command", ctrl = "control", opt = "option", alt = "option" }
+
+-- One spelling per chord, to compare bindings: Hyper becomes `hyper`'s modifiers, modifiers are
+-- sorted and lower-case, and the key takes OmniWM's name ("/" -> "slash").
+-- "Option+Control+Command+/" and "Hyper+Slash" give the same text.
+function cheatsheet.normalBinding(binding: string, hyper: string): string
+    local parts: { string } = {}
+    for part in string.gmatch(binding, "[^+]+") do
+        table.insert(parts, (string.gsub(part, "^%s*(.-)%s*$", "%1")))
     end
-    local want = norm(binding)
+    if #parts == 0 then return string.lower(binding) end
+    local key = string.lower(cheatsheet.keyName(parts[#parts]))
+    local set: { [string]: boolean } = {}
+    local function add(m: string)
+        m = string.lower(m)
+        m = MODIFIER_ALIASES[m] or m
+        if m == "hyper" then
+            for h in string.gmatch(hyper, "[^+]+") do
+                local name = string.lower((string.gsub(h, "^%s*(.-)%s*$", "%1")))
+                set[MODIFIER_ALIASES[name] or name] = true
+            end
+        else
+            set[m] = true
+        end
+    end
+    for i = 1, #parts - 1 do
+        add(parts[i])
+    end
+    local mods: { string } = {}
+    for m in set do
+        table.insert(mods, m)
+    end
+    table.sort(mods)
+    table.insert(mods, key)
+    return table.concat(mods, "+")
+end
+
+-- The settings.luau hotkey already on `binding` ("Hyper+I"), if any. Bindings there may spell
+-- Hyper out as its modifiers, in any order and case.
+function cheatsheet.clash(settings: any, hyper: string, binding: string): string?
+    local want = cheatsheet.normalBinding(binding, hyper)
     for _, h in settings.hotkeys or {} do
-        if type(h.binding) == "string" and type(h.id) == "string" and norm(h.binding) == want then
+        if type(h.binding) == "string" and type(h.id) == "string"
+            and cheatsheet.normalBinding(h.binding, hyper) == want then
             return h.id
         end
     end
