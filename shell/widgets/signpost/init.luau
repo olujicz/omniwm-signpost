@@ -490,7 +490,7 @@ end
 
 local function stripItems(list, h: number, side: string?)
     local row = { key = "components" .. (side or ""), h = h, gap = 10, pad = 12, radius = h / 2,
-        fill = STRIP_FILL, align = if side == "left" then "trailing" elseif side == "right" then "leading" else "top",
+        fill = STRIP_FILL, align = if side == "left" then "topTrailing" elseif side == "right" then "topLeading" else "top",
         appear = { opacity = 0, scale = 0.9, animate = MOTION }, exit = { opacity = 0, animate = 0.14 } }
     for _, m in list do
         local id = m.id
@@ -514,14 +514,14 @@ local function componentLayer(ctx, island)
     local layer = { key = "components", w = width, h = height, align = "topLeading" }
     local left, right = components.split(list, notch ~= nil)
     if notch then
-        layer[#layer + 1] = ui.stack{ key = "left", w = notch.x, h = h, align = "trailing",
+        layer[#layer + 1] = ui.stack{ key = "left", w = notch.x, h = h, align = "topLeading",
             stripItems(left, h, "left") }
         if #right > 0 then
             layer[#layer + 1] = ui.stack{ key = "right", w = math.max(0, width - notch.x - notch.w), h = h,
-                dx = notch.x + notch.w, align = "leading", stripItems(right, h, "right") }
+                dx = notch.x + notch.w, align = "topLeading", stripItems(right, h, "right") }
         end
     else
-        layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "top", stripItems(left, h, nil) }
+        layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "topLeading", stripItems(left, h, nil) }
     end
     local open = ctx.state.component
     local shown = nil
