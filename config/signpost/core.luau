@@ -180,6 +180,7 @@ function core.make(wm: any): (options: any?) -> ()
                 showFloating = opts.showFloating,
                 followMode = opts.sheetFollowsMode,
                 followLayout = opts.sheetFollowsLayout,
+                runActions = opts.sheetRunsActions,
             },
         }
         -- Spotlight says which of the rules' apps are installed; the rest stay off the sheet.

@@ -90,7 +90,7 @@ m = cheatsheet.model({ appRules = {
 check("listsEachFloatingAppOnce", same(m.floating, { "a" }))
 
 local p = cheatsheet.payload({ hotkeys = { { binding = "Hyper+S", id = "a" } } })
-check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"}],"hyper":"Control+Option+Command","modeKeys":[],"prefs":{"followLayout":true,"followMode":true,"hide":[],"labels":[],"showFloating":true,"showWorkspaces":true},"switcher":[],"workspaces":[]}', p)
+check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"}],"hyper":"Control+Option+Command","modeKeys":[],"prefs":{"followLayout":true,"followMode":true,"hide":[],"labels":[],"runActions":true,"showFloating":true,"showWorkspaces":true},"switcher":[],"workspaces":[]}', p)
 
 -- Float rules (TileCue's floatRules): only a rule that floats every window, and isn't contested by
 -- another layout for the same app, lists the app as always floating.
@@ -114,8 +114,8 @@ check("chord from hyper", cheatsheet.chord("Control+Option", "I") == "Control+Op
 
 -- Sheet prefs from setup(): only well-typed values, defaults otherwise.
 local prefs = cheatsheet.prefs({ hide = { "toggleOverview", 3 }, labels = { a = "Alpha", b = 2 }, showFloating = false })
-check("prefs", same(prefs, { hide = { "toggleOverview" }, labels = { a = "Alpha" }, showWorkspaces = true, showFloating = false, followMode = true, followLayout = true }))
-check("prefs default", same(cheatsheet.prefs(nil), { hide = {}, labels = {}, showWorkspaces = true, showFloating = true, followMode = true, followLayout = true }))
+check("prefs", same(prefs, { hide = { "toggleOverview" }, labels = { a = "Alpha" }, showWorkspaces = true, showFloating = false, followMode = true, followLayout = true, runActions = true }))
+check("prefs default", same(cheatsheet.prefs(nil), { hide = {}, labels = {}, showWorkspaces = true, showFloating = true, followMode = true, followLayout = true, runActions = true }))
 m = cheatsheet.model({}, { prefs = { hide = { "x" } } })
 check("prefs in the model", m.prefs ~= nil and m.prefs.hide[1] == "x")
 
@@ -201,6 +201,8 @@ check("installed: case-insensitive", #m.workspaces[1].apps == 1)
 
 check("prefs: followLayout off", cheatsheet.prefs({ followLayout = false }).followLayout == false)
 check("prefs: followLayout default", cheatsheet.prefs(nil).followLayout == true)
+check("prefs: runActions off", cheatsheet.prefs({ runActions = false }).runActions == false)
+check("prefs: runActions default", cheatsheet.prefs(nil).runActions == true)
 check("prefs: followMode off", cheatsheet.prefs({ followMode = false }).followMode == false)
 
 -- Shell vars left over from a bigger payload.

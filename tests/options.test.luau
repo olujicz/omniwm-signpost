@@ -56,6 +56,10 @@ o, problems = options.normalize({ noticeOpenedElsewhere = false, sheetFollowsLay
 check("elsewhere/layout switches off", o.noticeOpenedElsewhere == false and o.sheetFollowsLayout == false and #problems == 0)
 o, problems = options.normalize(nil)
 check("elsewhere/layout default on", o.noticeOpenedElsewhere == true and o.sheetFollowsLayout == true)
+o, problems = options.normalize({ sheetRunsActions = false })
+check("runs actions switches off", o.sheetRunsActions == false and #problems == 0)
+o = options.normalize(nil)
+check("runs actions default on", o.sheetRunsActions == true)
 o, problems = options.normalize({ modeChip = true })
 check("modeChip: gone, reported unknown", #problems == 1)
 

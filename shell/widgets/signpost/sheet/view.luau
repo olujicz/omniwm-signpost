@@ -1,12 +1,14 @@
 --!nonstrict
 -- The cheat sheet panel (in the Signpost island). Pure layout: init.luau owns the
 -- state and passes handlers in `env`.
---   env = { w, h, query, inputKey, focus?, layout?, onChange, onCancel, onKey, onOutside }
+--   env = { w, h, query, inputKey, focus?, layout?, runs?, returnID?, onChange, onCancel, onKey, onOutside, onRun }
 --   focus: title of the card for the keyboard mode that is on; it goes first, highlighted.
 --   layout: the focused workspace's layout when keys for the other one are dimmed (header tag).
+--   runs: rows with a command (run.luau) are clickable; returnID marks the row Return runs.
 
 local entries = require("./entries")
 local layout = require("./layout")
+local run = require("./run")
 
 local view = {}
 
@@ -35,13 +37,41 @@ local function caps(modifiers, key: string?, prefix: string)
     return ui.row(row)
 end
 
+-- What a line does when clicked: nil, or { command, id } with the env it runs through.
+type Click = { command: string, id: string, env: any }
+
+-- The click for action `id`, when the sheet runs actions and the line isn't dimmed.
+local function clickFor(env, id: string?, dim: boolean?): Click?
+    if not env.runs or dim then return nil end
+    local command = run.command(id)
+    return if command then { command = command, id = id :: string, env = env } else nil
+end
+
+-- A clickable line gets a hover fill; the one Return runs is tinted and ends in a ↩ cap.
+local function decorate(props, click: Click?)
+    if not click then return props end
+    local env = click.env
+    local command = click.command
+    props.radius = 6
+    props.cursor = "pointer"
+    props.hover = "#ffffff14"
+    props.help = command
+    props.onClick = function(ctx) env.onRun(ctx, command) end
+    if env.returnID == click.id then
+        props.fill = ACCENT .. "1f"
+        props[#props + 1] = ui.box{ key = "return", h = 18, pad = 5, radius = 5, fill = ACCENT .. "33", center = true,
+            ui.text{ text = "↩", size = 11, weight = "bold", color = ACCENT } }
+    end
+    return props
+end
+
 -- `dim`: the key only works in the other layout; the whole line fades.
-local function line(key: string, keysEl, action: string, indent: number?, muted: boolean?, dim: boolean?)
-    return ui.row{ key = key, gap = 10, align = "leading", opacity = if dim then 0.35 else nil,
+local function line(key: string, keysEl, action: string, indent: number?, muted: boolean?, dim: boolean?, click: Click?)
+    return ui.row(decorate({ key = key, gap = 10, align = "leading", opacity = if dim then 0.35 else nil,
         ui.box{ key = "indent", w = indent or 0, h = 1 },
         keysEl,
         ui.text{ key = "action", text = action, size = 12.5, color = if muted then MUTED else TEXT, lines = 1 },
-    }
+    }, click))
 end
 
 local function splitKeys(s: string)
@@ -52,14 +82,16 @@ local function splitKeys(s: string)
     return out
 end
 
-local function entryLines(entry, i: number, out)
+local function entryLines(entry, i: number, out, env)
     local k = "e" .. i
     if entry.kind == "shortcut" then
         local r = entry.row
-        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c"), r.action, nil, nil, r.inactive))
+        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c"), r.action, nil, nil, r.inactive,
+            clickFor(env, r.actionID, r.inactive)))
         if entry.shifted then
             local s = entry.shifted
-            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc"), s.action, 0, true, s.inactive))
+            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc"), s.action, 0, true, s.inactive,
+                clickFor(env, s.actionID, s.inactive)))
         end
     elseif entry.kind == "pair" then
         local keysEl = ui.row{ key = k .. "c", gap = 3,
@@ -73,7 +105,8 @@ local function entryLines(entry, i: number, out)
             if entry.modifiers ~= "" then ui.text{ text = "+", size = 11, color = MUTED } else nil }
         table.insert(out, line(k, head, entry.name, nil, nil, entry.inactive))
         for j, m in entry.members do
-            table.insert(out, line(k .. "m" .. j, caps(m.modifiers, m.key, k .. "m" .. j .. "c"), m.action, 14, nil, m.inactive))
+            table.insert(out, line(k .. "m" .. j, caps(m.modifiers, m.key, k .. "m" .. j .. "c"), m.action, 14, nil, m.inactive,
+                clickFor(env, m.actionID, m.inactive)))
         end
     end
 end
@@ -117,7 +150,7 @@ local function iconRows(apps, width: number, indent: number, key: string, out)
     end
 end
 
-local function workspacesCard(model, w: number)
+local function workspacesCard(model, w: number, env)
     local inner = w - 24
     local lines = {}
     for i, ws in model.workspaces do
@@ -129,13 +162,15 @@ local function workspacesCard(model, w: number)
             head[#head + 1] = ui.text{ key = "display", text = ws.display, size = 11, color = MUTED, lines = 1 }
         end
         local inlineFit = math.floor((inner - 190) / ICON_STEP)
+        local command = if env.runs then run.workspace(ws.name) else nil
+        local click = if command then { command = command, id = "workspace:" .. ws.name, env = env } else nil
         if #ws.apps <= inlineFit then
             for j, app in ws.apps do
                 head[#head + 1] = icon(app, "a" .. j)
             end
-            table.insert(lines, ui.row(head))
+            table.insert(lines, ui.row(decorate(head, click)))
         else
-            table.insert(lines, ui.row(head))
+            table.insert(lines, ui.row(decorate(head, click)))
             iconRows(ws.apps, inner, 30, "w" .. i .. "i", lines)
         end
     end
@@ -162,7 +197,7 @@ function view.render(model, env)
     for g, group in model.groups do
         local lines = {}
         for i, entry in entries.make(group.rows) do
-            entryLines(entry, i, lines)
+            entryLines(entry, i, lines, env)
         end
         -- The active mode's card goes first, so it lands top left.
         local active = env.focus ~= nil and group.title == env.focus
@@ -171,7 +206,7 @@ function view.render(model, env)
         table.insert(sizes, at, #lines + 2)
     end
     if #model.workspaces > 0 or #model.floating > 0 then
-        local el, rows = workspacesCard(model, colW)
+        local el, rows = workspacesCard(model, colW, env)
         table.insert(cards, el)
         table.insert(sizes, rows + 2)
     end
@@ -200,7 +235,7 @@ function view.render(model, env)
     local search = ui.row{ key = "search", h = 40, gap = 10, pad = 12, radius = 12, grow = 1,
         fill = "#ffffff10", border = "#ffffff1f", borderWidth = 1,
         ui.symbol{ key = "glass", name = "magnifyingglass", size = 14, weight = "medium", color = MUTED },
-        ui.input{ key = env.inputKey, placeholder = "Search shortcuts, keys or apps",
+        ui.input{ key = env.inputKey, placeholder = if env.runs then "Search shortcuts, keys or apps · click or ↩ to run" else "Search shortcuts, keys or apps",
             -- multiline: the editor behind it draws no system focus ring (the one-line field
             -- does, and the shell can't turn it off). A typed Return is removed by init.luau,
             -- which remounts the field with `text` (the shell applies it only when not editing).

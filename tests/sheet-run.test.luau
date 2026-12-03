@@ -1,0 +1,87 @@
+-- Run: tests/run.sh (or: luau tests/sheet-run.test.luau)
+local run = require("../shell/widgets/signpost/sheet/run")
+
+local failures = 0
+local function eq(name: string, got: any, want: any)
+    if got ~= want then
+        failures += 1
+        print("FAIL " .. name .. ": got " .. tostring(got) .. ", want " .. tostring(want))
+    end
+end
+
+-- Fixed ids.
+eq("toggleFloating", run.command("toggleFocusedWindowFloating"), "toggle-focused-window-floating")
+eq("cycleSizeForward", run.command("cycleSizeForward"), "cycle-size forward")
+eq("focusMonitorPrevious", run.command("focusMonitorPrevious"), "focus-monitor prev")
+eq("switchWorkspace.previous", run.command("switchWorkspace.previous"), "switch-workspace prev")
+eq("workspaceBar", run.command("toggleWorkspaceBarVisibility"), "toggle-workspace-bar")
+eq("modeEscape", run.command("signpost.modeEscape"), "exit-keyboard-mode")
+
+-- Zero-based ids become one-based numbers; one-based ids stay.
+eq("switchWorkspace.0", run.command("switchWorkspace.0"), "switch-workspace 1")
+eq("moveToWorkspace.2", run.command("moveToWorkspace.2"), "move-to-workspace 3")
+eq("focusColumn.8", run.command("focusColumn.8"), "focus-column 9")
+eq("moveColumnToWorkspace.0", run.command("moveColumnToWorkspace.0"), "move-column-to-workspace 1")
+eq("focusWindowInColumn.1", run.command("focusWindowInColumn.1"), "focus-window-in-column 1")
+eq("moveColumnToIndex.3", run.command("moveColumnToIndex.3"), "move-column-to-index 3")
+eq("scratchpad toggle", run.command("toggleScratchpad.10"), "scratchpad toggle 10")
+eq("scratchpad assign", run.command("assignFocusedWindowToScratchpad.2"), "scratchpad assign 2")
+eq("slot", run.command("switchWorkspaceSlot.4"), "switch-workspace slot 4")
+eq("slot zero", run.command("switchWorkspaceSlot.0"), nil)
+
+-- Words.
+eq("focus.left", run.command("focus.left"), "focus left")
+eq("move.up", run.command("move.up"), "move up")
+eq("moveWindowToMonitor.right", run.command("moveWindowToMonitor.right"), "move-to-monitor right")
+eq("resizeGrow.vertical", run.command("resizeGrow.vertical"), "resize vertical grow")
+eq("resizeFocusedWindow.shrink", run.command("resizeFocusedWindow.shrink"), "resize-focused shrink")
+eq("palette mode", run.command("openCommandPalette.clipboard"), "open-command-palette clipboard")
+eq("switcher", run.command("windowSwitcher.allWorkspaces"), "window-switcher next all-workspaces")
+eq("unknown word", run.command("focus.sideways"), nil)
+eq("shell widget", run.command("toggleShellWidget.clock"), "shell toggle clock")
+eq("shell app", run.command("openShellApp.example"), "app-open example")
+eq("shell app spaces", run.command("openShellApp.a b"), nil)
+
+-- Not runnable from the sheet.
+eq("undo", run.command("undo"), nil)
+eq("setWindowMark", run.command("setWindowMark"), nil)
+eq("openApp", run.command("openApp.com.apple.Safari"), nil)
+eq("moveWorkspaceToMonitor", run.command("moveWorkspaceToMonitor.left"), nil)
+eq("signpost key", run.command("signpost.cheatSheet"), nil)
+eq("series base", run.command("switchWorkspace"), nil)
+eq("empty", run.command(""), nil)
+eq("nil", run.command(nil), nil)
+
+-- Workspaces.
+eq("workspace", run.workspace("3"), "workspace focus-name 3")
+eq("workspace spaces", run.workspace("my ws"), nil)
+
+-- Return runs the first runnable, active row; the mode card first.
+local groups = {
+    { title = "Focus", rows = {
+        { actionID = "switchWorkspace" }, -- a collapsed series
+        { actionID = "focus.left", inactive = true },
+        { actionID = "focusPrevious" },
+    } },
+    { title = "Window mode", rows = { { actionID = "move.left" } } },
+}
+local command, id = run.first(groups, {}, nil)
+eq("first command", command, "focus previous")
+eq("first id", id, "focusPrevious")
+command = run.first(groups, {}, "Window mode")
+eq("mode card first", command, "move left")
+command, id = run.first({}, { { name = "2" } }, nil)
+eq("workspace fallback", command, "workspace focus-name 2")
+eq("workspace fallback id", id, "workspace:2")
+local both = { { title = "Floating", rows = {
+    { actionID = "toggleFloatingFocus", action = "Focus floating ⇄ tiled" },
+    { actionID = "toggleFocusedWindowFloating", action = "Float / tile window" },
+} } }
+eq("label prefix wins", (run.first(both, {}, nil, "Float")), "toggle-focused-window-floating")
+eq("else first match", (run.first(both, {}, nil, "tiled")), "toggle-floating-focus")
+eq("nothing", (run.first({ { title = "X", rows = { { actionID = "undo" } } } }, {}, nil)), nil)
+
+if failures > 0 then
+    error(failures .. " failure(s) in sheet-run")
+end
+print("ok: sheet-run")

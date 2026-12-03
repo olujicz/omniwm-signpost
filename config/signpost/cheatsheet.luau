@@ -22,7 +22,7 @@ export type Model = {
 -- The sheet's own options, set in setup() and carried to the widget in the payload.
 export type Prefs = {
     hide: { string }, labels: { [string]: string }, showWorkspaces: boolean, showFloating: boolean, followMode: boolean,
-    followLayout: boolean,
+    followLayout: boolean, runActions: boolean,
 }
 
 local DEFAULT_HYPER = "Control+Option+Command"
@@ -114,9 +114,10 @@ function cheatsheet.floatRules(rules: { any }?): ({ [string]: boolean }, { [stri
     return all, some
 end
 
--- Only well-typed prefs reach the widget: hide = {id}, labels = {id = text}, two booleans.
+-- Only well-typed prefs reach the widget: hide = {id}, labels = {id = text}, and booleans.
 function cheatsheet.prefs(raw: any): Prefs
-    local out: Prefs = { hide = {}, labels = {}, showWorkspaces = true, showFloating = true, followMode = true, followLayout = true }
+    local out: Prefs = { hide = {}, labels = {}, showWorkspaces = true, showFloating = true, followMode = true, followLayout = true,
+        runActions = true }
     if type(raw) ~= "table" then return out end
     for _, id in (if type(raw.hide) == "table" then raw.hide else {}) do
         if type(id) == "string" then table.insert(out.hide, id) end
@@ -128,6 +129,7 @@ function cheatsheet.prefs(raw: any): Prefs
     if raw.showFloating == false then out.showFloating = false end
     if raw.followMode == false then out.followMode = false end
     if raw.followLayout == false then out.followLayout = false end
+    if raw.runActions == false then out.runActions = false end
     return out
 end
 

@@ -13,6 +13,7 @@ export type Options = {
     noticeOpenedElsewhere: boolean,
     sheetFollowsLayout: boolean,
     sheetFollowsMode: boolean,
+    sheetRunsActions: boolean,
     hyper: string?,
     settings: any?,
     keys: Keys?,
@@ -23,7 +24,7 @@ export type Options = {
 }
 
 local KNOWN = {
-    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
+    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
     hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true }
@@ -31,7 +32,7 @@ local KEY_NAMES = { windowState = true, cheatSheet = true }
 function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
-        noticeOpenedElsewhere = true, sheetFollowsLayout = true }
+        noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
         table.insert(problems, "options must be a table, got " .. type(raw))
@@ -56,6 +57,7 @@ function options.normalize(raw: any): (Options, { string })
     if ok("noticeOpenedElsewhere") then out.noticeOpenedElsewhere = raw.noticeOpenedElsewhere end
     if ok("sheetFollowsLayout") then out.sheetFollowsLayout = raw.sheetFollowsLayout end
     if ok("sheetFollowsMode") then out.sheetFollowsMode = raw.sheetFollowsMode end
+    if ok("sheetRunsActions") then out.sheetRunsActions = raw.sheetRunsActions end
     if ok("showWorkspaces") then out.showWorkspaces = raw.showWorkspaces end
     if ok("showFloating") then out.showFloating = raw.showFloating end
     if ok("hyper") then out.hyper = raw.hyper end

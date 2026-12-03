@@ -9,6 +9,7 @@
 --   noticeOpenedElsewhere  "Opened on 3 · Slack" when a new window lands out of sight (default true)
 --   sheetFollowsLayout  dim keys that only work in the other layout, niri or dwindle (default true)
 --   sheetFollowsMode  in Window mode the sheet opens with that card first (default true)
+--   sheetRunsActions  click a row on the sheet, or type and press Return, to run it (default true)
 --   keys           { windowState = "I", cheatSheet = "/" }: the keys after Hyper
 --   hyper          modifiers for Hyper (default: settings.general.hyperKeyModifiers)
 --   settings       the settings table (default: require("../settings"))

@@ -5,17 +5,22 @@
 --                                               symbol, accent, look, seconds, display
 --   omniwmctl shell trigger signpost look <pill|glass|banner|chip|hud>   default look, kept across restarts
 --   omniwmctl shell trigger signpost hide
---   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau)
+--   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau);
+--                                               click a row, or type and press Return, to run it
 --   omniwmctl shell trigger signpost mode <name> [display]       keyboard mode (setup.luau sends it)
 -- Without `display` a notice shows on the focused display only. With windowX/Y/W/H (display
 -- top-left points; init.luau sends them) it sits at the bottom of that window, else at the top.
 -- The island envelope covers the whole display (shell.luau); empty areas pass clicks through.
+-- Components listed under `island.components` in shell.luau show in a strip at the top of the
+-- display, split around the notch; click one to open its expanded view below.
 
 local message = require("@self/message")
 local search = require("@self/sheet/search")
 local view = require("@self/sheet/view")
 local sheetData = require("@self/sheet/data")
+local run = require("@self/sheet/run")
 local mode = require("@self/mode")
+local components = require("@self/components")
 
 local MOTION = { response = 0.34, bounce = 0.18 }
 local SOFT = { response = 0.42, bounce = 0.08 }
@@ -245,6 +250,7 @@ local function sheetModel(ctx)
             state.base = search.make(data, prefs)
             state.followMode = prefs.followMode ~= false
             state.followLayout = prefs.followLayout ~= false
+            state.runs = prefs.runActions ~= false
             state.filterKey = nil
         else
             omniwm.log("signpost: cheat-sheet data: " .. tostring(data))
@@ -260,6 +266,12 @@ local function sheetModel(ctx)
         state.filtered = search.filter(state.base, query)
     end
     return state.filtered
+end
+
+-- Close the sheet, then run the command: the action goes to the window that had focus before.
+local function runCommand(ctx, command: string)
+    closeSheet(ctx)
+    omniwm.run(command)
 end
 
 -- Esc clears a non-empty query, else closes.
@@ -281,6 +293,12 @@ local SHEET_ENV = {
         if string.find(text, "[\r\n]") then
             text = string.gsub(text, "[\r\n]", "")
             ctx.state.inputSeq = (ctx.state.inputSeq or 0) + 1
+            -- Return runs the marked row (the first match) once something is typed.
+            local command = ctx.state.returnCommand
+            if command and text ~= "" and text == (ctx.state.query or "") then
+                runCommand(ctx, command)
+                return
+            end
         end
         ctx.state.query = text
     end,
@@ -289,6 +307,7 @@ local SHEET_ENV = {
         if e.key == "escape" then escape(ctx) end
     end,
     onOutside = function(ctx) closeSheet(ctx) end,
+    onRun = function(ctx, command: string) runCommand(ctx, command) end,
 }
 
 function trigger(ctx, event)
@@ -370,6 +389,73 @@ local function noticeLayer(ctx, island)
     return ui.stack{ key = "notice", w = width, h = height, align = "top", build(props) }
 end
 
+-- Island components ---------------------------------------------------------------------
+
+local STRIP_FILL = "#000000"
+local PANEL_W = 360
+
+local function toggleComponent(ctx, id: string)
+    ctx.state.component = if ctx.state.component == id then nil else id
+end
+
+local function closeComponent(ctx)
+    ctx.state.component = nil
+end
+
+local function stripItems(list, h: number, side: string?)
+    local row = { key = "components" .. (side or ""), h = h, gap = 10, pad = 12, radius = h / 2,
+        fill = STRIP_FILL, align = if side == "left" then "trailing" elseif side == "right" then "leading" else "top",
+        appear = { opacity = 0, scale = 0.9, animate = MOTION }, exit = { opacity = 0, animate = 0.14 } }
+    for _, m in list do
+        local id = m.id
+        row[#row + 1] = ui.component{ key = id, id = id, view = m.compact, help = m.title,
+            onClick = if m.expanded then function(next) toggleComponent(next, id) end else nil }
+    end
+    return ui.row(row)
+end
+
+-- The strip sits on the menu bar, like a notch's island. With a notch it splits into two halves
+-- that hug it; else one capsule in the middle.
+local function componentLayer(ctx, island)
+    local list = components.mounts(ctx.data.components, ctx.data.catalog)
+    if #list == 0 then
+        ctx.state.component = nil
+        return nil
+    end
+    local width, height = island.size.w, island.size.h
+    local notch = island.notch
+    local h = math.max(island.menuBar or 0, if notch then notch.h else 0, 24)
+    local layer = { key = "components", w = width, h = height, align = "topLeading" }
+    local left, right = components.split(list, notch ~= nil)
+    if notch then
+        layer[#layer + 1] = ui.stack{ key = "left", w = notch.x, h = h, align = "trailing",
+            stripItems(left, h, "left") }
+        if #right > 0 then
+            layer[#layer + 1] = ui.stack{ key = "right", w = math.max(0, width - notch.x - notch.w), h = h,
+                dx = notch.x + notch.w, align = "leading", stripItems(right, h, "right") }
+        end
+    else
+        layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "top", stripItems(left, h, nil) }
+    end
+    local open = ctx.state.component
+    local shown = nil
+    for _, m in list do
+        if m.id == open then shown = m end
+    end
+    if shown and shown.expanded then
+        layer[#layer + 1] = ui.stack{ key = "panel", w = width, h = height, align = "top",
+            ui.component{ key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
+                align = "top", dy = h + 8, pad = 14, radius = 20, fill = "#121317f2",
+                shadow = "#00000080", shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
+                appear = { opacity = 0, dy = -12, scale = 0.95, animate = MOTION },
+                exit = { opacity = 0, dy = -8, animate = 0.16 },
+                onOutsidePress = closeComponent } }
+    else
+        ctx.state.component = nil
+    end
+    return ui.stack(layer)
+end
+
 -- The sheet tree is rebuilt only when what it shows changes (model, query, size, field), not on
 -- every render while it is open: a big config is ~1000 nodes and render has an 8 ms budget.
 -- The handlers are module-level, so a cached tree never holds stale ones.
@@ -380,9 +466,10 @@ local function sheetView(ctx, w: number, h: number)
     local inputKey = "q" .. (state.inputSeq or 0)
     local focus = mode.focusGroup(currentMode(ctx), state.followMode ~= false)
     local layout = if state.followLayout ~= false then focusedLayout(ctx) else nil
+    local runs = state.runs ~= false
     local c = state.viewCache
     if c and c.model == model and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey
-        and c.focus == focus and c.layout == layout then
+        and c.focus == focus and c.layout == layout and c.runs == runs then
         return c.tree
     end
     if layout then
@@ -390,13 +477,20 @@ local function sheetView(ctx, w: number, h: number)
         m.groups = search.forLayout(model.groups, layout)
         model = m
     end
+    -- With a query, Return runs the first runnable match; the sheet marks it.
+    local returnCommand, returnID = nil, nil
+    if runs and query ~= "" then
+        returnCommand, returnID = run.first(model.groups, model.workspaces, focus, query)
+    end
+    state.returnCommand = returnCommand
     local tree = view.render(model, {
         w = w, h = h, query = query, inputKey = inputKey, focus = focus, layout = layout,
+        runs = runs, returnID = returnID,
         onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
-        onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside,
+        onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside, onRun = SHEET_ENV.onRun,
     })
     state.viewCache = { model = sheetModel(ctx), query = query, w = w, h = h, inputKey = inputKey, focus = focus,
-        layout = layout, tree = tree }
+        layout = layout, runs = runs, tree = tree }
     return tree
 end
 
@@ -408,6 +502,8 @@ function render(ctx)
     local width, height = island.size.w, island.size.h
     local state = ctx.state
     local layers = { w = width, h = height, align = "center" }
+    local strip = componentLayer(ctx, island)
+    if strip then layers[#layers + 1] = strip end
     if state.sheet then
         local top = (island.menuBar or 0)
         layers[#layers + 1] = ui.stack{ key = "sheetLayer", w = width, h = height - top, dy = top / 2, align = "center",

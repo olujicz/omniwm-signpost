@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The cheat sheet runs actions: click a row to run it, or type and press Return to run the first match (marked ↩). Click a workspace to switch to it. Rows OmniWM can't run from outside a key press (undo, marks, opening apps) stay plain text. Switch: `sheetRunsActions`.
+- Island components: the components listed under `island.components` in `shell.luau` show in a strip on the menu bar, split around the notch. Click one to open its expanded view. Nothing shows when the list is empty.
+
 ## 0.4.0 (2026-12-02)
 
 - "Opened elsewhere" notice: a new window on a workspace no display shows says where it went and which key switches there. Quiet for the first seconds after loading. Switch: `noticeOpenedElsewhere`.

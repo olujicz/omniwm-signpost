@@ -12,13 +12,27 @@ Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](h
 
 **Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. Type to filter. Esc clears the search, and a second Esc closes the panel.
 
+The sheet also runs what it lists. Click a row to run that action, or a workspace to switch to it. Type a few letters and press Return to run the first match, which the sheet marks with ↩. For example, Hyper+/ then `float` and Return toggles the focused window between tiled and floating.
+
 The cheat sheet adapts to what you are doing:
 
 - In Window mode, the Window mode card comes first, marked "on now".
 - Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
 - Apps that aren't installed are left off the Workspaces card.
 
-Every feature can be turned off. See [Options](#options).
+**Island components.** Signpost takes over OmniWM's island, so it also hosts the island's components: small packages such as a clock or a timer. List them under `island.components` in `shell.luau` and they show in a strip on the menu bar, split around the notch if your display has one. Click one to open its larger view below the strip. OmniWM's Default profile ships no components, so you add the packages to `shell/widgets/` yourself. See OmniWM's [component reference](https://github.com/OmniNull/OmniWM/blob/main/website/src/content/docs/omnishell/reference/components-configuration.mdx).
+
+```lua
+island = {
+    root = "signpost",
+    -- ...
+    components = {
+        { id = "tokyo", widget = "world-clock", zone = "Asia/Tokyo", label = "Tokyo" },
+    },
+},
+```
+
+Every feature can be turned off. See [Options](#options). The strip shows only when `island.components` lists something.
 
 ## Requirements
 
@@ -83,6 +97,7 @@ require("./signpost/setup")({
 | `cheatSheet` | `true` | The Hyper+/ cheat sheet. |
 | `sheetFollowsMode` | `true` | In Window mode, the sheet opens with the Window mode card first. |
 | `sheetFollowsLayout` | `true` | Dims keys that only work in the other layout. |
+| `sheetRunsActions` | `true` | Click a row, or type and press Return, to run it. `false` makes the sheet read-only. |
 | `showWorkspaces` | `true` | The Workspaces card on the sheet. |
 | `showFloating` | `true` | The "Always floating" apps on the sheet. |
 | `hide` | none | Action ids, or the first part of an id, to leave off the sheet, such as `"switchWorkspace"`. |
@@ -99,6 +114,7 @@ If an option has the wrong type, Signpost logs a message and uses the default, s
 |---|---|
 | Hyper+I | Show the focused window's state and why |
 | Hyper+/ | Open or close the cheat sheet |
+| Return | In the cheat sheet: run the row marked ↩ |
 | Esc | In the cheat sheet: clear the search, then close |
 
 Hyper means the modifiers in your OmniWM settings, Control+Option+Command by default.
