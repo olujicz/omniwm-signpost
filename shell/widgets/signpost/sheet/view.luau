@@ -55,8 +55,8 @@ local function decorate(props, click: Click?)
     props.help = command
     props.onClick = function(ctx) env.onRun(ctx, command) end
     if env.returnID == click.id then
-        props.fill = C.hyper .. "1f"
-        props[#props + 1] = ui.box{ key = "return", h = 18, pad = 5, radius = 5, fill = C.hyper .. "33", center = true,
+        props.fill = colors.alpha(C.hyper, "1f")
+        props[#props + 1] = ui.box{ key = "return", h = 18, pad = 5, radius = 5, fill = colors.alpha(C.hyper, "33"), center = true,
             ui.text{ text = "↩", size = 11, weight = "bold", color = C.hyper } }
     end
     return props
@@ -112,10 +112,10 @@ end
 local function card(title: string, lines, key: string, w: number, active: boolean?)
     local head = ui.row{ key = "title", gap = 8, align = "leading",
         ui.text{ key = "text", text = title, size = 13, weight = "bold", color = C.hyper },
-        if active then ui.text{ key = "on", text = "on now", size = 11, weight = "semibold", color = C.hyper .. "cc" } else nil }
+        if active then ui.text{ key = "on", text = "on now", size = 11, weight = "semibold", color = colors.alpha(C.hyper, "cc") } else nil }
     local col = { key = key, w = w, gap = 6, pad = 14, radius = 14, center = false,
-        fill = if active then C.hyper .. "14" else C.card,
-        border = if active then C.hyper .. "99" else C.cardBorder, borderWidth = if active then 1.5 else 1,
+        fill = if active then colors.alpha(C.hyper, "14") else C.card,
+        border = if active then colors.alpha(C.hyper, "99") else C.cardBorder, borderWidth = if active then 1.5 else 1,
         head }
     for _, l in lines do
         col[#col + 1] = l
@@ -243,9 +243,9 @@ function view.render(model, env)
         ui.box{ key = "esc", h = 20, pad = 6, radius = 5, fill = C.esc, center = true,
             ui.text{ text = "esc", size = 11, weight = "medium", color = C.muted } },
     }
-    local hyper = ui.row{ key = "hyper", h = 40, gap = 6, pad = 12, radius = 12, fill = C.hyper .. "1f",
+    local hyper = ui.row{ key = "hyper", h = 40, gap = 6, pad = 12, radius = 12, fill = colors.alpha(C.hyper, "1f"),
         ui.text{ text = "✦ Hyper", size = 13, weight = "semibold", color = C.hyper },
-        ui.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = C.hyper .. "cc" } }
+        ui.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = colors.alpha(C.hyper, "cc") } }
     -- The focused workspace's layout, when the sheet dims keys for the other one.
     local layoutTag = if env.layout then ui.row{ key = "layout", h = 40, gap = 6, pad = 12, radius = 12, fill = C.tag,
         ui.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",

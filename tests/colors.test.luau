@@ -21,6 +21,9 @@ for name in colors.themed do
     check("dark has " .. name, (colors.dark :: any)[name] ~= nil)
 end
 
+check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")
+check("hex alpha keeps hex syntax", colors.alpha("#ffb340", "33") == "#ffb34033")
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

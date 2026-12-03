@@ -46,4 +46,10 @@ function colors.pick(vars: { [string]: string }?): Colors
     return colors.themed
 end
 
+-- Hex colors take an alpha byte; palette roles take a decimal opacity.
+function colors.alpha(color: string, alpha: string): string
+    if string.sub(color, 1, 1) == "#" then return string.sub(color, 1, 7) .. alpha end
+    return color .. "/" .. tostring((tonumber(alpha, 16) or 255) / 255)
+end
+
 return colors
