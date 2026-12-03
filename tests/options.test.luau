@@ -37,6 +37,16 @@ o, problems = options.normalize({ keys = { windowState = "W", cheatSheet = 5, ot
 check("keys: good kept, bad dropped", o.keys ~= nil and o.keys.windowState == "W" and o.keys.cheatSheet == nil and #problems == 2,
     table.concat(problems, " | "))
 
+o, problems = options.normalize(nil)
+check("new switches default on", o.followAppearance == true and o.columnMap == true and o.bringHere == true and o.meetingMode == true)
+o, problems = options.normalize({ columnMap = false, bringHere = false, meetingMode = false })
+check("new switches off", o.columnMap == false and o.bringHere == false and o.meetingMode == false and #problems == 0)
+o, problems = options.normalize({ meetingApps = { "us.zoom.xos", 4, "" } })
+check("meetingApps: bad entries dropped", o.meetingApps ~= nil and #o.meetingApps == 1 and #problems == 2,
+    table.concat(problems, " | "))
+o, problems = options.normalize({ keys = { bring = "B", meeting = "Y" } })
+check("keys: bring and meeting", o.keys ~= nil and o.keys.bring == "B" and o.keys.meeting == "Y" and #problems == 0)
+
 o, problems = options.normalize({ showWorkspaces = 1 })
 check("showWorkspaces: must be boolean", o.showWorkspaces == nil and #problems == 1)
 

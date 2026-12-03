@@ -8,7 +8,13 @@ Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](h
 
 **Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating, and why: an app rule, your own toggle, or OmniWM's guess.
 
-**Opened elsewhere.** When a new window opens on a workspace you can't see, a notice tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 to go there".
+**Opened elsewhere.** When a new window opens on a workspace you can't see, a notice tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 go there · ✦ G bring here".
+
+**Bring it here.** Press Hyper+G to bring the window that last opened out of sight next to the one you're working in, and focus it. The palette has it too, as "Signpost: Bring Window Here".
+
+**Column map.** On a niri workspace with two or more columns, a small bar appears at the bottom of the screen for a moment whenever the focused column changes. The long segment is the column you're in, and an outlined segment is a column with tabs. It never takes clicks.
+
+**Meeting mode.** Run "Signpost: Meeting Mode" from the command palette when a call starts. Signpost brings the call's window (Zoom, Teams, Webex or FaceTime, or the focused window for a call in a browser) next to the window you're in, pauses its own notices, and shows a small "Meeting" chip. Run it again afterwards and the call's window goes back to its workspace. Closing the call's window ends meeting mode too. It has no key unless you give it one with `keys = { meeting = "Y" }`.
 
 **Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. Type to filter. Esc clears the search, and a second Esc closes the panel.
 
@@ -31,6 +37,8 @@ island = {
     },
 },
 ```
+
+**Follows your theme.** Notices, the cheat sheet, the column map and the meeting chip use the colors of your shell theme (`theme` in `shell.luau`), and switch with macOS between light and dark. The component strip stays black so it blends with the notch.
 
 Every feature can be turned off. See [Options](#options). The strip shows only when `island.components` lists something.
 
@@ -94,6 +102,11 @@ require("./signpost/setup")({
 | `notices` | `true` | Window notices and Hyper+I. `false` turns all notices off. |
 | `noticeOwnToggles` | `true` | A notice after your own float or tile toggle. `false` keeps only the ones caused by rules. |
 | `noticeOpenedElsewhere` | `true` | The "Opened on …" notice for windows that open out of sight. |
+| `followAppearance` | `true` | Signpost uses your shell theme's colors and follows macOS light and dark mode. `false` keeps the original always-dark look. |
+| `bringHere` | `true` | Hyper+G and the palette command that bring the last window that opened elsewhere. |
+| `columnMap` | `true` | The column map at the bottom of niri workspaces. |
+| `meetingMode` | `true` | The "Signpost: Meeting Mode" palette command. |
+| `meetingApps` | Zoom, Teams, Webex, FaceTime | Bundle ids of call apps that meeting mode looks for. |
 | `cheatSheet` | `true` | The Hyper+/ cheat sheet. |
 | `sheetFollowsMode` | `true` | In Window mode, the sheet opens with the Window mode card first. |
 | `sheetFollowsLayout` | `true` | Dims keys that only work in the other layout. |
@@ -102,11 +115,11 @@ require("./signpost/setup")({
 | `showFloating` | `true` | The "Always floating" apps on the sheet. |
 | `hide` | none | Action ids, or the first part of an id, to leave off the sheet, such as `"switchWorkspace"`. |
 | `labels` | none | New names for rows on the sheet, keyed by action id. |
-| `keys` | `{ windowState = "I", cheatSheet = "/" }` | The keys Signpost binds after Hyper. |
+| `keys` | `{ windowState = "I", cheatSheet = "/", bring = "G" }` | The keys Signpost binds after Hyper. Add `meeting = "…"` to give meeting mode a key. |
 | `hyper` | your Hyper modifiers | Defaults to `settings.general.hyperKeyModifiers`. |
 | `settings` | `settings.luau` | The settings table to read. You only need this if `settings.luau` isn't next to the `signpost/` folder. |
 
-If an option has the wrong type, Signpost logs a message and uses the default, so a typo doesn't stop the rest of `init.luau`. If `settings.luau` already binds Hyper+I or Hyper+/, your binding wins. Signpost logs the clash and skips its own key, and you can pick another one with `keys`.
+If an option has the wrong type, Signpost logs a message and uses the default, so a typo doesn't stop the rest of `init.luau`. If `settings.luau` already binds Hyper+I, Hyper+/ or Hyper+G, your binding wins. Signpost logs the clash and skips its own key, and you can pick another one with `keys`.
 
 ## Shortcuts
 
@@ -114,6 +127,7 @@ If an option has the wrong type, Signpost logs a message and uses the default, s
 |---|---|
 | Hyper+I | Show the focused window's state and why |
 | Hyper+/ | Open or close the cheat sheet |
+| Hyper+G | Bring the window that last opened elsewhere |
 | Return | In the cheat sheet: run the row marked ↩ |
 | Esc | In the cheat sheet: clear the search, then close |
 

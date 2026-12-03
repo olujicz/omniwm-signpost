@@ -7,6 +7,8 @@ local catalog = {}
 catalog.names = {
     -- Bound by Signpost (config/signpost/setup.luau), not OmniWM hotkeys.
     ["signpost.windowState"] = "Window state & why",
+    ["signpost.bring"] = "Bring the window that opened elsewhere",
+    ["signpost.meeting"] = "Meeting mode on / off",
     ["focus"] = "Focus window", ["move"] = "Move window",
     ["focusPrevious"] = "Previously focused window",
     ["focusColumnFirst"] = "First column", ["focusColumnLast"] = "Last column",

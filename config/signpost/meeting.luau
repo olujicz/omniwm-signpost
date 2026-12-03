@@ -1,0 +1,73 @@
+--!strict
+-- Meeting mode: the call's window comes to the workspace you're on, Signpost's notices pause,
+-- and a small chip says so. Off again, the window goes back. Pure; core.luau keeps the state.
+-- Tested by tests/meeting.test.luau.
+
+local bring = require("./bring")
+local json = require("./json")
+
+local meeting = {}
+
+-- Call apps looked for first. setup{ meetingApps = { ... } } replaces the list.
+meeting.DEFAULT_APPS = {
+    "us.zoom.xos",
+    "com.microsoft.teams2",
+    "com.microsoft.teams",
+    "com.cisco.webexmeetingsapp",
+    "Cisco-Systems.Spark",
+    "com.apple.FaceTime",
+}
+
+local function usable(w: any): boolean
+    return not w.minimized and not w.scratchpad and not w.appHidden
+end
+
+-- The call's window: the focused window if it belongs to a call app, else a call app's window
+-- (one titled "...meeting..." first: Zoom keeps a home window too), else the focused window,
+-- so a call in a browser tab works by focusing it first.
+function meeting.find(e: any, apps: { string }): any?
+    local set: { [string]: boolean } = {}
+    for _, id in apps do set[string.lower(id)] = true end
+    local function isCall(w: any): boolean
+        return w.bundleId ~= nil and set[string.lower(w.bundleId)] == true and usable(w)
+    end
+    local focused = bring.row(e, e.windowId)
+    if focused and isCall(focused) then return focused end
+    local first = nil
+    for _, w in e.windows or {} do
+        if isCall(w) then
+            if string.find(string.lower(w.title or ""), "meeting", 1, true) then return w end
+            first = first or w
+        end
+    end
+    return first or focused
+end
+
+export type Started = { id: string, from: string?, dispatches: { bring.Dispatch } }
+
+-- Starting: bring the window here if it is elsewhere; `from` remembers where it was.
+function meeting.start(e: any, w: any): Started
+    local ws = bring.focusedWorkspace(e)
+    if not ws or w.workspace == ws.name then
+        return { id = w.id, from = nil, dispatches = {} }
+    end
+    local plan = bring.plan(e, w.id)
+    return { id = w.id, from = if plan then w.workspace else nil, dispatches = plan or {} }
+end
+
+-- Stopping: send the window back to where it came from, if it is still open and was moved.
+function meeting.stop(e: any, id: string, from: string?): { bring.Dispatch }
+    local w = bring.row(e, id)
+    if not w or not from or w.workspace == from then return {} end
+    return { { "window", "move-to-workspace", id, from } }
+end
+
+-- The chip's trigger payload.
+function meeting.chip(w: any, display: string?): string
+    local t: { [string]: string } = { app = w.app or w.bundleId or "Call" }
+    if w.bundleId then t.bundle = w.bundleId end
+    if display then t.display = display end
+    return json.encode(t)
+end
+
+return meeting

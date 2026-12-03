@@ -4,6 +4,8 @@
 local notices = require("./notice")
 local cheatsheet = require("./cheatsheet")
 local optionsModule = require("./options")
+local bring = require("./bring")
+local meeting = require("./meeting")
 
 local core = {}
 
@@ -14,6 +16,25 @@ local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars th
 
 function core.make(wm: any): (options: any?) -> ()
     local done = false
+
+    -- The call window while meeting mode is on, and where it came from.
+    local inMeeting: { id: string, from: string? }? = nil
+    -- The last window that opened out of sight, for the bring key.
+    local lastElsewhere: string? = nil
+
+    local function run(dispatches: { { string } })
+        for _, d in dispatches do
+            wm.dispatch(table.unpack(d))
+        end
+    end
+
+    local function say(title: string, text: string?, e: any)
+        local t: { [string]: string | number } = { title = title, symbol = "info.circle", accent = "gray", seconds = 1.6 }
+        if text then t.text = text end
+        local display = notices.currentDisplay(e)
+        if display then t.display = display end
+        wm.dispatch("shell", "trigger", WIDGET, "show", notices.encode(t))
+    end
 
     local function show(e: any, id: string?, own: boolean?)
         local notice = notices.noticeFor(e, id, own)
@@ -76,38 +97,73 @@ function core.make(wm: any): (options: any?) -> ()
             or (if type(general.hyperKeyModifiers) == "string" then general.hyperKeyModifiers else nil)
             or "Control+Option+Command"
 
+        -- Signpost's own keys: a key settings.luau already uses stays with settings.luau, and
+        -- Signpost skips it and says so. Worked out first, so notices can name the bring key.
+        local wanted: { [string]: boolean } = {
+            ["signpost.windowState"] = opts.notices, ["signpost.cheatSheet"] = opts.cheatSheet,
+            ["signpost.bring"] = opts.bringHere, ["signpost.meeting"] = opts.meetingMode,
+        }
+        local free: { [string]: any } = {}
+        for _, k in cheatsheet.signpostKeys(opts.keys) do
+            if not wanted[k.id] then continue end
+            local taken = cheatsheet.clash(settings, hyper, k.binding)
+            if taken then
+                wm.log("signpost: " .. k.binding .. " is already " .. taken .. " in settings.luau; "
+                    .. "pick another key with setup{ keys = { ... } }")
+            else
+                free[k.id] = k
+            end
+        end
+        local bringKey = free["signpost.bring"]
+        local bringBinding: string? = if opts.bringHere and bringKey then bringKey.binding else nil
+
+        -- The last override seen per window tells your own float/tile toggle (override set or
+        -- cleared) from a rule's change.
+        local overrides: { [string]: string } = {}
         if opts.notices then
             -- Your own toggle gets a notice without "you toggled it" (or none, with
-            -- noticeOwnToggles = false). The last override seen per window tells a toggle back
-            -- (override cleared) from a rule's change.
-            local overrides: { [string]: string } = {}
+            -- noticeOwnToggles = false).
             wm.on("window.update_state", function(e: any)
                 local now = notices.manualOverride(e, e.id)
                 local previous = overrides[e.id]
                 overrides[e.id] = now
                 local own = notices.ownToggle(previous, now)
                 if own and not opts.noticeOwnToggles then return end
+                if inMeeting then return end -- paused in meeting mode; Hyper+I still answers
                 show(e, e.id, own)
             end, { reads = READS })
-            wm.on("window.close", function(e: any)
-                if e.id then overrides[e.id] = nil end
-            end)
         end
+        wm.on("window.close", function(e: any)
+            if not e.id then return end
+            overrides[e.id] = nil
+            if lastElsewhere == e.id then lastElsewhere = nil end
+            if inMeeting and inMeeting.id == e.id then
+                -- The call ended by closing its window: nothing to send back.
+                inMeeting = nil
+                wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
+            end
+        end)
 
-        -- A new window on a workspace no display shows: say where it went. Quiet for the first
-        -- seconds after loading, when OmniWM admits every open window.
-        if opts.notices and opts.noticeOpenedElsewhere then
+        -- A new window on a workspace no display shows: say where it went, and remember it for
+        -- the bring key. Quiet for the first seconds after loading, when OmniWM admits every
+        -- open window.
+        local tellElsewhere = opts.notices and opts.noticeOpenedElsewhere
+        if tellElsewhere or opts.bringHere then
             local started = false
             wm.timer({ afterSeconds = 5 }, function()
                 started = true
             end)
             wm.on("window.open", function(e: any)
                 if not started then return end
-                local notice = notices.openedElsewhere(e, settings)
-                if notice then
+                local notice = notices.openedElsewhere(e, settings, bringBinding)
+                if not notice then return end
+                if opts.bringHere then lastElsewhere = e.id end
+                if tellElsewhere and not inMeeting then
                     wm.dispatch("shell", "trigger", WIDGET, "show", notice)
                 end
             end, { reads = READS })
+        end
+        if opts.notices then
             for _, look in LOOKS do
                 wm.command("Signpost Look: " .. look:sub(1, 1):upper() .. look:sub(2), function(ctx: any)
                     wm.dispatch("shell", "trigger", WIDGET, "look", look)
@@ -129,19 +185,52 @@ function core.make(wm: any): (options: any?) -> ()
                 wm.dispatch("shell", "trigger", WIDGET, "sheet", if display then "toggle " .. display else "toggle")
             end
         end
+        if opts.bringHere then
+            local function bringIt(ctx: any)
+                local plan = bring.plan(ctx, lastElsewhere)
+                if not plan then
+                    lastElsewhere = nil
+                    say("Nothing to bring", "no window opened elsewhere", ctx)
+                    return
+                end
+                lastElsewhere = nil
+                run(plan)
+            end
+            actions["signpost.bring"] = bringIt
+            wm.command("Signpost: Bring Window Here", bringIt, { reads = READS })
+        end
+        if opts.meetingMode then
+            local apps = opts.meetingApps or meeting.DEFAULT_APPS
+            local function toggleMeeting(ctx: any)
+                local current = inMeeting
+                if current then
+                    inMeeting = nil
+                    run(meeting.stop(ctx, current.id, current.from))
+                    wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
+                    return
+                end
+                local w = meeting.find(ctx, apps)
+                if not w then
+                    say("No call window", "focus the call, then try again", ctx)
+                    return
+                end
+                local started = meeting.start(ctx, w)
+                inMeeting = { id = started.id, from = started.from }
+                run(started.dispatches)
+                -- The chip goes where the call is: here if it moved, else its own display.
+                local display: string? = if started.from or not w.monitor
+                    then notices.currentDisplay(ctx) else notices.displayId(w.monitor)
+                wm.dispatch("shell", "trigger", WIDGET, "meeting", meeting.chip(w, display))
+            end
+            actions["signpost.meeting"] = toggleMeeting
+            wm.command("Signpost: Meeting Mode", toggleMeeting, { reads = READS })
+        end
 
-        -- A key settings.luau already uses stays with settings.luau: Signpost skips it and says so.
         local listed = {}
         local sheetHotkey: string? = nil
         for _, k in cheatsheet.signpostKeys(opts.keys) do
             local action = actions[k.id]
-            if not action then continue end
-            local taken = cheatsheet.clash(settings, hyper, k.binding)
-            if taken then
-                wm.log("signpost: " .. k.binding .. " is already " .. taken .. " in settings.luau; "
-                    .. "pick another key with setup{ keys = { ... } }")
-                continue
-            end
+            if not action or not free[k.id] then continue end
             wm.keymap.set(cheatsheet.chord(hyper, k.key), action, { reads = READS })
             if k.id == "signpost.cheatSheet" then
                 sheetHotkey = k.binding
@@ -149,6 +238,21 @@ function core.make(wm: any): (options: any?) -> ()
                 table.insert(listed, { id = k.id, binding = k.binding })
             end
         end
+
+        -- Widget-only switches and a clean start: no meeting chip left from before a reload.
+        wm.timer({ afterSeconds = 1 }, function()
+            if opts.columnMap then
+                wm.dispatch("shell", "unset", "signpost.columnMap")
+            else
+                wm.dispatch("shell", "set", "signpost.columnMap", "off")
+            end
+            if opts.followAppearance then
+                wm.dispatch("shell", "unset", "signpost.theme")
+            else
+                wm.dispatch("shell", "set", "signpost.theme", "dark")
+            end
+            wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
+        end)
 
         -- The keyboard mode goes to the widget for the mode-aware sheet.
         if opts.cheatSheet and opts.sheetFollowsMode then

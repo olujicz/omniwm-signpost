@@ -82,7 +82,8 @@ end
 -- A notice for a new window that opened on a workspace no display shows (window.open event,
 -- read "windows", "workspaces", "monitors"), or nil. It shows on the display you're on and
 -- names the key that switches there, if settings.luau has one.
-function notices.openedElsewhere(e: any, settings: any): string?
+-- `bringBinding` ("Hyper+G"): the key that brings the window here, also named when set.
+function notices.openedElsewhere(e: any, settings: any, bringBinding: string?): string?
     local w: any = nil
     for _, row in e.windows or {} do
         if row.id == e.id then
@@ -117,6 +118,13 @@ function notices.openedElsewhere(e: any, settings: any): string?
                 break
             end
         end
+    end
+    -- Both keys: the short form, so the line fits the notice.
+    if bringBinding then
+        local go = notice.detail
+        notice.detail = if type(go) == "string"
+            then string.gsub(go, " to go there$", " go there") .. " · " .. keyText(bringBinding) .. " bring here"
+            else keyText(bringBinding) .. " to bring it here"
     end
     local display = notices.currentDisplay(e)
     if display then notice.display = display end

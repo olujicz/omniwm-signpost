@@ -109,7 +109,8 @@ check("floatRules", all.calc == true and all["com.apple.finder"] == nil and some
 -- Shortcuts that init.luau binds itself (Hyper+I, Hyper+/) are listed from the same definitions.
 m = cheatsheet.model({}, { hotkeys = { { id = "signpost.windowState", binding = "Hyper+I" } }, sheetHotkey = "Hyper+Slash" })
 check("extra hotkeys listed", #m.hotkeys == 1 and m.hotkeys[1].id == "signpost.windowState" and m.sheetHotkey == "Hyper+Slash")
-check("signpost keys", #cheatsheet.keys == 2 and cheatsheet.keys[1].key == "I" and cheatsheet.keys[2].binding == "Hyper+Slash")
+check("signpost keys", #cheatsheet.keys == 3 and cheatsheet.keys[1].key == "I" and cheatsheet.keys[2].binding == "Hyper+Slash"
+    and cheatsheet.keys[3].binding == "Hyper+G")
 check("chord from hyper", cheatsheet.chord("Control+Option", "I") == "Control+Option+I")
 
 -- Sheet prefs from setup(): only well-typed values, defaults otherwise.
@@ -176,7 +177,11 @@ check("keyName: slash", cheatsheet.keyName("/") == "Slash")
 check("keyName: letter upper-cased", cheatsheet.keyName("i") == "I")
 check("keyName: named key kept", cheatsheet.keyName("Space") == "Space")
 local ks = cheatsheet.signpostKeys(nil)
-check("signpostKeys: defaults", #ks == 2 and ks[1].key == "I" and ks[1].binding == "Hyper+I" and ks[2].binding == "Hyper+Slash")
+check("signpostKeys: defaults", #ks == 3 and ks[1].key == "I" and ks[1].binding == "Hyper+I" and ks[2].binding == "Hyper+Slash"
+    and ks[3].id == "signpost.bring" and ks[3].binding == "Hyper+G")
+ks = cheatsheet.signpostKeys({ meeting = "y", bring = "B" })
+check("signpostKeys: meeting only when given", #ks == 4 and ks[4].id == "signpost.meeting" and ks[4].binding == "Hyper+Y"
+    and ks[3].binding == "Hyper+B")
 ks = cheatsheet.signpostKeys({ windowState = "w" })
 check("signpostKeys: custom", ks[1].key == "W" and ks[1].binding == "Hyper+W" and ks[2].key == "/")
 

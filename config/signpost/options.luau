@@ -5,7 +5,7 @@
 
 local options = {}
 
-export type Keys = { windowState: string?, cheatSheet: string? }
+export type Keys = { windowState: string?, cheatSheet: string?, bring: string?, meeting: string? }
 export type Options = {
     notices: boolean,
     cheatSheet: boolean,
@@ -14,6 +14,11 @@ export type Options = {
     sheetFollowsLayout: boolean,
     sheetFollowsMode: boolean,
     sheetRunsActions: boolean,
+    columnMap: boolean,
+    followAppearance: boolean,
+    bringHere: boolean,
+    meetingMode: boolean,
+    meetingApps: { string }?,
     hyper: string?,
     settings: any?,
     keys: Keys?,
@@ -24,15 +29,16 @@ export type Options = {
 }
 
 local KNOWN = {
-    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
-    hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
+    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", meetingMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
+    hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
 }
-local KEY_NAMES = { windowState = true, cheatSheet = true }
+local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true, meeting = true }
 
 function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
-        noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true }
+        noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
+        columnMap = true, followAppearance = true, bringHere = true, meetingMode = true }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
         table.insert(problems, "options must be a table, got " .. type(raw))
@@ -58,6 +64,10 @@ function options.normalize(raw: any): (Options, { string })
     if ok("sheetFollowsLayout") then out.sheetFollowsLayout = raw.sheetFollowsLayout end
     if ok("sheetFollowsMode") then out.sheetFollowsMode = raw.sheetFollowsMode end
     if ok("sheetRunsActions") then out.sheetRunsActions = raw.sheetRunsActions end
+    if ok("columnMap") then out.columnMap = raw.columnMap end
+    if ok("followAppearance") then out.followAppearance = raw.followAppearance end
+    if ok("bringHere") then out.bringHere = raw.bringHere end
+    if ok("meetingMode") then out.meetingMode = raw.meetingMode end
     if ok("showWorkspaces") then out.showWorkspaces = raw.showWorkspaces end
     if ok("showFloating") then out.showFloating = raw.showFloating end
     if ok("hyper") then out.hyper = raw.hyper end
@@ -74,6 +84,17 @@ function options.normalize(raw: any): (Options, { string })
         end
         out.hide = hide
     end
+    if ok("meetingApps") then
+        local apps: { string } = {}
+        for _, v in raw.meetingApps do
+            if type(v) == "string" and v ~= "" then
+                table.insert(apps, v)
+            else
+                table.insert(problems, "meetingApps entries must be bundle ids, got " .. type(v))
+            end
+        end
+        out.meetingApps = apps
+    end
     if ok("labels") then
         local labels: { [string]: string } = {}
         for k, v in raw.labels do
@@ -89,7 +110,7 @@ function options.normalize(raw: any): (Options, { string })
         local keys: Keys = {}
         for k, v in raw.keys do
             if not KEY_NAMES[k] then
-                table.insert(problems, "unknown key " .. tostring(k) .. " (windowState, cheatSheet)")
+                table.insert(problems, "unknown key " .. tostring(k) .. " (windowState, cheatSheet, bring, meeting)")
             elseif type(v) ~= "string" or v == "" then
                 table.insert(problems, "keys." .. tostring(k) .. " must be a key name such as \"I\" or \"/\"")
             else

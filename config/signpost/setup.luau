@@ -10,7 +10,12 @@
 --   sheetFollowsLayout  dim keys that only work in the other layout, niri or dwindle (default true)
 --   sheetFollowsMode  in Window mode the sheet opens with that card first (default true)
 --   sheetRunsActions  click a row on the sheet, or type and press Return, to run it (default true)
---   keys           { windowState = "I", cheatSheet = "/" }: the keys after Hyper
+--   bringHere      Hyper+G brings the window that last opened elsewhere (default true)
+--   followAppearance  Signpost uses the shell theme and macOS light/dark; false keeps it always dark (default true)
+--   columnMap      a column map at the bottom of niri workspaces when the column changes (default true)
+--   meetingMode    "Signpost: Meeting Mode" palette command (default true)
+--   meetingApps    call apps' bundle ids for meeting mode (default: Zoom, Teams, Webex, FaceTime)
+--   keys           { windowState = "I", cheatSheet = "/", bring = "G", meeting = nil }: the keys after Hyper
 --   hyper          modifiers for Hyper (default: settings.general.hyperKeyModifiers)
 --   settings       the settings table (default: require("../settings"))
 --   hide           action ids or bases to leave off the sheet, e.g. { "switchWorkspace" }

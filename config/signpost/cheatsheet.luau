@@ -42,12 +42,22 @@ export type SignpostKey = { id: string, key: string, binding: string }
 
 -- Shortcuts Signpost binds itself (not in settings.luau hotkeys): bound as hyper + key by
 -- setup, listed on the sheet from here, so the two can't disagree. `keys` overrides the keys.
-function cheatsheet.signpostKeys(keys: { windowState: string?, cheatSheet: string? }?): { SignpostKey }
+-- Meeting mode has no key unless you give it one (it is in the command palette).
+local SIGNPOST_KEYS: { { id: string, option: string, default: string? } } = {
+    { id = "signpost.windowState", option = "windowState", default = "I" },
+    { id = "signpost.cheatSheet", option = "cheatSheet", default = "/" },
+    { id = "signpost.bring", option = "bring", default = "G" },
+    { id = "signpost.meeting", option = "meeting", default = nil },
+}
+
+function cheatsheet.signpostKeys(keys: any?): { SignpostKey }
     local out: { SignpostKey } = {}
-    for _, d in { { "signpost.windowState", "windowState", "I" }, { "signpost.cheatSheet", "cheatSheet", "/" } } do
-        local key = (keys and (keys :: any)[d[2]]) or d[3]
+    for _, d in SIGNPOST_KEYS do
+        local given = if type(keys) == "table" then keys[d.option] else nil
+        local key: string? = if type(given) == "string" and given ~= "" then given else d.default
+        if not key then continue end
         if #key == 1 then key = string.upper(key) end
-        table.insert(out, { id = d[1], key = key, binding = "Hyper+" .. cheatsheet.keyName(key) })
+        table.insert(out, { id = d.id, key = key, binding = "Hyper+" .. cheatsheet.keyName(key) })
     end
     return out
 end

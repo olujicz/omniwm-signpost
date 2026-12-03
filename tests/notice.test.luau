@@ -113,6 +113,12 @@ check("elsewhere: scratchpad window, no notice", notices.openedElsewhere(pad, ke
 local unknown = openEvent(false); unknown.workspaceName = "9"; unknown.workspaceId = "ws9"
 check("elsewhere: unknown workspace, no notice", notices.openedElsewhere(unknown, keys) == nil)
 
+-- With the bring key: both keys in the short form; only the bring key without a switch key.
+local both = notices.openedElsewhere(openEvent(false), keys, "Hyper+G")
+check("elsewhere: go and bring keys", both ~= nil and string.find(both, '"detail":"✦ 3 go there · ✦ G bring here"', 1, true) ~= nil, both)
+local onlyBring = notices.openedElsewhere(openEvent(false), { hotkeys = {} }, "Hyper+G")
+check("elsewhere: bring key only", onlyBring ~= nil and string.find(onlyBring, '"detail":"✦ G to bring it here"', 1, true) ~= nil, onlyBring)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

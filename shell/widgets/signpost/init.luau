@@ -8,9 +8,13 @@
 --   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau);
 --                                               click a row, or type and press Return, to run it
 --   omniwmctl shell trigger signpost mode <name> [display]       keyboard mode (setup.luau sends it)
+--   omniwmctl shell trigger signpost meeting <off|json>   meeting-mode chip (setup.luau sends it);
+--                                               fields: app, bundle, display
 -- Without `display` a notice shows on the focused display only. With windowX/Y/W/H (display
 -- top-left points; init.luau sends them) it sits at the bottom of that window, else at the top.
 -- The island envelope covers the whole display (shell.luau); empty areas pass clicks through.
+-- On niri workspaces a column map shows briefly at the bottom when the focused column changes
+-- (shell var signpost.columnMap = "off" turns it off).
 -- Components listed under `island.components` in shell.luau show in a strip at the top of the
 -- display, split around the notch; click one to open its expanded view below.
 
@@ -21,11 +25,13 @@ local sheetData = require("@self/sheet/data")
 local run = require("@self/sheet/run")
 local mode = require("@self/mode")
 local components = require("@self/components")
+local columnmap = require("@self/columnmap")
 
 local MOTION = { response = 0.34, bounce = 0.18 }
 local SOFT = { response = 0.42, bounce = 0.08 }
-local TEXT = "#f2f2f4"
-local MUTED = "#a7a9b2"
+local colors = require("@self/colors")
+-- The colors for the tree being built: render sets them from the shell vars each time.
+local C = colors.themed
 local DEFAULT_SYMBOL = "bell.fill"
 local WINDOW_INSET = 28 -- gap between a window notice and the window's bottom edge
 
@@ -56,12 +62,12 @@ end
 
 local function muted(text: string, size: number, maxWidth: number)
     if text == "" then return nil end
-    return U.text{ key = "detail", text = text, size = size, color = MUTED, maxWidth = maxWidth }
+    return U.text{ key = "detail", text = text, size = size, color = C.muted, maxWidth = maxWidth }
 end
 
 local function body(text: string, size: number, weight: string, maxWidth: number)
     if text == "" then return nil end
-    return U.text{ key = "text", text = text, size = size, weight = weight, color = TEXT, maxWidth = maxWidth }
+    return U.text{ key = "text", text = text, size = size, weight = weight, color = C.text, maxWidth = maxWidth }
 end
 
 -- Append the non-nil items of `items` to `t` (nil holes would end the child list).
@@ -80,8 +86,8 @@ local LOOKS = {}
 function LOOKS.pill(m)
     return U.row, push({
         key = "pill", h = 44, gap = 10, pad = 12, radius = 22,
-        material = "popover", fill = "#121317d9", border = m.accent, borderWidth = 1.5,
-        shadow = "#00000066", shadowRadius = 18, shadowOffset = { x = 0, y = 6 },
+        material = "popover", fill = C.pill, border = m.accent, borderWidth = 1.5,
+        shadow = C.shadow, shadowRadius = 18, shadowOffset = { x = 0, y = 6 },
         appear = { opacity = 0, dy = -14, scale = 0.92, animate = MOTION },
         exit = { opacity = 0, dy = -10, animate = 0.16 },
     }, icon(m, 26),
@@ -95,7 +101,7 @@ end
 function LOOKS.glass(m)
     return U.row, push({
         key = "glass", h = 50, gap = 12, pad = 10, radius = 25,
-        material = "glass", fill = "#ffffff10",
+        material = "glass", fill = C.glass,
         shadow = m.accent .. "73", shadowRadius = 26, shadowOffset = { x = 0, y = 4 },
         appear = { opacity = 0, scale = 0.85, dy = -6, animate = MOTION },
         exit = { opacity = 0, scale = 0.94, animate = 0.18 },
@@ -116,11 +122,11 @@ function LOOKS.banner(m)
         U.row{ gap = 6,
             U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
             U.text{ text = m.title, size = 15, weight = "bold", color = m.accent } },
-    }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = TEXT, maxWidth = 320 } else nil)
+    }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = C.text, maxWidth = 320 } else nil)
     return U.row, push({
-        key = "banner", h = 64, gap = 12, pad = 12, radius = 16, fill = "#16171bf0",
-        border = "#ffffff14", borderWidth = 1,
-        shadow = "#00000080", shadowRadius = 22, shadowOffset = { x = 0, y = 8 },
+        key = "banner", h = 64, gap = 12, pad = 12, radius = 16, fill = C.banner,
+        border = C.bannerBorder, borderWidth = 1,
+        shadow = C.shadowStrong, shadowRadius = 22, shadowOffset = { x = 0, y = 8 },
         appear = { opacity = 0, dy = -24, animate = SOFT },
         exit = { opacity = 0, dy = -18, animate = 0.18 },
         U.box{ key = "bar", w = 4, h = 40, radius = 2, fill = m.accent },
@@ -132,11 +138,11 @@ function LOOKS.chip(m)
     local line = if m.text ~= "" then m.title .. " · " .. m.text else m.title
     if m.detail ~= "" then line ..= " · " .. m.detail end
     return U.row, {
-        key = "chip", h = 28, gap = 7, pad = 10, radius = 14, fill = "#000000b3",
+        key = "chip", h = 28, gap = 7, pad = 10, radius = 14, fill = C.chip,
         appear = { opacity = 0, scale = 0.9, animate = MOTION },
         exit = { opacity = 0, animate = 0.14 },
         U.box{ key = "dot", w = 8, h = 8, radius = 4, fill = m.accent },
-        U.text{ key = "text", text = line, size = 12, weight = "semibold", color = TEXT, maxWidth = 360 },
+        U.text{ key = "text", text = line, size = 12, weight = "semibold", color = C.text, maxWidth = 360 },
     }
 end
 
@@ -146,12 +152,12 @@ function LOOKS.hud(m)
         then U.stack{ key = "mark", w = 52, h = 52,
             icon(m, 46),
             U.stack{ w = 22, h = 22, radius = 11, fill = m.accent, align = "bottomTrailing",
-                U.symbol{ name = m.symbol, size = 11, weight = "bold", color = "#ffffff" } } }
+                U.symbol{ name = m.symbol, size = 11, weight = "bold", color = C.onAccent } } }
         else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = m.accent }
     return U.column, push({
         key = "hud", w = 200, h = 150, gap = 6, pad = 12, radius = 22, align = "center",
-        material = "popover", fill = "#121317e6",
-        shadow = "#00000080", shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
+        material = "popover", fill = C.hud,
+        shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
         appear = { opacity = 0, scale = 0.8, animate = MOTION },
         exit = { opacity = 0, scale = 0.9, animate = 0.18 },
         mark,
@@ -325,6 +331,18 @@ function trigger(ctx, event)
         hide(ctx)
     elseif event.name == "sheet" then
         sheet(ctx, event.value)
+    elseif event.name == "meeting" then
+        local value = event.value or "off"
+        if value == "off" then
+            ctx.state.meeting = nil
+        else
+            local ok, data = pcall(json.decode, value)
+            if ok and type(data) == "table" then
+                ctx.state.meeting = data
+            else
+                omniwm.log("signpost: meeting chip: " .. tostring(data))
+            end
+        end
     elseif event.name == "mode" then
         local value = event.value or ""
         local name, display = string.match(value, "^(%S+)%s+(%S+)$")
@@ -389,6 +407,74 @@ local function noticeLayer(ctx, island)
     return ui.stack{ key = "notice", w = width, h = height, align = "top", build(props) }
 end
 
+-- Column map ----------------------------------------------------------------------------
+
+local MAP_SECONDS = 1.3
+
+-- Shown for a moment when the focused column, the column count or the workspace changes; not
+-- for the first snapshot after loading. Only on the focused display.
+local function columnMapLayer(ctx, island)
+    local state = ctx.state
+    if (ctx.data.vars or {})["signpost.columnMap"] == "off" or island.focused == false or state.sheet then
+        return nil
+    end
+    local m = columnmap.model(island.navigation)
+    local key = if m then m.key else ""
+    if key ~= state.mapKey then
+        local seen = state.mapKey ~= nil
+        state.mapKey = key
+        if seen and m then
+            if state.mapTimer then state.mapTimer:cancel() end
+            state.mapShown = true
+            state.mapTimer = omniwm.after(MAP_SECONDS, function()
+                state.mapTimer = nil
+                state.mapShown = false
+            end)
+        end
+    end
+    if not m or not state.mapShown then return nil end
+    local row = { key = "segments", h = 6, gap = 5, align = "center" }
+    for i = 1, m.count do
+        local lit = i == m.focused
+        -- A tabbed column (several windows) gets a faint outline.
+        row[#row + 1] = ui.box{ key = "c" .. i, w = columnmap.width(m, i), h = 6, radius = 3,
+            fill = if lit then C.segment else C.segmentDim,
+            border = if m.tabs[i] > 1 and not lit then C.segmentTabs else nil, borderWidth = 1,
+            animate = MOTION, decorative = true }
+    end
+    local width, height = island.size.w, island.size.h
+    -- Above the Dock when usableRect says where it is (display-local); else near the bottom edge.
+    local r = island.usableRect
+    local gap = if r and r.y + r.h <= height and r.y + r.h > height / 2 then height - (r.y + r.h) else 0
+    return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
+        ui.stack{ key = "pill", pad = 9, radius = 12, fill = C.overlay, dy = -(gap + 18), decorative = true,
+            appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 },
+            ui.row(row) } }
+end
+
+-- Meeting chip ---------------------------------------------------------------------------
+
+-- A quiet chip under the menu bar on the call's display while meeting mode is on. Decorative:
+-- clicks go to the window under it.
+local function meetingLayer(ctx, island)
+    local m = ctx.state.meeting
+    if not m then return nil end
+    local bar = ctx.data.bar
+    if not message.isTarget({ display = m.display } :: any, island.display, bar and bar.workspaces,
+        focusedWorkspace(ctx), bar and bar.monitorId) then return nil end
+    local chip = { key = "chip", h = 26, gap = 7, pad = 10, radius = 13, fill = C.overlay,
+        dy = (island.menuBar or 0) + 6, decorative = true,
+        appear = { opacity = 0, dy = -8, animate = MOTION }, exit = { opacity = 0, animate = 0.16 },
+        ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = "#ff453a", decorative = true } }
+    if type(m.bundle) == "string" then
+        chip[#chip + 1] = ui.icon{ key = "icon", app = m.bundle, w = 16, h = 16, placeholder = "app.dashed",
+            decorative = true }
+    end
+    chip[#chip + 1] = ui.text{ key = "text", text = "Meeting · notices paused", size = 12, weight = "semibold",
+        color = C.text, decorative = true }
+    return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top", ui.row(chip) }
+end
+
 -- Island components ---------------------------------------------------------------------
 
 local STRIP_FILL = "#000000"
@@ -445,8 +531,8 @@ local function componentLayer(ctx, island)
     if shown and shown.expanded then
         layer[#layer + 1] = ui.stack{ key = "panel", w = width, h = height, align = "top",
             ui.component{ key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
-                align = "top", dy = h + 8, pad = 14, radius = 20, fill = "#121317f2",
-                shadow = "#00000080", shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
+                align = "top", dy = h + 8, pad = 14, radius = 20, fill = C.panel,
+                shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
                 appear = { opacity = 0, dy = -12, scale = 0.95, animate = MOTION },
                 exit = { opacity = 0, dy = -8, animate = 0.16 },
                 onOutsidePress = closeComponent } }
@@ -469,7 +555,7 @@ local function sheetView(ctx, w: number, h: number)
     local runs = state.runs ~= false
     local c = state.viewCache
     if c and c.model == model and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey
-        and c.focus == focus and c.layout == layout and c.runs == runs then
+        and c.focus == focus and c.layout == layout and c.runs == runs and c.colors == C then
         return c.tree
     end
     if layout then
@@ -485,16 +571,17 @@ local function sheetView(ctx, w: number, h: number)
     state.returnCommand = returnCommand
     local tree = view.render(model, {
         w = w, h = h, query = query, inputKey = inputKey, focus = focus, layout = layout,
-        runs = runs, returnID = returnID,
+        runs = runs, returnID = returnID, colors = C,
         onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
         onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside, onRun = SHEET_ENV.onRun,
     })
     state.viewCache = { model = sheetModel(ctx), query = query, w = w, h = h, inputKey = inputKey, focus = focus,
-        layout = layout, runs = runs, tree = tree }
+        layout = layout, runs = runs, colors = C, tree = tree }
     return tree
 end
 
 function render(ctx)
+    C = colors.pick(ctx.data.vars)
     local island = ctx.data.island
     if not island then
         return ui.box{ w = 0, h = 0 }
@@ -509,6 +596,10 @@ function render(ctx)
         layers[#layers + 1] = ui.stack{ key = "sheetLayer", w = width, h = height - top, dy = top / 2, align = "center",
             sheetView(ctx, width, height - top) }
     end
+    local map = columnMapLayer(ctx, island)
+    if map then layers[#layers + 1] = map end
+    local chip = meetingLayer(ctx, island)
+    if chip then layers[#layers + 1] = chip end
     -- Notices keep drawing above the sheet.
     local notice = noticeLayer(ctx, island)
     if notice then layers[#layers + 1] = notice end

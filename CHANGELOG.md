@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Signpost follows your theme: notices, the sheet, the column map and the meeting chip use the shell palette's colors and switch with macOS light and dark mode. Switch: `followAppearance = false` keeps the always-dark look.
+
+- Bring it here: Hyper+G (or "Signpost: Bring Window Here" in the palette) brings the window that last opened out of sight next to the focused one. The "Opened on …" notice names the key. Switch: `bringHere`; key: `keys.bring`.
+- Column map: on niri workspaces with two or more columns, a small bar at the bottom shows for a moment which column you're in when that changes. Switch: `columnMap`.
+- Meeting mode: "Signpost: Meeting Mode" in the palette brings the call's window here, pauses Signpost's notices and shows a "Meeting" chip; run it again to send the window back. Switches: `meetingMode`, `meetingApps`; key: `keys.meeting` (none by default).
+
 - The cheat sheet runs actions: click a row to run it, or type and press Return to run the first match (marked ↩). Click a workspace to switch to it. Rows OmniWM can't run from outside a key press (undo, marks, opening apps) stay plain text. Switch: `sheetRunsActions`.
 - Island components: the components listed under `island.components` in `shell.luau` show in a strip on the menu bar, split around the notch. Click one to open its expanded view. Nothing shows when the list is empty.
 

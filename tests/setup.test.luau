@@ -61,7 +61,7 @@ setup({ settings = settings })
 check("both on: notice hook", has("on window.update_state"))
 check("both on: Hyper+I", has("key Control+Option+Command+I"))
 check("both on: Hyper+/", has("key Control+Option+Command+/"))
-check("both on: timers (start-up, publish)", #timers == 2, #timers)
+check("both on: timers (elsewhere start-up, switches, publish)", #timers == 3, #timers)
 runTimers()
 check("both on: no app rules, no Spotlight", #launches == 0)
 check("both on: publishes", has("shell set signpost.sheet.count 1"))
@@ -110,8 +110,106 @@ open(opened(true))
 check("elsewhere: visible workspace, none", #shown() == 1)
 reset()
 handlers["window.open"] = nil
+fresh()({ settings = settings, noticeOpenedElsewhere = false, bringHere = false })
+check("elsewhere and bring off: no hook", handlers["window.open"] == nil)
+
+-- Bring: Hyper+G brings the last window that opened elsewhere next to the focused one.
+reset()
+fresh()({ settings = settings })
+check("bring: Hyper+G bound", has("key Control+Option+Command+G"))
+check("bring: palette command", has("command Signpost: Bring Window Here"))
+runTimers()
+open = handlers["window.open"]
+local keyed = {}
+fake.keymap.set = function(chord: string, fn) table.insert(calls, "key " .. chord); keyed[chord] = fn end
+reset()
+fresh()({ settings = settings })
+runTimers()
+open = handlers["window.open"]
+open(opened(false))
+check("bring: notice names the key", #shown() == 1 and string.find(shown()[1], "G to bring it here", 1, true) ~= nil, shown()[1])
+local here = { windowId = "f1",
+    windows = { { id = "n1", app = "Slack", workspace = "3" }, { id = "f1", app = "Code", workspace = "1" } },
+    workspaces = { { id = "ws1", name = "1", focused = true }, { id = "ws3", name = "3" } } }
+keyed["Control+Option+Command+G"](here)
+check("bring: summoned next to the focused window", has("window summon-right n1") and has("window focus n1"))
+local before2 = #calls
+keyed["Control+Option+Command+G"](here)
+check("bring: once only, then says so", #calls == before2 + 1 and #shown() == 2
+    and string.find(shown()[2], "Nothing to bring", 1, true) ~= nil, shown()[2])
+
+-- elsewhere notices off, bring on: remembered quietly.
+reset()
 fresh()({ settings = settings, noticeOpenedElsewhere = false })
-check("elsewhere off: no hook", handlers["window.open"] == nil)
+runTimers()
+handlers["window.open"](opened(false))
+check("bring without notices: no notice", #shown() == 0)
+keyed["Control+Option+Command+G"](here)
+check("bring without notices: still brings", has("window summon-right n1"))
+
+-- Meeting mode: palette toggle; the call comes here, notices pause, then it goes back.
+local commands = {}
+fake.command = function(name: string, fn) table.insert(calls, "command " .. name); commands[name] = fn end
+reset()
+fresh()({ settings = settings })
+runTimers()
+check("meeting: no key by default", not has("key Control+Option+Command+Y"))
+local toggle = commands["Signpost: Meeting Mode"]
+check("meeting: palette command", toggle ~= nil)
+local call = { windowId = "f1",
+    windows = { { id = "z1", bundleId = "us.zoom.xos", app = "zoom.us", title = "Zoom Meeting", workspace = "5" },
+        { id = "f1", app = "Code", workspace = "1" } },
+    workspaces = { { id = "ws1", name = "1", focused = true }, { id = "ws5", name = "5" } },
+    monitors = { { id = "2", current = true } } }
+toggle(call)
+check("meeting on: call summoned", has("window summon-right z1"))
+check("meeting on: chip", has("shell trigger signpost meeting {"))
+update = handlers["window.update_state"]
+local shownBefore = #shown()
+update(state("force-float"))
+check("meeting on: notices paused", #shown() == shownBefore)
+local back = table.clone(call)
+back.windows = { { id = "z1", bundleId = "us.zoom.xos", workspace = "1" }, { id = "f1", workspace = "1" } }
+toggle(back)
+check("meeting off: call sent back", has("window move-to-workspace z1 5"))
+check("meeting off: chip off", has("shell trigger signpost meeting off"))
+update(state(nil))
+check("meeting off: notices back", #shown() == shownBefore + 1)
+-- Closing the call's window ends meeting mode without moving anything.
+toggle(call)
+local moves = 0
+for _, c in calls do if string.find(c, "move-to-workspace", 1, true) then moves += 1 end end
+handlers["window.close"]({ id = "z1" })
+toggle(call) -- starts again (it was off), rather than stopping
+local moves2 = 0
+for _, c in calls do if string.find(c, "move-to-workspace", 1, true) then moves2 += 1 end end
+check("meeting: closing the call ends it, nothing sent back", moves2 == moves)
+reset()
+fresh()({ settings = settings, meetingMode = false, keys = { meeting = "Y" } })
+check("meeting off switch: no command, no key", not has("command Signpost: Meeting Mode") and not has("key Control+Option+Command+Y"))
+reset()
+fresh()({ settings = settings, keys = { meeting = "Y" } })
+check("meeting key when given", has("key Control+Option+Command+Y"))
+
+-- Appearance switch reaches the widget.
+reset()
+fresh()({ settings = settings, followAppearance = false })
+runTimers()
+check("appearance off: always dark", has("shell set signpost.theme dark"))
+reset()
+fresh()({ settings = settings })
+runTimers()
+check("appearance on: var cleared", has("shell unset signpost.theme"))
+
+-- Column map switch reaches the widget.
+reset()
+fresh()({ settings = settings, columnMap = false })
+runTimers()
+check("column map off: var set", has("shell set signpost.columnMap off"))
+reset()
+fresh()({ settings = settings })
+runTimers()
+check("column map on: var cleared", has("shell unset signpost.columnMap"))
 
 -- noticeOwnToggles = false: your toggles stay quiet, rules' changes still show.
 reset()
@@ -142,7 +240,7 @@ reset({ ["signpost.sheetChunks"] = 2 })
 fresh()({ settings = settings, cheatSheet = false })
 check("sheet off: no Hyper+/", not has("key Control+Option+Command+/"))
 check("sheet off: Hyper+I still bound", has("key Control+Option+Command+I"))
-check("sheet off: timers (start-up, cleanup)", #timers == 2, #timers)
+check("sheet off: timers (elsewhere start-up, switches, cleanup)", #timers == 3, #timers)
 runTimers()
 check("sheet off: chunks unset", has("shell unset signpost.sheet.1") and has("shell unset signpost.sheet.2"))
 check("sheet off: count and version unset", has("shell unset signpost.sheet.count") and has("shell unset signpost.sheet.version"))
