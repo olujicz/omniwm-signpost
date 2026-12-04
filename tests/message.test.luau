@@ -112,6 +112,13 @@ check("window off the display", message.windowPlacement({ x = 2000, y = 0, w = 8
 place = message.windowPlacement({ x = -100, y = 600, w = 800, h = 900 }, 1920, 1080, 33, 44, 28)
 check("window clipped to the display", place and place.x == 0 and place.y == 600 and place.w == 700 and place.h == 480)
 
+-- Width estimate when the shell can't measure: grows with the text, wider when bold, counts characters.
+local plain, bold = message.estimateWidth("Floating", 13), message.estimateWidth("Floating", 13, "semibold")
+check("estimate: about half the size per character", plain >= 50 and plain <= 70, plain)
+check("estimate: bold is wider", bold > plain)
+check("estimate: characters, not bytes", message.estimateWidth("✦ G", 12) == message.estimateWidth("x G", 12))
+check("estimate: empty is zero", message.estimateWidth("", 13) == 0)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

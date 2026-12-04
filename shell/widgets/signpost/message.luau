@@ -150,4 +150,13 @@ function message.windowPlacement(win: { x: number, y: number, w: number, h: numb
     return { x = x, y = math.max(win.y, 0), w = right - x, h = bottom - math.max(win.y, 0) }
 end
 
+-- A rough width for `text` in the system font when the shell can't measure it: an average
+-- character is a little over half the size wide, a bit more when bold. Errs wide, so text
+-- isn't cut short.
+function message.estimateWidth(text: string, size: number, weight: string?): number
+    local n = utf8.len(text) or #text
+    local per = if weight == "semibold" or weight == "bold" then 0.62 else 0.58
+    return math.ceil(n * size * per)
+end
+
 return message

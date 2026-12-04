@@ -146,19 +146,21 @@ local function onLiquid(build, props, w: number, h: number, radius: number, alig
 end
 
 -- The width of the widest of `texts` ({ text, size, weight? }), at most `max`: measured with
--- ctx.format.measure (m.measure) when there is one, else `max`. Parentheses keep the width only
+-- ctx.format.measure (m.measure) when there is one, else estimated (message.estimateWidth). Parentheses keep the width only
 -- (measure also returns the height).
 local function textWidth(m, texts, max: number): number
-    if not m.measure then return max end
     local w = 0
     for _, t in texts do
-        if t[1] ~= "" then w = math.max(w, (m.measure(t[1], { size = t[2], weight = t[3] }))) end
+        if t[1] ~= "" then
+            w = math.max(w, if m.measure then (m.measure(t[1], { size = t[2], weight = t[3] }))
+                else message.estimateWidth(t[1], t[2], t[3]))
+        end
     end
     return math.min(max, math.ceil(w) + 2)
 end
 
 -- The glass notice hugs its text on native glass (a glass body needs its size up front, so the
--- text is measured with ctx.format.measure when there is one, else the notice is NOTICE_MAX wide):
+-- text is measured with ctx.format.measure when there is one, else estimated):
 -- title on the first line, text and detail on the second, cut short with "…" past NOTICE_MAX.
 local NOTICE_MIN, NOTICE_MAX = 160, 400
 local NOTICE_H = 48
