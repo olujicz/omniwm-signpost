@@ -4,9 +4,12 @@
 
 - Closer to native macOS: notices default to a Liquid Glass capsule (the "glass" look, rebuilt), and the cheat sheet, column map, meeting chip and component panel use Liquid Glass too. Text uses macOS sizes, card titles are plain text, and the row Return runs is filled with the accent like Spotlight's top hit. The other looks stay as they were; pick one with `--look` or "Signpost Look: …" in the palette. A look you picked before is kept.
 - Styles: `style = "solid"`, or "Signpost Style: Solid" in the palette, brings back the earlier solid look, pill notices included. "Signpost Style: Glass" switches back.
-- Tint: `tint` (0 to 1, default 0.4) sets how solid those surfaces are. Try `omniwmctl shell set signpost.tint 0.7` to see a value at once.
-- In the glass style, the glass notice, the column map, the meeting chip and the HUD notice sit on native Liquid Glass (light rim, soft shadow). They stay solid with Reduce Transparency on. The glass notice is one width now: the title on top, text and detail below, cut short with "…" when too long.
-- Glass surfaces have a stronger blur and a light rim on the edge, like macOS's own glass.
+- Tint follows macOS: without a `tint` of your own, Signpost reads the Liquid Glass setting (System Settings › Appearance, Clear to Tinted) and matches it, again whenever you leave System Settings. `tint` (0 to 1) still sets it by hand: try `omniwmctl shell set signpost.tint 0.7` to see a value at once.
+- In the glass style, the glass notice, the column map, the meeting chip and the HUD notice sit on native Liquid Glass (light rim, soft shadow). They stay solid with Reduce Transparency on. The glass notice fits its text (up to 400 points): the title on top, text and detail below, cut short with "…" when longer, and an app's icon carries the notice's symbol as a badge.
+- Glass surfaces match macOS's own notifications: a dense, neutral tint over the blur, a dark hairline around the edge and a soft light along the top, without the bright glossy rim of OmniShell's glass.
+- The banner and chip looks sit on native Liquid Glass in the glass style. The banner reads like a macOS notification: the app's icon with the symbol as a badge, a bold title and the text below, no accent bar.
+- The sheet's cards drop their outlines (a faint fill sets them apart, as in Control Center), with larger, concentric corners.
+- The cheat sheet sits on native Liquid Glass too, so it blurs the windows behind it. The frosted material it used before only blurred Signpost's own layers, which left the text of the window behind readable through the sheet.
 - Notice accents (blue, amber, green, red, purple, gray) and the meeting chip's dot use the theme's system colors, so they stay readable in light mode.
 - The cheat sheet names OmniWM 0.9's new actions (Undo and Redo layout change, Columns on screen, Resize toward…, OmniWM settings) and puts them on the right cards.
 - Fixed: the cheat sheet's catalog held eight stray copies of its layout table inside the grouping code (left over from 0.4.0). It worked, but rebuilt that table on every lookup.

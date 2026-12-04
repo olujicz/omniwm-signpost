@@ -23,12 +23,27 @@ check("solidify: invisible material for Reduce Transparency", solidify.kind == "
     and solidify.blurRadius == 0 and solidify.saturation == 1 and solidify.decorative == true and solidify.radius == 12)
 check("glass body has room around the shape", glass.kind == "glass" and glass.w == 128 and glass.h == 72
     and glass.dx == -24 and glass.dy == -24)
-check("glass takes the look", glass.fill == "surface/0.3" and glass.shadow == "shadow/0.2" and glass.blurRadius == 14)
+check("glass takes the look", glass.fill == "surface/0.3" and glass.shadow == "shadow/0.2" and glass.blurRadius == 14
+    and glass.shadowRadius == 16 and glass.rim == nil)
 local shape = glass[1]
 check("shape is the surface, without input", shape.kind == "shape" and shape.w == 80 and shape.h == 24
     and shape.radius == 12 and shape.dx == 24 and shape.dy == 24 and shape.hit == false)
 check("content fills the piece", content.kind == "row" and content.w == 80 and content.h == 24 and content[1] == "child"
     and content.key == "content")
+
+local lit = liquid({ key = "sheet" }, 100, 50, 20, { fill = "f", shadow = "s", blur = 30, saturation = 1.8, rim = 0.35,
+    light = { x = 0, y = -1 }, shadowRadius = 20, shadowOffset = { x = 0, y = 8 } }, kind("column"), {}, k)
+local g = lit[2]
+check("glass takes optics and shadow overrides", g.saturation == 1.8 and g.rim == 0.35 and g.light.y == -1
+    and g.shadowRadius == 20 and g.shadowOffset.y == 8)
+
+local covered = liquid({ key = "c" }, 100, 50, 20, { fill = "#00000000", cover = "surface/0.7", edge = "e", sheen = "s",
+    blur = 14 }, kind("row"), {}, k)
+local body, sheen = covered[3], covered[4]
+check("cover tints the content and draws the hairline", body.fill == "surface/0.7" and body.radius == 20
+    and body.border == "e" and body.borderWidth == 1)
+check("sheen: the top edge only", sheen.key == "sheen" and sheen.mask == true and sheen.h == 22 and sheen[1].border == "s")
+check("no sheen without one", out[4] == nil)
 
 if failures > 0 then
     error(failures .. " test(s) failed")

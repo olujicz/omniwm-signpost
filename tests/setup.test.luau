@@ -11,10 +11,11 @@ end
 local calls: { any }
 local stored: { [string]: any }
 local timers: { () -> () }
-local launches: { any }
+local launches: { any } -- Spotlight queries
+local glassReads: { any } -- reads of macOS's glass setting
 
 local function reset(saved: { [string]: any }?)
-    calls, timers, launches = {}, {}, {}
+    calls, timers, launches, glassReads = {}, {}, {}, {}
     stored = saved or {}
 end
 reset()
@@ -29,7 +30,9 @@ local fake = {
     keymap = { set = function(chord: string) table.insert(calls, "key " .. chord) end },
     dispatch = function(...) table.insert(calls, table.concat({ ... }, " ")) end,
     timer = function(_opts, fn) table.insert(timers, fn) end,
-    launch = function(argv, fn) table.insert(launches, { argv = argv, fn = fn }) end,
+    launch = function(argv, fn)
+        table.insert(if argv[1] == "/usr/bin/defaults" then glassReads else launches, { argv = argv, fn = fn })
+    end,
     log = function(...) table.insert(calls, "log " .. table.concat({ ... }, " ")) end,
     store = {
         get = function(k: string) return stored[k] end,
@@ -61,7 +64,7 @@ setup({ settings = settings })
 check("both on: notice hook", has("on window.update_state"))
 check("both on: Hyper+I", has("key Control+Option+Command+I"))
 check("both on: Hyper+/", has("key Control+Option+Command+/"))
-check("both on: timers (elsewhere start-up, switches, publish)", #timers == 3, #timers)
+check("both on: timers (elsewhere start-up, switches, glass, publish)", #timers == 4, #timers)
 runTimers()
 check("both on: no app rules, no Spotlight", #launches == 0)
 check("both on: publishes", has("shell set signpost.sheet.count 1"))
@@ -287,7 +290,7 @@ reset({ ["signpost.sheetChunks"] = 2 })
 fresh()({ settings = settings, cheatSheet = false })
 check("sheet off: no Hyper+/", not has("key Control+Option+Command+/"))
 check("sheet off: Hyper+I still bound", has("key Control+Option+Command+I"))
-check("sheet off: timers (elsewhere start-up, switches, cleanup)", #timers == 3, #timers)
+check("sheet off: timers (elsewhere start-up, switches, glass, cleanup)", #timers == 4, #timers)
 runTimers()
 check("sheet off: chunks unset", has("shell unset signpost.sheet.1") and has("shell unset signpost.sheet.2"))
 check("sheet off: count and version unset", has("shell unset signpost.sheet.count") and has("shell unset signpost.sheet.version"))
@@ -351,6 +354,36 @@ check("spotlight: asked", #launches == 1 and launches[1].argv[1] == "/usr/bin/md
 launches[1].fn({ status = "timed-out", stdout = "", stdoutTruncated = false })
 check("spotlight failed: logged", has("log signpost: couldn't ask Spotlight"))
 check("spotlight failed: still publishes", has("shell set signpost.sheet.count"))
+
+-- macOS's Liquid Glass setting: read at start and when System Settings loses focus, sent once.
+local onDeactivated, deactivatedFilter
+fake.on = function(event: string, fn, options)
+    table.insert(calls, "on " .. event)
+    if event == "app.deactivated" then onDeactivated, deactivatedFilter = fn, options and options.filter end
+end
+reset()
+fresh()({ settings = settings })
+runTimers()
+check("glass: read at start", #glassReads == 1 and glassReads[1].argv[4] == "NSGlassTintAmount")
+glassReads[1].fn({ status = "exited", code = 0, stdout = "0.8505085\n" })
+check("glass: amount sent", has("shell set signpost.glassTint 0.8505085"))
+check("glass: re-read hooks", has("on app.deactivated") and has("on system.wake")
+    and deactivatedFilter and deactivatedFilter.bundleId == "com.apple.systempreferences")
+local before = #calls
+onDeactivated()
+glassReads[2].fn({ status = "exited", code = 0, stdout = "0.8505085\n" })
+check("glass: unchanged, not sent again", #calls == before)
+onDeactivated()
+glassReads[3].fn({ status = "exited", code = 0, stdout = "0\n" })
+check("glass: change sent", has("shell set signpost.glassTint 0"))
+reset()
+fresh()({ settings = settings, tint = 0.5 })
+runTimers()
+check("glass: own tint, not read", #glassReads == 0 and not has("on app.deactivated"))
+check("glassTint: missing key is Clear", core.glassTint({ status = "exited", code = 1, stdout = "" }) == "0")
+check("glassTint: unreadable", core.glassTint({ status = "timed-out", stdout = "" }) == nil
+    and core.glassTint({ status = "exited", code = 0, stdout = "x" }) == nil)
+check("glassTint: clamped", core.glassTint({ status = "exited", code = 0, stdout = "2" }) == "1")
 
 if failures > 0 then
     error(failures .. " failure(s)")

@@ -10,6 +10,7 @@ local entries = require("./entries")
 local layout = require("./layout")
 local run = require("./run")
 local frost = require("../frost")
+local liquid = require("../liquid")
 
 local view = {}
 
@@ -132,14 +133,21 @@ local function entryLines(entry, i: number, out, env)
     end
 end
 
+-- A card's height for `lines` lines: padding, the title, and each line (20 high) with its gap.
+local LINE_H, CARD_PAD, TITLE_H = 20, 14, 16
+function view.cardHeight(lines: number): number
+    return 2 * CARD_PAD + TITLE_H + lines * (LINE_H + 6)
+end
+
 -- `active`: the card for the keyboard mode that is on (accent border, "on now" beside the title).
 local function card(title: string, lines, key: string, w: number, active: boolean?)
     local head = ui.row{ key = "title", gap = 8, align = "leading",
         ui.text{ key = "text", text = title, size = 13, weight = "bold", color = if active or C.style.accentTitles then C.hyper else C.text },
         if active then ui.text{ key = "on", text = "On now", size = 11, weight = "semibold", color = colors.alpha(C.hyper, "cc") } else nil }
-    local col = { key = key, w = w, gap = 6, pad = 14, radius = C.style.cardRadius, center = false,
+    local col = { key = key, w = w, gap = 6, pad = CARD_PAD, radius = C.style.cardRadius, center = false,
         fill = if active then colors.alpha(C.hyper, "14") else C.card,
-        border = if active then colors.alpha(C.hyper, "99") else C.cardBorder, borderWidth = if active then C.style.activeBorder else 1,
+        border = if active then colors.alpha(C.hyper, "99") elseif C.style.cardOutline then C.cardBorder else nil,
+        borderWidth = if active then C.style.activeBorder elseif C.style.cardOutline then 1 else nil,
         head }
     for _, l in lines do
         col[#col + 1] = l
@@ -236,17 +244,20 @@ function view.render(model, env)
         table.insert(cards, el)
         table.insert(sizes, rows + 2)
     end
-    local cols = {}
+    local cols, heights = {}, {}
     for c = 1, columns do
         cols[c] = { key = "col" .. c, gap = S.gap, w = colW, center = false }
+        heights[c] = -S.gap
     end
     for i, c in layout.columns(sizes, columns) do
         local col = cols[c]
         col[#col + 1] = cards[i]
+        heights[c] += S.gap + view.cardHeight(sizes[i] - 2)
     end
 
     local body
-    if #model.groups == 0 and #model.workspaces == 0 and #model.floating == 0 then
+    local empty = #model.groups == 0 and #model.workspaces == 0 and #model.floating == 0
+    if empty then
         body = ui.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
             else "No cheat-sheet data yet", size = 15, color = C.muted }
     else
@@ -281,15 +292,29 @@ function view.render(model, env)
         ui.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
     local header = ui.row{ key = "header", gap = 10, w = inner, search, layoutTag, hyper }
 
+    local scrollH = panelH - 2 * S.sheetPad - 40 - S.sheetGap
+    local appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = S.sheetBounce } }
+    local exit = { opacity = 0, scale = 0.98, animate = 0.15 }
+    if S.sheetBlur then
+        -- Native glass needs the sheet's height: the tallest column, or the scroll area's limit.
+        local contentH = if empty then 24 else math.max(table.unpack(heights))
+        local h = 2 * S.sheetPad + 40 + S.sheetGap + math.min(contentH, scrollH)
+        local look = colors.liquidLook(C, C.sheet, S.sheetBlur)
+        look.shadow, look.shadowRadius, look.shadowOffset = C.sheetShadow, 20, { x = 0, y = S.sheetShadowY }
+        return liquid({ key = "sheet", appear = appear, exit = exit }, panelW, h, S.sheetRadius, look, ui.column,
+            { gap = S.sheetGap, pad = S.sheetPad, center = false, radius = S.sheetRadius,
+                focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
+                header,
+                ui.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true, center = false, body } })
+    end
     return frost(ui.column, { key = "sheet", w = panelW, maxHeight = panelH, gap = S.sheetGap, pad = S.sheetPad,
         radius = S.sheetRadius, material = S.sheetMaterial, fill = C.sheet,
         border = C.sheetBorder, borderWidth = if C.rim then 1 else 0.5,
         shadow = C.sheetShadow, shadowRadius = S.sheetShadowRadius, shadowOffset = { x = 0, y = S.sheetShadowY },
-        appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = S.sheetBounce } },
-        exit = { opacity = 0, scale = 0.98, animate = 0.15 },
+        appear = appear, exit = exit,
         focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
         header,
-        ui.column{ key = "scroll", w = inner, maxHeight = panelH - 2 * S.sheetPad - 40 - S.sheetGap, scroll = true,
+        ui.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true,
             center = false, body },
     }, S.blur)
 end

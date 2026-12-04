@@ -11,7 +11,8 @@
 --   content   the piece itself, w × h
 --
 -- `outer`: the placing stack's props (key, align, dx, dy, appear, exit, onClick, decorative…);
--- w, h, radius: the surface; look: { fill, shadow, blur }; build and props: the content's
+-- w, h, radius: the surface; look: { fill, shadow, blur, saturation?, rim?, light?, shadowRadius?,
+-- shadowOffset? }; build and props: the content's
 -- constructor and props; `k`: the ui constructors (tests pass their own).
 
 local MARGIN = 24
@@ -22,12 +23,26 @@ return function(outer, w: number, h: number, radius: number, look, build, props,
     outer[#outer + 1] = u.box{ key = "solidify", w = w, h = h, radius = radius, align = "topLeading",
         material = "regular", blurRadius = 0, saturation = 1, decorative = true }
     outer[#outer + 1] = u.glass{ key = "glass", w = w + 2 * MARGIN, h = h + 2 * MARGIN, dx = -MARGIN, dy = -MARGIN,
-        align = "topLeading", fill = look.fill, blurRadius = look.blur, shadow = look.shadow, shadowRadius = 16,
-        shadowOffset = { x = 0, y = 4 },
+        align = "topLeading", fill = look.fill, blurRadius = look.blur, saturation = look.saturation,
+        rim = look.rim, light = look.light, gradient = look.gradient, blend = 0,
+        shadow = look.shadow, shadowRadius = look.shadowRadius or 16, shadowOffset = look.shadowOffset or { x = 0, y = 4 },
         u.shape{ key = "shape", w = w, h = h, radius = radius, align = "topLeading", dx = MARGIN, dy = MARGIN, hit = false } }
     -- Same size as the stack, so its own `align` (often its children's alignment) can't move it.
     props.w, props.h = w, h
     props.key = props.key or "content"
+    -- A cover paints the tint and a dark hairline over the glass, hiding its own bright rim, like
+    -- macOS's tinted glass; `sheen` lights its top edge.
+    if look.cover then
+        props.fill, props.radius = look.cover, radius
+        props.border, props.borderWidth = look.edge, if look.edge then 1 else nil
+    end
     outer[#outer + 1] = build(props)
+    if look.sheen then
+        -- The border of a box the piece's size, cut to its top corners: light from above.
+        outer[#outer + 1] = u.stack{ key = "sheen", w = w, h = math.min(h, radius + 2), mask = true, align = "topLeading",
+            decorative = true,
+            u.box{ w = w - 2, h = h - 2, dx = 1, dy = 1, radius = math.max(0, radius - 1), align = "topLeading",
+                border = look.sheen, borderWidth = 1, decorative = true } }
+    end
     return u.stack(outer)
 end

@@ -10,7 +10,7 @@
 
 local colors = {}
 
-colors.DEFAULT_TINT = 0.4
+colors.DEFAULT_TINT = 0.75
 colors.styles = { "glass", "solid" }
 
 -- What differs between the styles besides color: materials, sheet geometry and motion.
@@ -24,11 +24,20 @@ export type Style = {
     cardRadius: number, fieldRadius: number, activeBorder: number,
     sheetShadowRadius: number, sheetShadowY: number, sheetBounce: number,
     accentTitles: boolean, -- every card title in the accent, not only the active card's
+    cardOutline: boolean, -- cards have an outline (else only their faint fill sets them apart)
     returnFill: boolean, -- the row Return runs is filled with the accent (else tinted)
     motion: { response: number, bounce: number },
     blur: number?, -- blur radius of the frosted surfaces (nil: OmniShell's own, 20)
     liquidBlur: number?, -- native Liquid Glass (liquid.luau) on fixed-size pieces, with this blur; nil: none
+    sheetBlur: number?, -- the sheet on native Liquid Glass, with this blur (a big surface needs more)
+    optics: Optics?, -- how native Liquid Glass catches the light
 }
+
+-- Native glass optics (ui.glass): `saturation` of the colors behind (1 is neutral), `rim` its
+-- bright edge (OmniShell's default is 0.1), `light` where it comes from (x −1 left … 1 right,
+-- y −1 top … 1 bottom). Signpost covers the glass with its tint (colors.liquidLook), so the rim
+-- stays off and a dark hairline and a top sheen draw the edge, as on macOS's tinted glass.
+export type Optics = { saturation: number, rim: number, light: { x: number, y: number } }
 
 export type Colors = {
     text: string, muted: string, hyper: string, onAccent: string,
@@ -41,6 +50,7 @@ export type Colors = {
     -- column map, meeting chip, component panel
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
     rim: string?, -- light edge on glass surfaces (glass style only)
+    edge: string?, -- dark hairline around native glass pieces (glass style only)
     alert: string, -- the meeting chip's call dot
     accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
     style: Style,
@@ -51,19 +61,21 @@ local STYLES: { [string]: Style } = {
         name = "glass", defaultLook = "glass",
         sheetMaterial = "glass", overlayMaterial = "glass", noticeMaterial = "popover",
         -- Concentric corners: the sheet's radius is its padding plus the cards' radius.
-        sheetPad = 12, sheetRadius = 26, sheetGap = 12, gap = 12, cardRadius = 14, fieldRadius = 14, activeBorder = 1,
+        sheetPad = 14, sheetRadius = 30, sheetGap = 14, gap = 12, cardRadius = 16, fieldRadius = 16, activeBorder = 1,
         sheetShadowRadius = 24, sheetShadowY = 8, sheetBounce = 0.05,
-        accentTitles = false, returnFill = true,
+        accentTitles = false, cardOutline = false, returnFill = true,
         motion = { response = 0.32, bounce = 0.08 },
         blur = 30,
         liquidBlur = 14,
+        sheetBlur = 32,
+        optics = { saturation = 1.1, rim = 0, light = { x = 0, y = -1 } },
     },
     solid = {
         name = "solid", defaultLook = "pill",
         sheetMaterial = "popover", overlayMaterial = nil, noticeMaterial = nil,
         sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, cardRadius = 14, fieldRadius = 12, activeBorder = 1.5,
         sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
-        accentTitles = true, returnFill = false,
+        accentTitles = true, cardOutline = true, returnFill = false,
         motion = { response = 0.34, bounce = 0.18 },
     },
 }
@@ -96,8 +108,8 @@ local ACCENT_ROLES = { blue = "blue", amber = "orange", green = "green", red = "
 local GLASS_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#1c1c1e",
     bannerBorder = "#ffffff14", shadow = "#00000040", shadowStrong = "#00000059",
-    sheetBorder = "#ffffff1a", sheetShadow = "#00000059", cap = "#ffffff1f", card = "#ffffff08",
-    cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
+    sheetBorder = "#ffffff1a", sheetShadow = "#00000059", cap = "#ffffff1f", card = "#ffffff0d",
+    cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff12", fieldBorder = "#ffffff1a", esc = "#ffffff14",
     tag = "#ffffff0d",
     segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c",
 }
@@ -106,8 +118,8 @@ local GLASS_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "accentForeground",
     bannerBorder = "foreground/0.08", shadow = "shadow/0.25", shadowStrong = "shadow/0.32",
     sheetBorder = "foreground/0.1", sheetShadow = "shadow/0.32", cap = "foreground/0.12",
-    card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
-    fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
+    card = "foreground/0.05", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.07",
+    fieldBorder = "foreground/0.1", esc = "foreground/0.08", tag = "foreground/0.06",
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55",
 }
 
@@ -160,6 +172,7 @@ function colors.make(theme: string?, tint: number?, style: string?): Colors
     end
     if s.name == "glass" then
         out.rim = if dark then "#ffffff26" else "#ffffff2e"
+        out.edge = if dark then "#00000099" else "shadow/0.35"
         out.sheetBorder = out.rim
     end
     out.alert = if dark then "#ff453a" else "red"
@@ -171,15 +184,39 @@ end
 colors.dark = colors.make("dark")
 colors.themed = colors.make(nil)
 
+-- The look liquid.luau takes: `fill` and `blur` for the piece, shadow and optics from the style.
+function colors.liquidLook(c: Colors, fill: string, blur: number?)
+    local o = c.style.optics
+    return { fill = "#00000000", cover = fill, edge = c.edge, sheen = c.rim, shadow = c.shadow, blur = blur,
+        saturation = o and o.saturation, rim = o and o.rim, light = o and o.light }
+end
+
 function colors.isStyle(name: any): boolean
     return type(name) == "string" and STYLES[name] ~= nil
 end
 
--- The tint as set in shell var signpost.tint, or nil when unset or not a number.
-function colors.tint(vars: { [string]: string }?): number?
-    local n = tonumber(vars and vars["signpost.tint"])
+-- macOS's Liquid Glass setting (0 Clear … 1 Tinted) to a tint: Clear keeps a light veil over the
+-- blur, Tinted is close to solid, as macOS's own notifications are.
+colors.CLEAR_TINT, colors.TINTED_TINT = 0.2, 0.85
+function colors.fromGlass(amount: number): number
+    local a = math.clamp(amount, 0, 1)
+    return math.floor((colors.CLEAR_TINT + a * (colors.TINTED_TINT - colors.CLEAR_TINT)) * 1000 + 0.5) / 1000
+end
+
+local function number(s: string?): number?
+    local n = tonumber(s)
     if n == nil or n ~= n then return nil end
-    return math.clamp(n, 0, 1)
+    return n
+end
+
+-- The tint: shell var signpost.tint (setup's `tint`) when set, else macOS's glass setting as
+-- setup read it (signpost.glassTint), else nil (the style's default).
+function colors.tint(vars: { [string]: string }?): number?
+    local own = number(vars and vars["signpost.tint"])
+    if own then return math.clamp(own, 0, 1) end
+    local glass = number(vars and vars["signpost.glassTint"])
+    if glass then return colors.fromGlass(glass) end
+    return nil
 end
 
 -- Built sets are kept, so the same inputs give the same table (the sheet cache compares it).

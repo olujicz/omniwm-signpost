@@ -23,9 +23,9 @@ for name in colors.themed do
 end
 
 -- Tint: how much of the surface color covers the material.
-check("default tint on themed surfaces", colors.themed.sheet == "surface/0.4", colors.themed.sheet)
-check("glass takes less tint", colors.themed.glass == "surface/0.28", colors.themed.glass)
-check("dark tint is a hex alpha", colors.dark.sheet == "#12131766", colors.dark.sheet)
+check("default tint on themed surfaces", colors.themed.sheet == "surface/0.75", colors.themed.sheet)
+check("glass takes less tint", colors.themed.glass == "surface/0.525", colors.themed.glass)
+check("dark tint is a hex alpha", colors.dark.sheet == "#121317bf", colors.dark.sheet)
 local opaque = colors.pick({ ["signpost.tint"] = "1" })
 check("tint var: opaque surfaces", opaque.pill == "surface/1" and opaque.text == "foreground", opaque.pill)
 check("tint var: same table each render", colors.pick({ ["signpost.tint"] = "1" }) == opaque)
@@ -49,7 +49,7 @@ check("isStyle", colors.isStyle("solid") and colors.isStyle("glass") and not col
 local cg, gg = colors.make(nil, nil, "solid").style, colors.themed.style
 for name in gg do
     check("solid style has " .. name, name == "overlayMaterial" or name == "noticeMaterial" or name == "blur"
-        or name == "liquidBlur" or (cg :: any)[name] ~= nil)
+        or name == "liquidBlur" or name == "sheetBlur" or name == "optics" or (cg :: any)[name] ~= nil)
 end
 
 -- Fine tuning: light rim on glass only, accents and the call dot follow the theme.
@@ -60,6 +60,25 @@ check("themed accents are system colors", colors.themed.accents ~= nil and color
 check("dark keeps hex accents", colors.dark.accents == nil and colors.dark.alert == "#ff453a")
 check("themed call dot is the system red", colors.themed.alert == "red")
 check("glass: stronger blur", colors.themed.style.blur == 30 and solid.style.blur == nil)
+
+-- Native glass looks like macOS's tinted glass: the tint and a dark hairline cover the glass
+-- (hiding its own bright rim), with a light sheen on the top edge.
+local o = colors.themed.style.optics
+check("glass: optics", o ~= nil and o.rim == 0 and o.light.y < 0 and colors.themed.style.sheetBlur ~= nil)
+local look = colors.liquidLook(colors.themed, "surface/0.3", 14)
+check("liquidLook: tint on the cover, clear glass", look.cover == "surface/0.3" and look.fill == "#00000000"
+    and look.blur == 14 and look.shadow == colors.themed.shadow and look.saturation == o.saturation)
+check("liquidLook: hairline and sheen", look.edge == colors.themed.edge and look.sheen == colors.themed.rim
+    and colors.themed.edge ~= nil and colors.dark.edge ~= nil)
+local plain = colors.liquidLook(solid, "x", nil)
+check("liquidLook without optics", plain.rim == nil and plain.saturation == nil and plain.edge == nil)
+
+-- macOS's glass setting picks the tint when Signpost has none of its own.
+check("fromGlass: Clear and Tinted ends", colors.fromGlass(0) == 0.2 and colors.fromGlass(1) == 0.85)
+check("tint follows macOS glass", colors.tint({ ["signpost.glassTint"] = "0.85" }) == colors.fromGlass(0.85))
+check("own tint wins over macOS glass", colors.tint({ ["signpost.tint"] = "0.3", ["signpost.glassTint"] = "1" }) == 0.3)
+check("no tint at all", colors.tint({}) == nil and colors.tint(nil) == nil)
+check("glass tint picks the sheet", colors.pick({ ["signpost.glassTint"] = "0" }).sheet == "surface/0.2")
 
 check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")
 check("hex alpha keeps hex syntax", colors.alpha("#ffb340", "33") == "#ffb34033")

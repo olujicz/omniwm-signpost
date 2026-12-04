@@ -121,9 +121,9 @@ local function solidGlass(m)
         U.box{ key = "end", w = 2, h = 1 })
 end
 
--- The glass for liquid.luau: the style's tint, shadow and blur.
+-- The glass for liquid.luau: the style's tint, shadow, blur and optics.
 local function liquidLook()
-    return { fill = C.glass, shadow = C.shadow, blur = C.style.liquidBlur }
+    return colors.liquidLook(C, C.glass, C.style.liquidBlur)
 end
 
 -- Props that place a piece (they go on liquid.luau's outer stack, not on its content).
@@ -145,36 +145,93 @@ local function onLiquid(build, props, w: number, h: number, radius: number, alig
     end, props
 end
 
--- The glass notice is one fixed width on native glass (a glass body needs its size up front):
--- title on the first line, text and detail on the second, cut short with "…" when too long.
-local NOTICE_W = 360
+-- The width of the widest of `texts` ({ text, size, weight? }), at most `max`: measured with
+-- ctx.format.measure (m.measure) when there is one, else `max`.
+local function textWidth(m, texts, max: number): number
+    if not m.measure then return max end
+    local w = 0
+    for _, t in texts do
+        if t[1] ~= "" then w = math.max(w, m.measure(t[1], { size = t[2], weight = t[3] })) end
+    end
+    return math.min(max, math.ceil(w) + 2)
+end
+
+-- The glass notice hugs its text on native glass (a glass body needs its size up front, so the
+-- text is measured with ctx.format.measure when there is one, else the notice is NOTICE_MAX wide):
+-- title on the first line, text and detail on the second, cut short with "…" past NOTICE_MAX.
+local NOTICE_MIN, NOTICE_MAX = 160, 400
+local NOTICE_H = 48
+local NOTICE_PAD = 16
 
 -- Liquid Glass capsule, like macOS's own heads-up notices: plain text, accent only on the symbol.
+-- With an app, the symbol sits as a badge on its icon, as on the HUD.
 function LOOKS.glass(m)
     if C.style.name == "solid" then return solidGlass(m) end
-    -- The text gets what the padding, icon and symbol leave of the width.
-    local textW = NOTICE_W - 2 * 14 - (if m.bundle then 26 + 10 else 0) - (18 + 10)
+    local markW = 30
+    local chrome = 2 * NOTICE_PAD + markW + 12
+    local textMax = NOTICE_MAX - chrome
     local second = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
         elseif m.text ~= "" then m.text else m.detail
-    local lines = push({ key = "lines", gap = 1, align = "leading",
+    local textW = textWidth(m, { { m.title, 13, "semibold" }, { second, 11 } }, textMax)
+    local w = math.clamp(chrome + textW, NOTICE_MIN, NOTICE_MAX)
+    local lines = push({ key = "lines", gap = 1, align = "leading", center = false, w = w - chrome,
         U.text{ key = "label", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1, maxWidth = textW },
     }, if second ~= "" then U.text{ key = "second", text = second, size = 11, color = C.muted, lines = 1, maxWidth = textW }
         else nil)
-    local props = push({ key = "glass", gap = 10,
-        appear = { opacity = 0, scale = 0.95, dy = -6, animate = MOTION },
-        exit = { opacity = 0, scale = 0.97, animate = 0.18 },
-        -- With the gap, 14 points from the edge (a row's `pad` would also squeeze the two lines).
-        U.box{ key = "start", w = 4, h = 1 },
-    }, icon(m, 26),
-        U.symbol{ key = "symbol", name = m.symbol, size = 14, weight = "semibold", color = m.accent, w = 18 },
-        U.column(lines))
-    return onLiquid(U.row, props, NOTICE_W, 44, 22)
+    local mark = if m.bundle
+        then U.stack{ key = "mark", w = markW, h = markW,
+            icon(m, 28),
+            U.stack{ key = "badge", w = 16, h = 16, radius = 8, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
+                U.symbol{ name = m.symbol, size = 8, weight = "bold", color = C.onAccent } } }
+        else U.symbol{ key = "mark", name = m.symbol, size = 18, weight = "semibold", color = m.accent, w = markW }
+    local props = { key = "glass", gap = 12,
+        appear = { opacity = 0, scale = 0.9, dy = -8, animate = MOTION },
+        exit = { opacity = 0, scale = 0.96, dy = -4, animate = 0.18 },
+        -- With the gap, NOTICE_PAD points from each edge (a row's `pad` would also squeeze the lines).
+        U.box{ key = "start", w = NOTICE_PAD - 12, h = 1 },
+        mark,
+        U.column(lines),
+        U.box{ key = "end", w = NOTICE_PAD - 12, h = 1 },
+    }
+    return onLiquid(U.row, props, w, NOTICE_H, NOTICE_H / 2)
+end
+
+-- The glass style's banner, like a macOS notification on native glass: the app's icon (or the
+-- symbol), a bold title and the text below it; accent only on the symbol,
+-- which sits as a badge on the app's icon.
+local BANNER_H, BANNER_MAX = 64, 420
+local function glassBanner(m, subtitle: string)
+    local markW = 38
+    local chrome = 2 * 14 + markW + 12
+    local textW = textWidth(m, { { m.title, 13, "semibold" }, { subtitle, 13 } }, BANNER_MAX - chrome - 20)
+    local w = math.max(240, chrome + textW + 20)
+    local lines = push({ key = "lines", gap = 2, align = "leading", center = false, w = w - chrome,
+        U.text{ key = "title", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1,
+            maxWidth = textW },
+    }, if subtitle ~= "" then U.text{ key = "subtitle", text = subtitle, size = 13, color = C.text, lines = 1,
+        maxWidth = textW } else nil)
+    local mark = if m.bundle
+        then U.stack{ key = "mark", w = markW, h = markW,
+            icon(m, 36),
+            U.stack{ key = "badge", w = 18, h = 18, radius = 9, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
+                U.symbol{ name = m.symbol, size = 9, weight = "bold", color = C.onAccent } } }
+        else U.stack{ key = "mark", w = markW, h = markW, radius = 9, fill = colors.alpha(m.accent, "2e"),
+            U.symbol{ name = m.symbol, size = 18, weight = "semibold", color = m.accent } }
+    local props = { key = "banner", gap = 12,
+        appear = { opacity = 0, dy = -16, scale = 0.96, animate = MOTION },
+        exit = { opacity = 0, dy = -10, animate = 0.18 },
+        U.box{ key = "start", w = 14 - 12, h = 1 },
+        mark,
+        U.column(lines),
+    }
+    return onLiquid(U.row, props, w, BANNER_H, 18)
 end
 
 -- Notification-style card: accent bar, big icon, two lines.
 function LOOKS.banner(m)
     local subtitle = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
         else if m.text ~= "" then m.text else m.detail
+    if C.style.liquidBlur then return glassBanner(m, subtitle) end
     local lines = push({ key = "lines", gap = 3, align = "leading",
         U.row{ gap = 6,
             U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
@@ -194,13 +251,20 @@ end
 function LOOKS.chip(m)
     local line = if m.text ~= "" then m.title .. " · " .. m.text else m.title
     if m.detail ~= "" then line ..= " · " .. m.detail end
-    return U.row, {
+    local props = {
         key = "chip", h = 28, gap = 7, pad = 10, radius = 14, material = C.style.noticeMaterial, fill = C.chip,
         appear = { opacity = 0, scale = 0.9, animate = MOTION },
         exit = { opacity = 0, animate = 0.14 },
         U.box{ key = "dot", w = 8, h = 8, radius = 4, fill = m.accent },
-        U.text{ key = "text", text = line, size = 12, weight = "semibold", color = C.text, maxWidth = 360 },
+        U.text{ key = "text", text = line, size = 12, weight = "semibold", color = C.text, maxWidth = 360, lines = 1 },
     }
+    if not C.style.liquidBlur then return U.row, props end
+    -- On native glass: padding, dot and gap, then the text, measured.
+    local w = 2 * 10 + 8 + 7 + textWidth(m, { { line, 12, "semibold" } }, 360)
+    props.material, props.fill, props.radius, props.pad = nil, nil, nil, nil
+    table.insert(props, 1, U.box{ key = "start", w = 10 - 7, h = 1 })
+    props[#props + 1] = U.box{ key = "end", w = 10 - 7, h = 1 }
+    return onLiquid(U.row, props, w, 28, 14)
 end
 
 -- Big square HUD, like the macOS volume overlay.
@@ -450,7 +514,7 @@ local function currentMode(ctx): string?
 end
 
 -- Card heights of the looks, to check a window notice fits inside the window.
-local LOOK_HEIGHT = { pill = 44, glass = 44, banner = 64, chip = 28, hud = 150 }
+local LOOK_HEIGHT = { pill = 44, glass = NOTICE_H, banner = 64, chip = 28, hud = 150 }
 
 local function noticeLayer(ctx, island)
     local width, height = island.size.w, island.size.h
@@ -461,6 +525,7 @@ local function noticeLayer(ctx, island)
         symbol = notice.symbol or DEFAULT_SYMBOL,
         -- A named accent follows the theme's system color (lighter or darker with the mode).
         accent = notice.accentName and C.accents and C.accents[notice.accentName] or notice.accent,
+        measure = ctx.format and ctx.format.measure,
     }
     local look = notice.look or savedLook()
     local top = (island.menuBar or 0) + 8

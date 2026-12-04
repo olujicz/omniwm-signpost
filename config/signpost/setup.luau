@@ -13,7 +13,8 @@
 --   bringHere      Hyper+G brings the window that last opened elsewhere (default true)
 --   followAppearance  Signpost uses the shell theme and macOS light/dark; false keeps it always dark (default true)
 --   style          "glass" (Liquid Glass, default) or "solid" (the earlier solid look); palette: Signpost Style: …
---   tint           how solid notices, the sheet and chips are over the blur: 0 to 1 (default 0.4)
+--   tint           how solid notices, the sheet and chips are over the blur: 0 to 1 (default: follows
+--                  macOS's Liquid Glass setting, Clear to Tinted)
 --   columnMap      a column map at the bottom of niri workspaces when the column changes (default true)
 --   meetingMode    "Signpost: Meeting Mode" palette command (default true)
 --   meetingApps    call apps' bundle ids for meeting mode (default: Zoom, Teams, Webex, FaceTime)

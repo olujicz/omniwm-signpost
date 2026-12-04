@@ -13,6 +13,19 @@ local WIDGET = "signpost"
 local READS = { "windows", "details", "columns", "frames", "monitors", "rules", "workspaces" }
 local LOOKS = { "pill", "glass", "banner", "chip", "hud" }
 local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars the last publish set
+-- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
+local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
+local SETTINGS_APP = "com.apple.systempreferences"
+
+-- The shell var value for the macOS glass setting from a `defaults read` result: the amount
+-- (0 Clear … 1 Tinted), "0" when the key isn't there (never changed: Clear), nil when unreadable.
+function core.glassTint(result: any): string?
+    if result.status ~= "exited" then return nil end
+    if result.code ~= 0 then return "0" end
+    local n = tonumber((string.gsub(result.stdout or "", "%s+", "")))
+    if n == nil or n ~= n then return nil end
+    return tostring(math.clamp(n, 0, 1))
+end
 
 function core.make(wm: any): (options: any?) -> ()
     local done = false
@@ -275,6 +288,24 @@ function core.make(wm: any): (options: any?) -> ()
             end
             wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
         end)
+
+        -- Without a tint of its own, Signpost follows macOS's Liquid Glass setting: read it at
+        -- start, and again when System Settings loses focus (where it is changed) or after wake.
+        if not opts.tint then
+            local last: string? = nil
+            local function readGlass()
+                wm.launch(GLASS_READ, function(result: any)
+                    local value = core.glassTint(result)
+                    if value and value ~= last then
+                        last = value
+                        wm.dispatch("shell", "set", "signpost.glassTint", value)
+                    end
+                end)
+            end
+            wm.timer({ afterSeconds = 1 }, readGlass)
+            wm.on("app.deactivated", readGlass, { filter = { bundleId = SETTINGS_APP } })
+            wm.on("system.wake", readGlass)
+        end
 
         -- The keyboard mode goes to the widget for the mode-aware sheet.
         if opts.cheatSheet and opts.sheetFollowsMode then
