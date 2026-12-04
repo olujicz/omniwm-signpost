@@ -246,6 +246,18 @@ check("filled: clash through Hyper", find(m.hotkeys, "undo") == nil)
 m = cheatsheet.model({ hotkeys = { { id = "x", binding = "Unassigned" } } })
 check("filled: Unassigned takes no chord", find(m.hotkeys, "undo") ~= nil)
 
+
+-- Two Hypers: Signpost's binding with its own, settings.luau's with the one it names.
+local twoHypers = { hotkeys = { { id = "toggleFloat", binding = "Hyper+I" } } }
+check("clash: Hyper means different chords", cheatsheet.clash(twoHypers, "Control+Option", "Hyper+I", "Control+Option+Command") == nil)
+check("clash: same chord spelled two ways", cheatsheet.clash({ hotkeys = { { id = "x", binding = "Control+Option+I" } } },
+    "Control+Option", "Hyper+I", "Control+Option+Command") == "x")
+check("shownBinding: same Hyper", cheatsheet.shownBinding("Hyper+I", "Option+Control+Command", "Control+Option+Command") == "Hyper+I")
+check("shownBinding: own Hyper", cheatsheet.shownBinding("Hyper+Slash", "Control+Option", "Control+Option+Command") == "Control+Option+Slash")
+check("settingsHyper: default and checked", cheatsheet.settingsHyper({}) == "Control+Option+Command"
+    and cheatsheet.settingsHyper({ general = { hyperKeyModifiers = 5 } }) == "Control+Option+Command"
+    and cheatsheet.settingsHyper({ general = { hyperKeyModifiers = "Control+Option" } }) == "Control+Option")
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

@@ -110,12 +110,14 @@ function cheatsheet.normalBinding(binding: string, hyper: string): string
 end
 
 -- The settings.luau hotkey already on `binding` ("Hyper+I"), if any. Bindings there may spell
--- Hyper out as its modifiers, in any order and case.
-function cheatsheet.clash(settings: any, hyper: string, binding: string): string?
+-- Hyper out as its modifiers, in any order and case. `hyper` is what Hyper means in `binding`
+-- (Signpost's, setup{ hyper = … }); `settingsHyper` what it means in settings.luau (its
+-- general.hyperKeyModifiers; `hyper` when not given).
+function cheatsheet.clash(settings: any, hyper: string, binding: string, settingsHyper: string?): string?
     local want = cheatsheet.normalBinding(binding, hyper)
     for _, h in settings.hotkeys or {} do
         if type(h.binding) == "string" and type(h.id) == "string"
-            and cheatsheet.normalBinding(h.binding, hyper) == want then
+            and cheatsheet.normalBinding(h.binding, settingsHyper or hyper) == want then
             return h.id
         end
     end
@@ -207,11 +209,28 @@ function cheatsheet.filledWhenMissing(settings: any, hyper: string): { Binding }
     return out
 end
 
+-- What Hyper means in settings.luau: general.hyperKeyModifiers, else OmniWM's default.
+function cheatsheet.settingsHyper(settings: any): string
+    local general = if type(settings) == "table" and type(settings.general) == "table" then settings.general else {}
+    local h = general.hyperKeyModifiers
+    return if type(h) == "string" and h ~= "" then h else DEFAULT_HYPER
+end
+
+-- How the sheet lists Signpost's own `binding` ("Hyper+I"): as it is when Signpost's Hyper is
+-- the one settings.luau uses (the sheet draws Hyper from that), else spelled out with
+-- Signpost's modifiers ("Control+Option+I").
+function cheatsheet.shownBinding(binding: string, hyper: string, settingsHyper: string): string
+    if cheatsheet.normalBinding("Hyper+X", hyper) == cheatsheet.normalBinding("Hyper+X", settingsHyper) then
+        return binding
+    end
+    return (string.gsub(binding, "^Hyper%+", function() return hyper .. "+" end))
+end
+
 -- `extra`: { hotkeys = {Binding}, sheetHotkey = string, prefs = table, installed = {[id]: true}? }
 -- from setup.luau. With `installed`, apps not in it are left off the Workspaces card.
 function cheatsheet.model(settings: any, extra: any?): Model
     local m: Model = {
-        hyper = (settings.general and settings.general.hyperKeyModifiers) or DEFAULT_HYPER,
+        hyper = cheatsheet.settingsHyper(settings),
         hotkeys = {},
         switcher = {},
         modeKeys = {},

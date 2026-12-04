@@ -34,7 +34,6 @@ local ACCENTS: { [string]: string } = {
 local LOOKS = { pill = true, glass = true, banner = true, chip = true, hud = true }
 
 local message = {}
-message.looks = { "pill", "glass", "banner", "chip", "hud" }
 
 function message.isLook(name: string): boolean
     return LOOKS[name] == true
@@ -112,20 +111,27 @@ function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice
     }, nil
 end
 
--- Whether the island instance on `display` shows `notice`: the named display, else the
--- display whose active workspace is the focused one (island.focused is keyboard focus, not this).
--- `notice.display` may be a display id (bar.monitorId, e.g. "display:2"; unique) or a name (can repeat).
--- Which island instance shows a notice: the named display (id or name), else the one whose bar
--- holds the focused workspace. `focusedWorkspace` is that workspace's id (its raw name, from
--- ctx.data.workspaces); display names can repeat, ids can't.
+-- Whether the island instance on `display` shows `notice`: the named display (id or name),
+-- else the display whose active workspace is the focused one (island.focused is keyboard focus,
+-- not this). `notice.display` may be a display id (bar.monitorId, e.g. "display:2"; unique) or a
+-- name (can repeat). `focusedWorkspace` is the focused workspace's id (its raw name, from
+-- ctx.data.workspaces). The display's workspaces come from its bar; `navWorkspace` (the
+-- island's navigation.workspace, the display's active workspace) covers a display with no bar.
 function message.isTarget(notice: Notice, display: string, workspaces: { any }?, focusedWorkspace: string?,
-    monitorId: string?): boolean
+    monitorId: string?, navWorkspace: string?): boolean
     if notice.display then return notice.display == monitorId or notice.display == display end
     if not focusedWorkspace then return false end
+    if navWorkspace ~= nil and navWorkspace == focusedWorkspace then return true end
     for _, w in workspaces or {} do
         if w.id == focusedWorkspace then return true end
     end
     return false
+end
+
+-- Whether this display shows the focused workspace, from its navigation snapshot: true when
+-- either is unknown, so the caller shows rather than stays quiet for good.
+function message.showsFocused(navWorkspace: string?, focusedWorkspace: string?): boolean
+    return navWorkspace == nil or focusedWorkspace == nil or navWorkspace == focusedWorkspace
 end
 
 -- `sheet` trigger values: "<toggle|open|close>" or "<action> <display id>" (init.luau sends the
@@ -137,18 +143,55 @@ function message.sheetCommand(value: string?): (string, string?)
     return only or "toggle", nil
 end
 
--- Where a window notice goes: the part of the window on this display (local top-left points).
--- Starts below `top` (the menu bar), so a card at the rect's top or bottom edge clears it. Nil
--- when a `cardH`-tall card plus `inset` wouldn't fit; the caller then shows it at the top of
--- the display.
+-- Where a window notice goes: the part of the window on this display (local top-left points),
+-- between `top` (below the menu bar) and `bottom` (above the Dock), so a card at the rect's top
+-- or bottom edge clears both. Nil when a `cardH`-tall card plus `inset` wouldn't fit, or the
+-- slice is less than half as wide as the card (`cardW`, about); the caller then shows it at the
+-- top of the display. A slice narrower than the card widens around its centre, kept on the
+-- display, so the card is never cut off at the display's edge.
 function message.windowPlacement(win: { x: number, y: number, w: number, h: number }, width: number,
-    height: number, top: number, cardH: number, inset: number): { x: number, y: number, w: number, h: number }?
+    bottom: number, top: number, cardH: number, inset: number, cardW: number?): { x: number, y: number, w: number, h: number }?
     local x = math.max(win.x, 0)
     local y = math.max(win.y, top)
     local right = math.min(win.x + win.w, width)
-    local bottom = math.min(win.y + win.h, height)
-    if right - x < 1 or bottom - y < cardH + inset then return nil end
-    return { x = x, y = y, w = right - x, h = bottom - y }
+    local low = math.min(win.y + win.h, bottom)
+    local w = right - x
+    if w < 1 or low - y < cardH + inset then return nil end
+    if cardW and w < cardW then
+        if w < cardW / 2 then return nil end
+        local centre = x + w / 2
+        w = math.min(cardW, width)
+        x = math.clamp(centre - w / 2, 0, width - w)
+    end
+    return { x = x, y = y, w = w, h = low - y }
+end
+
+-- The bottom of the area windows use (above the Dock), display-local: from the island's
+-- usableRect when it looks right, else the display's height.
+function message.usableBottom(r: { y: number, h: number }?, height: number): number
+    if r and r.y + r.h <= height and r.y + r.h > height / 2 then return r.y + r.h end
+    return height
+end
+
+-- Where a notice at the top of the display goes: under the menu bar, and under the meeting chip
+-- when this display shows it (`chipH`, nil when not).
+function message.noticeTop(menuBar: number?, chipH: number?): number
+    local top = (menuBar or 0) + 8
+    if chipH then top += chipH + 6 end
+    return top
+end
+
+-- A notice's appear and exit motion mirrored top to bottom, for a card at the bottom of a
+-- window: the looks slide in from above. Changes `props` in place.
+function message.mirrorMotion(props: { [string]: any })
+    for _, name in { "appear", "exit" } do
+        local m = props[name]
+        if type(m) == "table" and type(m.dy) == "number" then
+            local copy = table.clone(m)
+            copy.dy = -m.dy
+            props[name] = copy
+        end
+    end
 end
 
 -- A rough width for `text` in the system font when the shell can't measure it: an average

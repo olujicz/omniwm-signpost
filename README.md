@@ -18,7 +18,7 @@ Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](h
 
 **Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. Type to filter. Esc clears the search, and a second Esc closes the panel.
 
-The sheet also runs what it lists. Click a row to run that action, or a workspace to switch to it. Type a few letters and press Return to run the first match, which the sheet marks with ↩. For example, Hyper+/ then `float` and Return toggles the focused window between tiled and floating.
+The sheet also runs what it lists. Click a row to run that action, or a workspace to switch to it. Type a few letters and press Return to run the first match, which the sheet marks with ↩. A numbered row such as "Go to workspace 1–9" runs by Return when you type its key, as in `hyper 2`. For example, Hyper+/ then `float` and Return toggles the focused window between tiled and floating.
 
 The cheat sheet adapts to what you are doing:
 
@@ -99,7 +99,7 @@ require("./signpost/setup")({
 
 | Option | Default | What it does |
 |---|---|---|
-| `notices` | `true` | Window notices and Hyper+I. `false` turns all notices off. |
+| `notices` | `true` | Window notices and Hyper+I. `false` turns them off; Signpost still answers its own keys (Hyper+G says "Nothing to bring" when there is nothing). |
 | `noticeOwnToggles` | `true` | A notice after your own float or tile toggle. `false` keeps only the ones caused by rules. |
 | `noticeOpenedElsewhere` | `true` | The "Opened on …" notice for windows that open out of sight. |
 | `followAppearance` | `true` | Signpost uses your shell theme's colors and follows macOS light and dark mode. `false` keeps the original always-dark look. |
@@ -192,7 +192,7 @@ log show --last 10m --style compact --predicate 'subsystem == "com.barut.OmniWM"
 
 ```sh
 ./install.sh --link   # link your config to this checkout; edits take effect on Reload Config
-tests/run.sh          # every test; needs luau (mise exec luau@0.748) and sh
+tests/run.sh          # every test; needs luau and luau-analyze (mise exec luau@0.748) and sh
 ```
 
 The code is in two parts:

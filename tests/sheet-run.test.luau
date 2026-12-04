@@ -81,6 +81,36 @@ eq("label prefix wins", (run.first(both, {}, nil, "Float")), "toggle-focused-win
 eq("else first match", (run.first(both, {}, nil, "tiled")), "toggle-floating-focus")
 eq("nothing", (run.first({ { title = "X", rows = { { actionID = "undo" } } } }, {}, nil)), nil)
 
+
+-- Review fixes: nothing to search for runs nothing; series rows; exact workspace names; families.
+local runnable = { { title = "Focus", rows = { { actionID = "focusPrevious", action = "Focus previous" } } } }
+eq("spaces: nothing", (run.first(runnable, {}, nil, "   ")), nil)
+eq("plus: nothing", (run.first(runnable, {}, nil, "+")), nil)
+local series = { { title = "Workspaces", rows = {
+    { actionID = "switchWorkspace", action = "Go to workspace 1–3", seriesKeys = { "1", "2", "3" },
+        seriesIDs = { "switchWorkspace.0", "switchWorkspace.1", "switchWorkspace.2" } },
+} } }
+command, id = run.first(series, {}, nil, "hyper 2")
+eq("series: the key named", command, "switch-workspace 2")
+eq("series: marks the row", id, "switchWorkspace")
+eq("series: no key named, nothing", (run.first(series, {}, nil, "workspace")), nil)
+command, id = run.first(series, { { name = "1" }, { name = "2" } }, nil, "2")
+eq("exact workspace name beats a row that only matches", command, "workspace focus-name 2")
+eq("exact workspace id", id, "workspace:2")
+local palette = { { title = "Tools", rows = {
+    { actionID = "focusPrevious", action = "Focus previous windows" },
+    { actionID = "openCommandPalette.windows", action = "Palette: windows" },
+} } }
+eq("family label without its prefix", (run.first(palette, {}, nil, "windows")), "open-command-palette windows")
+local folded = { { title = "X", rows = {
+    { actionID = "focusPrevious", action = "Fokus" },
+    { actionID = "toggleOverview", action = "Öffnen" },
+} } }
+eq("prefix folds accents and case", (run.first(folded, {}, nil, "offnen")), "toggle-overview")
+eq("workspace non-ASCII", run.workspace("Čet"), "workspace focus-name Čet")
+eq("workspace quote", run.workspace("a'b"), nil)
+eq("workspace empty", run.workspace(""), nil)
+
 if failures > 0 then
     error(failures .. " failure(s) in sheet-run")
 end

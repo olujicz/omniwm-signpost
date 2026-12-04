@@ -49,7 +49,7 @@ function notices.describe(e: any, w: any, own: boolean?): string
     end
     for _, ws in e.workspaces or {} do
         if ws.name == w.workspace then
-            table.insert(parts, ws.displayName or ws.name)
+            table.insert(parts, if type(ws.displayName) == "string" and ws.displayName ~= "" then ws.displayName else ws.name)
             break
         end
     end

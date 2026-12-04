@@ -13,6 +13,7 @@ local WIDGET = "signpost"
 local READS = { "windows", "details", "columns", "frames", "monitors", "rules", "workspaces" }
 local LOOKS = { "pill", "glass", "banner", "chip", "hud" }
 local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars the last publish set
+local MEETING_KEY = "signpost.meeting" -- the meeting in progress ({ id, from?, chip }), kept across reloads
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
 local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
 local SETTINGS_APP = "com.apple.systempreferences"
@@ -105,10 +106,9 @@ function core.make(wm: any): (options: any?) -> ()
                 settings = {}
             end
         end
-        local general = type(settings.general) == "table" and settings.general or {}
-        local hyper: string = opts.hyper
-            or (if type(general.hyperKeyModifiers) == "string" then general.hyperKeyModifiers else nil)
-            or "Control+Option+Command"
+        -- Hyper in settings.luau, and Signpost's own (setup{ hyper = … } can make it another).
+        local settingsHyper: string = cheatsheet.settingsHyper(settings)
+        local hyper: string = opts.hyper or settingsHyper
 
         -- Signpost's own keys: a key settings.luau already uses stays with settings.luau, and
         -- Signpost skips it and says so. Worked out first, so notices can name the bring key.
@@ -121,7 +121,7 @@ function core.make(wm: any): (options: any?) -> ()
         local claimed: { [string]: string } = {}
         for _, k in cheatsheet.signpostKeys(opts.keys) do
             if not wanted[k.id] then continue end
-            local taken = cheatsheet.clash(settings, hyper, k.binding)
+            local taken = cheatsheet.clash(settings, hyper, k.binding, settingsHyper)
             local chord = cheatsheet.normalBinding(k.binding, hyper)
             if taken then
                 wm.log("signpost: " .. k.binding .. " is already " .. taken .. " in settings.luau; "
@@ -134,16 +134,33 @@ function core.make(wm: any): (options: any?) -> ()
                 free[k.id] = k
             end
         end
+        -- A key as the sheet and notices name it (spelled out when Signpost's Hyper isn't settings.luau's).
+        local function shown(binding: string): string
+            return cheatsheet.shownBinding(binding, hyper, settingsHyper)
+        end
         local bringKey = free["signpost.bring"]
-        local bringBinding: string? = if opts.bringHere and bringKey then bringKey.binding else nil
+        local bringBinding: string? = if opts.bringHere and bringKey then shown(bringKey.binding) else nil
 
         -- The last override seen per window tells your own float/tile toggle (override set or
-        -- cleared) from a rule's change.
+        -- cleared) from a rule's change. After a reload nothing has been seen yet, so every event
+        -- notes the other windows' overrides as they stand (`known`): only the first window to
+        -- change after a reload can't be told apart.
         local overrides: { [string]: string } = {}
+        local known: { [string]: boolean } = {}
+        local function learn(e: any)
+            for _, row in e.windows or {} do
+                if type(row.id) == "string" and not known[row.id] and row.id ~= e.id then
+                    known[row.id] = true
+                    overrides[row.id] = row.manualOverride
+                end
+            end
+            if e.id then known[e.id] = true end
+        end
         if opts.notices then
             -- Your own toggle gets a notice without "you toggled it" (or none, with
             -- noticeOwnToggles = false).
             wm.on("window.update_state", function(e: any)
+                learn(e)
                 local now = notices.manualOverride(e, e.id)
                 local previous = overrides[e.id]
                 overrides[e.id] = now
@@ -156,10 +173,12 @@ function core.make(wm: any): (options: any?) -> ()
         wm.on("window.close", function(e: any)
             if not e.id then return end
             overrides[e.id] = nil
+            known[e.id] = nil
             if lastElsewhere == e.id then lastElsewhere = nil end
             if inMeeting and inMeeting.id == e.id then
                 -- The call ended by closing its window: nothing to send back.
                 inMeeting = nil
+                wm.store.set(MEETING_KEY, nil)
                 wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
             end
         end)
@@ -217,7 +236,8 @@ function core.make(wm: any): (options: any?) -> ()
                 local plan, reason = bring.plan(ctx, lastElsewhere)
                 if not plan then
                     say("Nothing to bring", bring.why(reason, lastElsewhere), ctx)
-                    lastElsewhere = nil
+                    -- "No focused workspace" passes (a workspace switch); keep the window for then.
+                    if reason ~= "no workspace" then lastElsewhere = nil end
                     return
                 end
                 lastElsewhere = nil
@@ -232,6 +252,7 @@ function core.make(wm: any): (options: any?) -> ()
                 local current = inMeeting
                 if current then
                     inMeeting = nil
+                    wm.store.set(MEETING_KEY, nil)
                     run(meeting.stop(ctx, current.id, current.from))
                     wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
                     return
@@ -247,7 +268,9 @@ function core.make(wm: any): (options: any?) -> ()
                 -- The chip goes where the call is: here if it moved, else its own display.
                 local display: string? = if started.from or not w.monitor
                     then notices.currentDisplay(ctx) else notices.displayId(w.monitor)
-                wm.dispatch("shell", "trigger", WIDGET, "meeting", meeting.chip(w, display))
+                local chip = meeting.chip(w, display)
+                wm.store.set(MEETING_KEY, { id = started.id, from = started.from, chip = chip })
+                wm.dispatch("shell", "trigger", WIDGET, "meeting", chip)
             end
             actions["signpost.meeting"] = toggleMeeting
             wm.command("Signpost: Meeting Mode", toggleMeeting, { reads = READS })
@@ -258,15 +281,21 @@ function core.make(wm: any): (options: any?) -> ()
         for _, k in cheatsheet.signpostKeys(opts.keys) do
             local action = actions[k.id]
             if not action or not free[k.id] then continue end
-            wm.keymap.set(cheatsheet.chord(hyper, k.key), action, { reads = READS })
+            -- A bad chord (keys = { bring = "Shift+G" } slipped past options) mustn't stop init.luau.
+            local ok, err = pcall(wm.keymap.set, cheatsheet.chord(hyper, k.key), action, { reads = READS })
+            if not ok then
+                wm.log("signpost: couldn't bind " .. k.binding .. " (" .. tostring(err) .. ")")
+                continue
+            end
             if k.id == "signpost.cheatSheet" then
-                sheetHotkey = k.binding
+                sheetHotkey = shown(k.binding)
             else
-                table.insert(listed, { id = k.id, binding = k.binding })
+                table.insert(listed, { id = k.id, binding = shown(k.binding) })
             end
         end
 
-        -- Widget-only switches and a clean start: no meeting chip left from before a reload.
+        -- Widget-only switches, and the meeting chip: a meeting from before a reload carries on
+        -- (its window still goes back when it ends), else no chip is left over.
         wm.timer({ afterSeconds = 1 }, function()
             if opts.columnMap then
                 wm.dispatch("shell", "unset", "signpost.columnMap")
@@ -291,7 +320,14 @@ function core.make(wm: any): (options: any?) -> ()
             else
                 wm.dispatch("shell", "unset", "signpost.tint")
             end
-            wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
+            local saved = if opts.meetingMode then meeting.restore(wm.store.get(MEETING_KEY)) else nil
+            if saved then
+                inMeeting = { id = saved.id, from = saved.from }
+                wm.dispatch("shell", "trigger", WIDGET, "meeting", saved.chip)
+            else
+                wm.store.set(MEETING_KEY, nil)
+                wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
+            end
         end)
 
         -- Without a tint of its own, Signpost follows macOS's Liquid Glass setting: read it at

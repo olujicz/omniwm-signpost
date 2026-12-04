@@ -13,7 +13,6 @@ local colors = {}
 colors.DEFAULT_TINT = 0.75
 -- Width of the hairlines around glass pieces: one pixel on a Retina display, as macOS draws them.
 colors.HAIRLINE = 0.5
-colors.styles = { "glass", "solid" }
 
 -- What differs between the styles besides color: materials, sheet geometry and motion.
 export type Style = {
@@ -21,7 +20,6 @@ export type Style = {
     defaultLook: string, -- notice look when none was picked
     sheetMaterial: string, -- the cheat sheet
     overlayMaterial: string?, -- column map, meeting chip, component panel
-    noticeMaterial: string?, -- banner and chip notice looks
     sheetPad: number, sheetRadius: number, sheetGap: number, gap: number,
     cardRadius: number, fieldRadius: number, activeBorder: number,
     sheetShadowRadius: number, sheetShadowY: number, sheetBounce: number,
@@ -64,7 +62,7 @@ export type Colors = {
 local STYLES: { [string]: Style } = {
     glass = {
         name = "glass", defaultLook = "glass",
-        sheetMaterial = "glass", overlayMaterial = "glass", noticeMaterial = "popover",
+        sheetMaterial = "glass", overlayMaterial = "glass",
         -- Concentric corners: the sheet's radius is its padding plus the cards' radius.
         sheetPad = 14, sheetRadius = 30, sheetGap = 14, gap = 12, cardRadius = 16, fieldRadius = 16, activeBorder = 1,
         sheetShadowRadius = 24, sheetShadowY = 8, sheetBounce = 0.05,
@@ -77,7 +75,7 @@ local STYLES: { [string]: Style } = {
     },
     solid = {
         name = "solid", defaultLook = "pill",
-        sheetMaterial = "popover", overlayMaterial = nil, noticeMaterial = nil,
+        sheetMaterial = "popover", overlayMaterial = nil,
         sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, cardRadius = 14, fieldRadius = 12, activeBorder = 1.5,
         sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
         accentTitles = true, cardOutline = true, returnFill = false,

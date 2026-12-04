@@ -390,6 +390,95 @@ check("glassTint: unreadable", core.glassTint({ status = "timed-out", stdout = "
     and core.glassTint({ status = "exited", code = 0, stdout = "x" }) == nil)
 check("glassTint: clamped", core.glassTint({ status = "exited", code = 0, stdout = "2" }) == "1")
 
+-- Review fixes ------------------------------------------------------------------------------
+fake.on = function(event: string, fn)
+    table.insert(calls, "on " .. event)
+    handlers[event] = fn
+end
+local function published(): string
+    local out = {}
+    for _, c in calls do
+        local chunk = string.match(c, "^shell set signpost%.sheet%.%d+ (.*)$")
+        if chunk then table.insert(out, chunk) end
+    end
+    return table.concat(out)
+end
+
+-- A custom Hyper: the sheet lists Signpost's keys with Signpost's modifiers, not settings.luau's Hyper.
+reset()
+fresh()({ settings = settings, hyper = "Control+Option" })
+runTimers()
+check("own hyper: sheet spells the key out", string.find(published(), '"binding":"Control+Option+I"', 1, true) ~= nil,
+    published())
+check("own hyper: sheet key spelled out", string.find(published(), "\"sheetHotkey\":\"Control+Option+Slash\"", 1, true) ~= nil)
+reset()
+fresh()({ settings = settings })
+runTimers()
+check("same hyper: sheet keeps Hyper+I", string.find(published(), '"binding":"Hyper+I"', 1, true) ~= nil)
+
+-- settings.luau's "Hyper+I" means its own Hyper: no clash with a different Signpost Hyper.
+reset()
+fresh()({ settings = { general = settings.general, appRules = {}, hotkeys = { { id = "toggleFloat", binding = "Hyper+I" } } },
+    hyper = "Control+Option+Command+Shift" })
+check("other hyper: no false clash", has("key Control+Option+Command+Shift+I") and not has("log signpost: Hyper+I is already"))
+-- …and a real clash across the two spellings is still caught.
+reset()
+fresh()({ settings = { general = settings.general, appRules = {},
+    hotkeys = { { id = "toggleFloat", binding = "Hyper+Shift+I" } } }, hyper = "Control+Option+Command+Shift" })
+check("other hyper: real clash caught", not has("key Control+Option+Command+Shift+I"))
+
+-- A chord keymap.set refuses is logged; the rest of setup goes on.
+local realSet = fake.keymap.set
+fake.keymap.set = function(chord: string, fn)
+    if string.sub(chord, -1) == "I" then error("bad chord") end
+    realSet(chord, fn)
+end
+reset()
+local ok = pcall(function() fresh()({ settings = settings }) end)
+check("refused chord: setup carries on", ok and has("key Control+Option+Command+/"))
+check("refused chord: logged", has("log signpost: couldn't bind Hyper+I"))
+fake.keymap.set = realSet
+
+-- Meeting mode survives a reload: the chip comes back and the window still goes home.
+reset()
+fresh()({ settings = settings })
+runTimers()
+commands["Signpost: Meeting Mode"](call)
+check("meeting saved", type(stored["signpost.meeting"]) == "table" and stored["signpost.meeting"].id == "z1"
+    and stored["signpost.meeting"].from == "5")
+local saved = stored
+reset(saved)
+fresh()({ settings = settings })
+runTimers()
+check("reload: chip back", has("shell trigger signpost meeting {") and not has("shell trigger signpost meeting off"))
+commands["Signpost: Meeting Mode"](back)
+check("reload: call sent back", has("window move-to-workspace z1 5"))
+check("reload: meeting cleared", stored["signpost.meeting"] == nil)
+reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
+fresh()({ settings = settings, meetingMode = false })
+runTimers()
+check("meeting mode off: saved meeting dropped", stored["signpost.meeting"] == nil and has("shell trigger signpost meeting off"))
+
+-- Bring keeps the window when there is no focused workspace for a moment.
+reset()
+fresh()({ settings = settings })
+runTimers()
+handlers["window.open"](opened(false))
+local noWorkspace = { windowId = "f1", windows = here.windows, workspaces = {} }
+keyed["Control+Option+Command+G"](noWorkspace)
+keyed["Control+Option+Command+G"](here)
+check("bring after no workspace: still brings", has("window summon-right n1"))
+
+-- After a reload, the other windows' overrides are learnt from the first event, so un-toggling
+-- one of them is still your own toggle (quiet with noticeOwnToggles = false).
+reset()
+fresh()({ settings = settings, noticeOwnToggles = false })
+local upd = handlers["window.update_state"]
+upd({ id = "w2", windows = { { id = "w1", manualOverride = "force-float" }, { id = "w2", app = "Notes" } }, workspaces = {} })
+local afterFirst = #shown()
+upd({ id = "w1", windows = { { id = "w1", app = "Finder" }, { id = "w2", app = "Notes" } }, workspaces = {} })
+check("reload: un-toggle known as your own", #shown() == afterFirst, #shown())
+
 if failures > 0 then
     error(failures .. " failure(s)")
 end

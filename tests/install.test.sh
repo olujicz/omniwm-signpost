@@ -66,5 +66,18 @@ if run --bogus "$cfg"; then echo "FAIL unknown flag accepted"; fail=1; fi
 check "unknown flag: message" 'grep -q "unknown option" "$tmp/out"'
 if run "$tmp/missing"; then echo "FAIL missing dir accepted"; fail=1; fi
 
+# Into this checkout: refused before anything is touched.
+if run "$here"; then echo "FAIL checkout accepted"; fail=1; fi
+check "checkout: message" 'grep -q "inside this checkout" "$tmp/out"'
+check "checkout: sources kept" '[ -f "$here/shell/widgets/signpost/init.luau" ] && [ -f "$here/config/signpost/setup.luau" ]'
+
+# The island hint: a commented-out root doesn't count; single quotes do.
+printf -- "-- island = { root = \"signpost\" }\nreturn {}\n" > "$cfg/shell/shell.luau"
+run "$cfg"
+check "commented root: still says" 'grep -q "replaces the island" "$tmp/out"'
+printf "return { profiles = { default = { island = { root = 'signpost' } } } }\n" > "$cfg/shell/shell.luau"
+run "$cfg"
+check "single-quoted root: quiet" '! grep -q "replaces the island" "$tmp/out"'
+
 [ "$fail" = 0 ] && echo "ok: install"
 exit "$fail"

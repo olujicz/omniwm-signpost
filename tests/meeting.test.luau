@@ -50,6 +50,14 @@ local chip = meeting.chip(e.windows[2], "display:2")
 check("chip: app, bundle and display", string.find(chip, '"bundle":"us.zoom.xos"', 1, true) ~= nil
     and string.find(chip, '"display":"display:2"', 1, true) ~= nil, chip)
 
+
+-- A meeting saved before a reload.
+local restored = meeting.restore({ id = "z1", from = "5", chip = "{}" })
+check("restore: saved meeting", restored ~= nil and restored.id == "z1" and restored.from == "5" and restored.chip == "{}")
+check("restore: no from", (meeting.restore({ id = "z1", chip = "{}" }) :: any).from == nil)
+check("restore: nothing or junk", meeting.restore(nil) == nil and meeting.restore({ id = 3, chip = "{}" }) == nil
+    and meeting.restore("z1") == nil)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

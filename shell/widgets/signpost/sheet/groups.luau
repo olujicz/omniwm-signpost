@@ -7,7 +7,10 @@ local catalog = require("./catalog")
 local groups = {}
 
 export type Hotkey = { id: string, binding: string }
-export type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string } }
+-- `seriesIDs`: the action id behind each of `seriesKeys`, for a row that stands for several
+-- (its own actionID is then the series' base, which runs nothing by itself).
+export type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string },
+    seriesIDs: { string }? }
 export type Group = { title: string, rows: { Row } }
 export type Options = { hide: { string }?, labels: { [string]: string }?, hotkey: string? }
 
@@ -149,8 +152,10 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
     local key: string
     local action: string
     local seriesKeys: { string } = {}
+    local seriesIDs: { string } = {}
     for _, item in bucket.items do
         table.insert(seriesKeys, item.key)
+        table.insert(seriesIDs, item.id)
     end
     if #bucket.items > 1 and number(first.suffix) then
         -- Shown numbers start at 1. Gaps (a hidden or unassigned item) split the range: "1–3, 5–9".
@@ -160,11 +165,12 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
             if item.suffix == "0" then offset = 1 end
         end
         local runs = numberedRuns(bucket.items)
-        seriesKeys = {}
+        seriesKeys, seriesIDs = {}, {}
         local keyParts: { string }, numberParts: { string } = {}, {}
         for _, run in runs do
             for _, item in run do
                 table.insert(seriesKeys, item.key)
+                table.insert(seriesIDs, item.id)
             end
             table.insert(keyParts, runKeys(run))
             local a = (number(run[1].suffix) or 0) + offset
@@ -178,11 +184,12 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
         table.sort(sorted, function(a: Item, b: Item): boolean
             return (table.find(DIRECTIONS, a.suffix) or 5) < (table.find(DIRECTIONS, b.suffix) or 5)
         end)
-        seriesKeys = {}
+        seriesKeys, seriesIDs = {}, {}
         local suffixes: { string } = {}
         local compact = true
         for _, item in sorted do
             table.insert(seriesKeys, item.key)
+            table.insert(seriesIDs, item.id)
             table.insert(suffixes, item.suffix)
             if not isLetter(item.key) then compact = false end
         end
@@ -201,6 +208,7 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
         action = action,
         actionID = if #bucket.items > 1 then bucket.base else first.id,
         seriesKeys = seriesKeys,
+        seriesIDs = if #bucket.items > 1 then seriesIDs else nil,
     }
 end
 
@@ -211,9 +219,6 @@ local function keysOf(r: Row, withoutShift: boolean): string
     end
     table.insert(parts, r.key)
     return table.concat(parts, " ")
-end
-groups.keys = function(r: Row): string
-    return keysOf(r, false)
 end
 
 -- Keep each ⇧ variant directly under its plain shortcut (Hyper Tab, then Hyper ⇧ Tab).
@@ -250,8 +255,7 @@ local function setOf(list: { string }?): { [string]: boolean }
 end
 
 -- modeKeys: single keys for Window / Prefix mode, shown only while a mode can be entered.
--- `hyper` is unused here (the header shows it); kept so callers pass the whole model.
-function groups.build(hotkeys: { Hotkey }, modeKeys: { Hotkey }, options: Options, hyper: string?): { Group }
+function groups.build(hotkeys: { Hotkey }, modeKeys: { Hotkey }, options: Options): { Group }
     local hide = setOf(options.hide)
     local labels = options.labels or {}
     local grouped: { [string]: { Row } } = {}

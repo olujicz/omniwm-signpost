@@ -36,7 +36,7 @@ function search.make(data: any, options: any): Model
         end
     end
     return {
-        groups = groups.build(hotkeys, data.modeKeys or {}, withHotkey(options, data.sheetHotkey), data.hyper),
+        groups = groups.build(hotkeys, data.modeKeys or {}, withHotkey(options, data.sheetHotkey)),
         workspaces = workspaces,
         floating = if options.showFloating ~= false then data.floating or {} else {},
         hyperGlyphs = groups.modifierGlyphs(data.hyper or "Control+Option+Command"),
@@ -65,21 +65,33 @@ function search.forLayout(gs: { any }, layout: string?): { any }
     return out
 end
 
--- Case and accent folding. Luau has no Unicode folding: ASCII lower-case plus the accented
--- Latin letters people type (á é í ó ú ü ñ ç and friends).
+-- Case and accent folding. Luau has no Unicode folding: ASCII lower-case, accented Latin letters
+-- (Latin-1 and Latin Extended-A: á ü ñ ç, č ć š ž đ ł ő …) to their plain letter, and Greek
+-- and Cyrillic capitals to lower case.
 local ACCENTS: { [string]: string } = {}
 for plain, accented in {
-    a = "áàâäãåÁÀÂÄÃÅ", e = "éèêëÉÈÊË", i = "íìîïÍÌÎÏ", o = "óòôöõÓÒÔÖÕ",
-    u = "úùûüÚÙÛÜ", n = "ñÑ", c = "çÇ", y = "ýÿÝ",
+    a = "áàâäãåāăąÁÀÂÄÃÅĀĂĄ", c = "çćĉċčÇĆĈĊČ", d = "ďđĎĐ", e = "éèêëēĕėęěÉÈÊËĒĔĖĘĚ",
+    g = "ĝğġģĜĞĠĢ", h = "ĥħĤĦ", i = "íìîïĩīĭįıÍÌÎÏĨĪĬĮİ", j = "ĵĴ", k = "ķĶ", l = "ĺļľŀłĹĻĽĿŁ",
+    n = "ñńņňÑŃŅŇ", o = "óòôöõøōŏőÓÒÔÖÕØŌŎŐ", r = "ŕŗřŔŖŘ", s = "śŝşšŚŜŞŠ", t = "ţťŧŢŤŦ",
+    u = "úùûüũūŭůűųÚÙÛÜŨŪŬŮŰŲ", w = "ŵŴ", y = "ýÿŷÝŶŸ", z = "źżžŹŻŽ",
 } :: { [string]: string } do
     for ch in string.gmatch(accented, utf8.charpattern) do
         ACCENTS[ch] = plain
     end
 end
 
+-- A two-byte capital (Greek Α–Ϋ, Cyrillic Ѐ–Я) in lower case; anything else as it is.
+local function lowerTwoByte(ch: string): string
+    local c = utf8.codepoint(ch)
+    if c >= 0x391 and c <= 0x3AB and c ~= 0x3A2 then return utf8.char(c + 0x20) end
+    if c >= 0x410 and c <= 0x42F then return utf8.char(c + 0x20) end
+    if c >= 0x400 and c <= 0x40F then return utf8.char(c + 0x50) end
+    return ch
+end
+
 function search.fold(value: string): string
-    local out = string.gsub(value, utf8.charpattern, function(ch: string): string
-        return ACCENTS[ch] or ch
+    local out = string.gsub(value, "[\192-\223][\128-\191]", function(ch: string): string
+        return ACCENTS[ch] or lowerTwoByte(ch)
     end)
     return (string.gsub(out, "[A-Z]", string.lower))
 end
@@ -194,7 +206,6 @@ function search.keysIn(key: string): { string }
             end
             return out
         end
-        return ends
     end
     if length(key) > 1 and string.find(key, "/", 1, true) then
         local out: { string } = {}

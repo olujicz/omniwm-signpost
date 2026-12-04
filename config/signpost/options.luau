@@ -37,6 +37,14 @@ local KNOWN = {
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true, meeting = true }
 
+-- One key for keys = { … }: a single character other than "+" or a space, or a key name
+-- (letters and digits, starting with a letter: "F5", "Space", "Slash"). Not a chord: Signpost
+-- adds Hyper itself, so "Shift+G" would bind nothing.
+function options.isKey(v: string): boolean
+    if utf8.len(v) == 1 then return not string.find(v, "^[+ \t\r\n]$") end
+    return string.match(v, "^[A-Za-z][A-Za-z0-9]*$") ~= nil
+end
+
 function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
@@ -136,8 +144,9 @@ function options.normalize(raw: any): (Options, { string })
         for k, v in raw.keys do
             if not KEY_NAMES[k] then
                 table.insert(problems, "unknown key " .. tostring(k) .. " (windowState, cheatSheet, bring, meeting)")
-            elseif type(v) ~= "string" or v == "" then
-                table.insert(problems, "keys." .. tostring(k) .. " must be a key name such as \"I\" or \"/\"")
+            elseif type(v) ~= "string" or not options.isKey(v) then
+                table.insert(problems, "keys." .. tostring(k) .. " must be one key, such as \"I\", \"/\" or \"F5\""
+                    .. " (Signpost adds Hyper itself)")
             else
                 (keys :: any)[k] = v
             end

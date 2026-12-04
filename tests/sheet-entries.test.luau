@@ -79,12 +79,14 @@ check("singleFamilyMemberStaysAShortcut", same(entries.make({ only }), { shortcu
 
 rows = { row("Hyper ↑", "Previous workspace", "switchWorkspace.previous"), row("Hyper ↓", "Next workspace", "switchWorkspace.next") }
 check("foldsNextAndPreviousIntoOneLine", same(entries.make(rows), {
-    { kind = "pair", action = "Next / previous workspace", modifiers = "Hyper", next = "↓", previous = "↑" },
+    { kind = "pair", action = "Next / previous workspace", modifiers = "Hyper", next = "↓", previous = "↑",
+        nextID = "switchWorkspace.next", previousID = "switchWorkspace.previous" },
 }))
 
 rows = { row("Hyper ↓", "Workspace down", "switchWorkspace.next"), row("Hyper ↑", "Previous workspace", "switchWorkspace.previous") }
 check("relabelledPairKeepsBothLabels", same(entries.make(rows), {
-    { kind = "pair", action = "Workspace down / Previous workspace", modifiers = "Hyper", next = "↓", previous = "↑" },
+    { kind = "pair", action = "Workspace down / Previous workspace", modifiers = "Hyper", next = "↓", previous = "↑",
+        nextID = "switchWorkspace.next", previousID = "switchWorkspace.previous" },
 }))
 
 rows = { row("Hyper ↓", "Next workspace", "switchWorkspace.next"), row("Control ↑", "Previous workspace", "switchWorkspace.previous") }

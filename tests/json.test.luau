@@ -26,6 +26,10 @@ check("false", j == '{"f":false}', j)
 j = json.encode(42)
 check("integers without .0", j == "42", j)
 
+
+check("non-finite numbers become null", json.encode({ a = math.huge, b = 0 / 0, c = -math.huge }) == '{"a":null,"b":null,"c":null}',
+    json.encode({ a = math.huge, b = 0 / 0, c = -math.huge }))
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

@@ -1,10 +1,12 @@
 --!nonstrict
 -- The cheat sheet panel (in the Signpost island). Pure layout: init.luau owns the
 -- state and passes handlers in `env`.
---   env = { w, h, query, inputKey, focus?, layout?, runs?, returnID?, onChange, onCancel, onKey, onOutside, onRun }
+--   env = { w, h, query, inputKey, focus?, layout?, runs?, returnID?, returnCommand?, onChange, onCancel, onKey,
+--           onOutside, onRun }
 --   focus: title of the card for the keyboard mode that is on; it goes first, highlighted.
 --   layout: the focused workspace's layout when keys for the other one are dimmed (header tag).
---   runs: rows with a command (run.luau) are clickable; returnID marks the row Return runs.
+--   runs: rows with a command (run.luau) are clickable; returnID marks the row Return runs, and
+--   returnCommand is what it runs (a series row has no command of its own: Return picks a member).
 
 local entries = require("./entries")
 local layout = require("./layout")
@@ -18,12 +20,14 @@ local colors = require("../colors")
 -- Set by view.render from env.colors for the tree being built.
 local C = colors.themed
 
--- `selected`: the cap sits on the accent-filled row that Return runs.
-local function cap(text: string, key: string, selected: boolean?)
+-- `selected`: the cap sits on the accent-filled row that Return runs. `onClick`: the cap runs
+-- its own action (a pair's next / previous key).
+local function cap(text: string, key: string, selected: boolean?, onClick: any?, help: string?)
     local label = if text == "Hyper" then "✦" else text
     local color = if selected then C.onAccent elseif text == "Hyper" then C.hyper else C.text
     return ui.box{ key = key, h = 20, pad = 5, radius = 5, center = true,
         fill = if selected then colors.alpha(C.onAccent, "33") else C.cap,
+        onClick = onClick, cursor = if onClick then "pointer" else nil, help = help,
         ui.text{ text = label, size = 12, weight = "semibold", color = color } }
 end
 
@@ -42,10 +46,12 @@ end
 -- What a line does when clicked: nil, or { command, id } with the env it runs through.
 type Click = { command: string, id: string, env: any }
 
--- The click for action `id`, when the sheet runs actions and the line isn't dimmed.
+-- The click for action `id`, when the sheet runs actions and the line isn't dimmed. The row
+-- Return runs takes Return's command, so a series row it picked is marked and clickable too.
 local function clickFor(env, id: string?, dim: boolean?): Click?
     if not env.runs or dim then return nil end
-    local command = run.command(id)
+    local command = if id ~= nil and id == env.returnID and env.returnCommand then env.returnCommand
+        else run.command(id)
     return if command then { command = command, id = id :: string, env = env } else nil
 end
 
@@ -115,12 +121,25 @@ local function entryLines(entry, i: number, out, env)
                 s.inactive, shiftClick))
         end
     elseif entry.kind == "pair" then
+        -- The line runs the next action (or the previous one when Return picked it); each key
+        -- cap runs its own.
+        local nextClick = clickFor(env, entry.nextID, entry.nextInactive)
+        local previousClick = clickFor(env, entry.previousID, entry.previousInactive)
+        local click = if selected(previousClick) then previousClick else nextClick or previousClick
+        local sel = filled(click)
+        local function capClick(c: Click?)
+            if not c then return nil, nil end
+            local command = c.command
+            return function(ctx) env.onRun(ctx, command) end, command
+        end
+        local nextRun, nextHelp = capClick(nextClick)
+        local previousRun, previousHelp = capClick(previousClick)
         local keysEl = ui.row{ key = k .. "c", gap = 3,
-            caps(splitKeys(entry.modifiers), nil, k .. "cm"),
-            cap(entry.next, k .. "n"),
-            ui.text{ text = "/", size = 11, color = C.muted },
-            cap(entry.previous, k .. "p") }
-        table.insert(out, line(k, keysEl, entry.action, nil, nil, entry.inactive))
+            caps(splitKeys(entry.modifiers), nil, k .. "cm", sel),
+            cap(entry.next, k .. "n", sel, nextRun, nextHelp),
+            ui.text{ text = "/", size = 11, color = if sel then C.onAccent else C.muted },
+            cap(entry.previous, k .. "p", sel, previousRun, previousHelp) }
+        table.insert(out, line(k, keysEl, entry.action, nil, nil, entry.inactive, click))
     elseif entry.kind == "family" then
         local head = ui.row{ key = k .. "c", gap = 3, caps(splitKeys(entry.modifiers), nil, k .. "cm"),
             if entry.modifiers ~= "" then ui.text{ text = "+", size = 11, color = C.muted } else nil }

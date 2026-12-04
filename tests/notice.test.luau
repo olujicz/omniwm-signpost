@@ -119,6 +119,12 @@ check("elsewhere: go and bring keys", both ~= nil and string.find(both, '"detail
 local onlyBring = notices.openedElsewhere(openEvent(false), { hotkeys = {} }, "Hyper+G")
 check("elsewhere: bring key only", onlyBring ~= nil and string.find(onlyBring, '"detail":"✦ G to bring it here"', 1, true) ~= nil, onlyBring)
 
+
+-- An empty display name falls back to the workspace's name.
+local blank = { windows = { tiledA }, workspaces = { { name = "2", displayName = "" } } }
+local said = notices.describe(blank, tiledA)
+check("empty displayName: the name", said == "column 1 of 1 · 2", said)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

@@ -62,6 +62,14 @@ function meeting.stop(e: any, id: string, from: string?): { bring.Dispatch }
     return { { "window", "move-to-workspace", id, from } }
 end
 
+-- A meeting saved before a reload ({ id, from?, chip }), checked; nil when there's none or it
+-- doesn't look right.
+function meeting.restore(saved: any): { id: string, from: string?, chip: string }?
+    if type(saved) ~= "table" or type(saved.id) ~= "string" or type(saved.chip) ~= "string" then return nil end
+    local from = if type(saved.from) == "string" then saved.from else nil
+    return { id = saved.id, from = from, chip = saved.chip }
+end
+
 -- The chip's trigger payload.
 function meeting.chip(w: any, display: string?): string
     local t: { [string]: string } = { app = w.app or w.bundleId or "Call" }

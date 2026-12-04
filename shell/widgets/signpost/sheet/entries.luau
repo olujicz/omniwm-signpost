@@ -3,14 +3,15 @@
 -- SheetEntry.swift). Folding goes by action id, so it survives user labels.
 --   { kind = "shortcut", row, shifted? }       a shortcut, with its ⇧ variant underneath
 --   { kind = "family", name, modifiers, members } "Palette" + W windows, X commands, …
---   { kind = "pair", action, modifiers, next, previous } "Next / previous workspace" ✦ ↓ / ↑
+--   { kind = "pair", action, modifiers, next, previous, nextID, previousID } "Next / previous workspace" ✦ ↓ / ↑
 
 local catalog = require("./catalog")
 
 local entries = {}
 
 -- `inactive`: the key only works in the other layout (search.forLayout); the sheet dims it.
-type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string }, inactive: boolean? }
+type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string },
+    seriesIDs: { string }?, inactive: boolean? }
 
 -- A row from shown keys: "Hyper ⇧ R" -> modifiers {"Hyper", "⇧"}, key "R".
 function entries.row(keys: string, action: string, actionID: string?): Row
@@ -60,6 +61,10 @@ local function pair(first: Row, second: Row): any?
                 modifiers = table.concat(nx.modifiers, " "),
                 next = nx.key,
                 previous = pv.key,
+                nextID = nx.actionID,
+                previousID = pv.actionID,
+                nextInactive = nx.inactive,
+                previousInactive = pv.inactive,
                 inactive = (nx.inactive and pv.inactive) or nil,
             }
         end
@@ -87,7 +92,7 @@ local function family(name: string, rows: { Row }): any
         local mods = table.move(r.modifiers, shared + 1, #r.modifiers, 1, {})
         local action = if string.sub(r.action, 1, #prefix) == prefix then string.sub(r.action, #prefix + 1) else r.action
         table.insert(members, { modifiers = mods, key = r.key, action = action, actionID = r.actionID,
-            seriesKeys = r.seriesKeys, inactive = r.inactive })
+            seriesKeys = r.seriesKeys, seriesIDs = r.seriesIDs, inactive = r.inactive })
     end
     return { kind = "family", name = name, modifiers = table.concat(first, " ", 1, shared), members = members,
         inactive = allInactive or nil }

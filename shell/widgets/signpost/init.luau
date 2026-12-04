@@ -170,7 +170,6 @@ function LOOKS.pill(m)
         U.text{ key = "label", text = m.title, size = 14, weight = "bold", color = m.accent, lines = 1, maxWidth = 200 },
         body(m.text, 14, "medium", 200),
         muted(m.detail, 12, 220))
-    if not (C.style.nativeBlur or C.style.liquidBlur) then return U.row, props end
     local w = rowWidth(12, 10, {
         if m.bundle then 26 else nil, 18,
         textWidth(m, { { m.title, 14, "bold" } }, 200),
@@ -195,7 +194,6 @@ local function solidGlass(m)
         body(m.text, 15, "semibold", 200),
         muted(m.detail, 12, 200),
         U.box{ key = "end", w = 2, h = 1 })
-    if not C.style.nativeBlur then return U.row, props end
     local w = rowWidth(10, 12, {
         if m.bundle then 30 else nil,
         rowWidth(10, 6, { 16, textWidth(m, { { m.title, 13, "bold" } }, 200) }),
@@ -288,7 +286,7 @@ function LOOKS.banner(m)
             U.text{ text = m.title, size = 15, weight = "bold", color = m.accent } },
     }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = C.text, maxWidth = 320 } else nil)
     return U.row, push({
-        key = "banner", h = 64, gap = 12, pad = 12, radius = 16, material = C.style.noticeMaterial, fill = C.banner,
+        key = "banner", h = 64, gap = 12, pad = 12, radius = 16, fill = C.banner,
         border = C.bannerBorder, borderWidth = 1,
         shadow = C.shadowStrong, shadowRadius = 22, shadowOffset = { x = 0, y = 8 },
         appear = { opacity = 0, dy = -24, animate = SOFT },
@@ -302,7 +300,7 @@ function LOOKS.chip(m)
     local line = if m.text ~= "" then m.title .. " · " .. m.text else m.title
     if m.detail ~= "" then line ..= " · " .. m.detail end
     local props = {
-        key = "chip", h = 28, gap = 7, pad = 10, radius = 14, material = C.style.noticeMaterial, fill = C.chip,
+        key = "chip", h = 28, gap = 7, pad = 10, radius = 14, fill = C.chip,
         appear = { opacity = 0, scale = 0.9, animate = MOTION },
         exit = { opacity = 0, animate = 0.14 },
         U.box{ key = "dot", w = 8, h = 8, radius = 4, fill = m.accent },
@@ -311,8 +309,7 @@ function LOOKS.chip(m)
     -- On native glass: padding, dot and gap, then the text, measured.
     local w = 2 * 10 + 8 + 7 + textWidth(m, { { line, 12, "semibold" } }, 360)
     if C.style.nativeBlur then return onNative(U.row, props, w, 28) end
-    if not C.style.liquidBlur then return U.row, props end
-    props.material, props.fill, props.radius, props.pad = nil, nil, nil, nil
+    props.fill, props.radius, props.pad = nil, nil, nil
     table.insert(props, 1, U.box{ key = "start", w = 10 - 7, h = 1 })
     props[#props + 1] = U.box{ key = "end", w = 10 - 7, h = 1 }
     return onLiquid(U.row, props, w, 28, 14)
@@ -341,22 +338,32 @@ end
 function LOOKS.hud(m)
     local build, props = frostedHud(m)
     if C.style.nativeBlur then return onNative(build, props, props.w, props.h, "center") end
-    if not C.style.liquidBlur then return build, props end
     local w, h, radius = props.w, props.h, props.radius
     props.material, props.fill, props.radius = nil, nil, nil
     props.shadow, props.shadowRadius, props.shadowOffset = nil, nil, nil
     return onLiquid(build, props, w, h, radius, "center")
 end
 
-local function savedLook(): string
-    local look = omniwm.store.get("look")
+-- The look and style the widget keeps, read from the store once and then kept in ctx.state
+-- (false: none saved); the `look` and `style` triggers set both.
+local function saved(ctx, name: string): any
+    local state = ctx.state
+    if state[name] == nil then
+        local value = omniwm.store.get(name)
+        state[name] = if value == nil then false else value
+    end
+    return state[name] or nil
+end
+
+local function savedLook(ctx): string
+    local look = saved(ctx, "look")
     if type(look) == "string" and message.isLook(look) then return look end
     return C.style.defaultLook
 end
 
 -- The style the widget keeps ("glass" or "solid"); set by the `style` trigger.
 local function savedStyle(ctx): string?
-    local style = ctx.state.style or omniwm.store.get("style")
+    local style = saved(ctx, "style")
     return if colors.isStyle(style) then style else nil
 end
 
@@ -366,6 +373,13 @@ local function focusedWorkspace(ctx): string?
         if w.focused then return w.id end
     end
     return nil
+end
+
+-- This display's active workspace (its raw name), from the island's navigation snapshot; there
+-- even when the display has no workspace bar.
+local function navWorkspace(island): string?
+    local nav = island and island.navigation
+    return if nav and nav.workspace ~= nil then tostring(nav.workspace) else nil
 end
 
 local function show(ctx, raw: string)
@@ -378,18 +392,24 @@ local function show(ctx, raw: string)
     if not island then return end
     local bar = ctx.data.bar
     if not message.isTarget(notice, island.display, bar and bar.workspaces, focusedWorkspace(ctx),
-        bar and bar.monitorId) then return end
+        bar and bar.monitorId, navWorkspace(island)) then return end
     local state = ctx.state
     hide(ctx)
     state.seq = (state.seq or 0) + 1
-    state.notice = notice
     local seq = state.seq
-    state.timer = omniwm.after(notice.seconds, function()
+    local timer, timerErr = omniwm.after(notice.seconds, function()
         if state.seq == seq then
             state.timer = nil
             state.notice = nil
         end
     end)
+    -- No timer, no way to take the notice down: skip it rather than leave it up.
+    if not timer then
+        omniwm.log("signpost: notice timer: " .. tostring(timerErr))
+        return
+    end
+    state.timer = timer
+    state.notice = notice
 end
 
 -- Cheat sheet ---------------------------------------------------------------------------
@@ -407,7 +427,7 @@ local function sheet(ctx, value: string?)
     local bar = ctx.data.bar
     -- A hidden island (fullscreen app) doesn't open: the sheet would pop up later, unasked.
     local here = island ~= nil and island.visible ~= false and message.isTarget({ display = display } :: any,
-        island.display, bar and bar.workspaces, focusedWorkspace(ctx), bar and bar.monitorId)
+        island.display, bar and bar.workspaces, focusedWorkspace(ctx), bar and bar.monitorId, navWorkspace(island))
     local open = if action == "close" then false
         elseif action == "open" then here
         else here and not ctx.state.sheet
@@ -513,6 +533,7 @@ function trigger(ctx, event)
         local look = event.value or ""
         if message.isLook(look) then
             omniwm.store.set("look", look)
+            ctx.state.look = look
         else
             omniwm.log("signpost: unknown look: " .. look)
         end
@@ -565,10 +586,14 @@ local function currentMode(ctx): string?
     return kind or ctx.state.mode
 end
 
--- Card heights of the looks, to check a window notice fits inside the window.
+-- Card heights of the looks, to check a window notice fits inside the window, and about how
+-- wide they are at the least, to check the window has room for one across.
 local LOOK_HEIGHT = { pill = 44, glass = NOTICE_H, banner = 64, chip = 28, hud = 150 }
+local LOOK_WIDTH = { pill = 220, glass = NOTICE_MIN, banner = 240, chip = 140, hud = 200 }
+local CHIP_H = 26 -- the meeting chip's height (meetingLayer)
 
-local function noticeLayer(ctx, island)
+-- `chipShown`: this display shows the meeting chip, so a notice at the top goes under it.
+local function noticeLayer(ctx, island, chipShown: boolean)
     local width, height = island.size.w, island.size.h
     local notice = ctx.state.notice
     if not notice then return nil end
@@ -579,16 +604,23 @@ local function noticeLayer(ctx, island)
         accent = notice.accentName and C.accents and C.accents[notice.accentName] or notice.accent,
         measure = ctx.format and ctx.format.measure,
     }
-    local look = notice.look or savedLook()
-    local top = (island.menuBar or 0) + 8
+    local look = notice.look or savedLook(ctx)
+    local top = message.noticeTop(island.menuBar, if chipShown then CHIP_H else nil)
     -- At the window: bottom centre (or top centre, see noticePosition), inside the part of the
-    -- window on this display; at the top of
-    -- the display when the card wouldn't fit there (window mostly off-screen or too short).
-    local place = notice.window and message.windowPlacement(notice.window, width, height, top,
-        if look == "glass" and C.style.name == "solid" then 50 else LOOK_HEIGHT[look] or 64, WINDOW_INSET)
+    -- window on this display, between the menu bar and the Dock; at the top of the display when
+    -- the card wouldn't fit there (window mostly off-screen, too short or too narrow).
+    local place = notice.window and message.windowPlacement(notice.window, width,
+        message.usableBottom(island.usableRect, height), (island.menuBar or 0) + 8,
+        if look == "glass" and C.style.name == "solid" then 50 else LOOK_HEIGHT[look] or 64, WINDOW_INSET,
+        LOOK_WIDTH[look])
+    -- U is the decorative set only while the look is built; put back even if building fails.
     U = if place then DECORATIVE else ui
-    local build, props = LOOKS[look](m)
+    local ok, build, props = pcall(LOOKS[look], m)
     U = ui
+    if not ok then
+        omniwm.log("signpost: notice look " .. look .. ": " .. tostring(build))
+        return nil
+    end
     -- A new key per notice, so a repeat of the same notice animates in again.
     props.key = props.key .. ctx.state.seq
     if place then
@@ -598,14 +630,16 @@ local function noticeLayer(ctx, island)
         props.align = if atTop then "top" else "bottom"
         props.dy = if atTop then WINDOW_INSET else -WINDOW_INSET
         props.decorative = true
+        -- The looks slide in from above; at the bottom of a window they rise from below.
+        if not atTop then message.mirrorMotion(props) end
         return ui.stack{ key = "notice", w = width, h = height, align = "topLeading",
             ui.stack{ key = "window", w = place.w, h = place.h, dx = place.x, dy = place.y, align = "topLeading",
-                frost(build, props, C.style.blur) } }
+                build(props) } }
     end
     props.onClick = function(next) hide(next) end
     props.align = "top"
     props.dy = top
-    return ui.stack{ key = "notice", w = width, h = height, align = "top", frost(build, props, C.style.blur) }
+    return ui.stack{ key = "notice", w = width, h = height, align = "top", build(props) }
 end
 
 -- Column map ----------------------------------------------------------------------------
@@ -613,11 +647,14 @@ end
 local MAP_SECONDS = 1.3
 
 -- Shown for a moment when the focused column, the column count or the workspace changes; not
--- for the first snapshot after loading. Only on the focused display. A change made while the
--- map can't show (sheet open, display not focused) is still recorded, so it doesn't flash later.
+-- for the first snapshot after loading. Only on the display that shows the focused workspace
+-- (island.focused is keyboard focus, held only while the sheet is open, so it can't tell). A
+-- change made while the map can't show (sheet open, display not focused) is still recorded, so
+-- it doesn't flash later.
 local function columnMapLayer(ctx, island)
     local state = ctx.state
-    local quiet = (ctx.data.vars or {})["signpost.columnMap"] == "off" or island.focused == false or state.sheet
+    local quiet = (ctx.data.vars or {})["signpost.columnMap"] == "off" or state.sheet
+        or not message.showsFocused(navWorkspace(island), focusedWorkspace(ctx))
     -- Visible Containers (per display; nil or 0 when off). Read on every render so OmniWM keeps
     -- sending it. The run's start is kept per workspace, quiet or not, so it follows scrolling.
     local nav = island.navigation
@@ -640,11 +677,12 @@ local function columnMapLayer(ctx, island)
         state.mapKey = key
         if seen and m then
             if state.mapTimer then state.mapTimer:cancel() end
-            state.mapShown = true
             state.mapTimer = omniwm.after(MAP_SECONDS, function()
                 state.mapTimer = nil
                 state.mapShown = false
             end)
+            -- Without a timer it would never hide: show it only with one.
+            state.mapShown = state.mapTimer ~= nil
         end
     end
     if not m or not state.mapShown then return nil end
@@ -660,8 +698,7 @@ local function columnMapLayer(ctx, island)
     end
     local width, height = island.size.w, island.size.h
     -- Above the Dock when usableRect says where it is (display-local); else near the bottom edge.
-    local r = island.usableRect
-    local gap = if r and r.y + r.h <= height and r.y + r.h > height / 2 then height - (r.y + r.h) else 0
+    local gap = height - message.usableBottom(island.usableRect, height)
     if C.style.liquidBlur then
         local w = 18 + 5 * (m.count - 1)
         for i = 1, m.count do
@@ -691,8 +728,8 @@ local function meetingLayer(ctx, island)
     if not m then return nil end
     local bar = ctx.data.bar
     if not message.isTarget({ display = m.display } :: any, island.display, bar and bar.workspaces,
-        focusedWorkspace(ctx), bar and bar.monitorId) then return nil end
-    local chip = { key = "chip", h = 26, gap = 7, pad = 10, radius = 13, material = C.style.overlayMaterial, fill = C.overlay,
+        focusedWorkspace(ctx), bar and bar.monitorId, navWorkspace(island)) then return nil end
+    local chip = { key = "chip", h = CHIP_H, gap = 7, pad = 10, radius = 13, material = C.style.overlayMaterial, fill = C.overlay,
         border = C.rim, borderWidth = colors.HAIRLINE, dy = (island.menuBar or 0) + 6, decorative = true,
         appear = { opacity = 0, dy = -8, animate = MOTION }, exit = { opacity = 0, animate = 0.16 },
         ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
@@ -711,7 +748,7 @@ local function meetingLayer(ctx, island)
             content[i] = chip[i]
         end
         return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top",
-            liquid(outer, w, 26, 13, liquidLook(), ui.row, content) }
+            liquid(outer, w, CHIP_H, CHIP_H / 2, liquidLook(), ui.row, content) }
     end
     return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top", frost(ui.row, chip, C.style.blur) }
 end
@@ -725,7 +762,10 @@ local function toggleComponent(ctx, id: string)
     ctx.state.component = if ctx.state.component == id then nil else id
 end
 
-local function closeComponent(ctx)
+-- A press outside the open panel closes it, unless another element of the island takes the
+-- press: a strip chip's own click then toggles (closing its panel, or opening another).
+local function closeComponent(ctx, e)
+    if e and e.claimed then return end
     ctx.state.component = nil
 end
 
@@ -806,7 +846,8 @@ local function sheetView(ctx, w: number, h: number)
         m.groups = search.forLayout(model.groups, layout)
         model = m
     end
-    -- With a query, Return runs the first runnable match; the sheet marks it.
+    -- With a query, Return runs the first runnable match; the sheet marks it (run.first gives
+    -- nothing for a query with nothing to search for, such as spaces or "+").
     local returnCommand, returnID = nil, nil
     if runs and query ~= "" then
         returnCommand, returnID = run.first(model.groups, model.workspaces, focus, query)
@@ -814,7 +855,7 @@ local function sheetView(ctx, w: number, h: number)
     state.returnCommand = returnCommand
     local tree = view.render(model, {
         w = w, h = h, query = query, inputKey = inputKey, focus = focus, layout = layout,
-        runs = runs, returnID = returnID, colors = C,
+        runs = runs, returnID = returnID, returnCommand = returnCommand, colors = C,
         onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
         onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside, onRun = SHEET_ENV.onRun,
     })
@@ -844,8 +885,8 @@ function render(ctx)
     if map then layers[#layers + 1] = map end
     local chip = meetingLayer(ctx, island)
     if chip then layers[#layers + 1] = chip end
-    -- Notices keep drawing above the sheet.
-    local notice = noticeLayer(ctx, island)
+    -- Notices keep drawing above the sheet, and under the meeting chip when it shows.
+    local notice = noticeLayer(ctx, island, chip ~= nil)
     if notice then layers[#layers + 1] = notice end
     return ui.stack(layers)
 end

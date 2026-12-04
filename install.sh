@@ -25,6 +25,10 @@ stamp=$(date +%Y%m%d-%H%M%S)-$$
 backup="$dir/.backups/signpost-$stamp"
 
 [ -d "$dir" ] || { echo "signpost: no OmniWM config at $dir" >&2; exit 1; }
+# Installing into this checkout would replace (and so delete) the files it installs from.
+case "$(cd "$dir" && pwd -P)/" in
+    "$(cd "$here" && pwd -P)/"*) echo "signpost: $dir is inside this checkout; give your OmniWM config folder" >&2; exit 1 ;;
+esac
 
 # A checksum of a folder's files; each install records it in .installed, so a later run can
 # tell an untouched copy (replace it) from one the user changed (back it up first).
@@ -107,7 +111,7 @@ Create shell/shell.luau:
       },
   }
 MSG
-elif ! grep -q '"signpost"' "$dir/shell/shell.luau"; then
+elif ! grep -v '^[[:space:]]*--' "$dir/shell/shell.luau" | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; then
     cat <<'MSG'
 
 In shell/shell.luau, set your profile's island (this replaces the island you have now;

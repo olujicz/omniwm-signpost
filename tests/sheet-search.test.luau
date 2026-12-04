@@ -180,6 +180,16 @@ end
 local perQuery = (os.clock() - started) / 10
 check("search stays fast (" .. string.format("%.1f", perQuery * 1000) .. " ms/query)", perQuery < 0.01)
 
+
+-- Review fixes: folding beyond Latin-1.
+check("fold: Latin Extended-A", search.fold("Čet Šđž Łódź") == "cet sdz lodz", search.fold("Čet Šđž Łódź"))
+check("fold: Cyrillic and Greek capitals", search.fold("ПОЧТА Ωμέγα") == "почта ωμέγα", search.fold("ПОЧТА Ωμέγα"))
+check("fold: glyphs untouched", search.fold("⌘⇧K →") == "⌘⇧k →", search.fold("⌘⇧K →"))
+local cz = make({ workspaces = { ws("Čet", { "com.apple.mail" }) } })
+check("workspace found without its accent", #search.workspaces(cz, "cet") == 1)
+check("workspace found in lower case", #search.workspaces(cz, "čet") == 1)
+check("keysIn: non-numeric range as is", list(search.keysIn("F1–F3")) == "F1–F3", list(search.keysIn("F1–F3")))
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

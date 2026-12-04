@@ -48,7 +48,7 @@ check("glass: overlays on glass", colors.themed.style.overlayMaterial == "glass"
 check("isStyle", colors.isStyle("solid") and colors.isStyle("glass") and not colors.isStyle("x") and not colors.isStyle(nil))
 local cg, gg = colors.make(nil, nil, "solid").style, colors.themed.style
 for name in gg do
-    check("solid style has " .. name, name == "overlayMaterial" or name == "noticeMaterial" or name == "blur"
+    check("solid style has " .. name, name == "overlayMaterial" or name == "blur"
         or name == "liquidBlur" or name == "sheetBlur" or name == "optics" or (cg :: any)[name] ~= nil)
 end
 

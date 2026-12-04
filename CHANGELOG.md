@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### Look
+
 - Quieter glass edges, closer to macOS's own notifications: no bright highlight along the top, a faint light hairline all the way round and a softer dark one outside, half a point wide. Applies to notices, the cheat sheet, the column map, the meeting chip and the component panel.
 - `noticePosition = "top"` puts window notices (Hyper+I and the others) at the top of the window instead of the bottom, below the menu bar when the window reaches under it. The default stays `"bottom"`.
 - Closer to native macOS: notices default to a Liquid Glass capsule (the "glass" look, rebuilt), and the cheat sheet, column map, meeting chip and component panel use Liquid Glass too. Text uses macOS sizes, card titles are plain text, and the row Return runs is filled with the accent like Spotlight's top hit. The other looks stay as they were; pick one with `--look` or "Signpost Look: …" in the palette. A look you picked before is kept.
@@ -19,17 +21,36 @@
 - Fixed: with Reduce Transparency on, notices, the sheet and the chips turn solid. Before, a see-through surface lost its blur but stayed see-through.
 - Signpost follows your theme: notices, the sheet, the column map and the meeting chip use the shell palette's colors and switch with macOS light and dark mode. Switch: `followAppearance = false` keeps the always-dark look.
 
+### New
+
 - Bring it here: Hyper+G (or "Signpost: Bring Window Here" in the palette) brings the window that last opened out of sight next to the focused one. The "Opened on …" notice names the key. Switch: `bringHere`; key: `keys.bring`.
 - Column map: on niri workspaces with two or more columns, a small bar at the bottom shows for a moment which column you're in when that changes. Switch: `columnMap`.
 - Meeting mode: "Signpost: Meeting Mode" in the palette brings the call's window here, pauses Signpost's notices and shows a "Meeting" chip; run it again to send the window back. Switches: `meetingMode`, `meetingApps`; key: `keys.meeting` (none by default).
-
-- The cheat sheet runs actions: click a row to run it, or type and press Return to run the first match (marked ↩). Click a workspace to switch to it. Rows OmniWM can't run from outside a key press (undo, marks, opening apps) stay plain text. Switch: `sheetRunsActions`.
+- The cheat sheet runs actions: click a row to run it, or type and press Return to run the first match (marked ↩). Click a workspace to switch to it. Rows OmniWM can't run from outside a key press (undo, marks, opening apps) stay plain text. A numbered row such as "Go to workspace 1–9" runs by Return when you type its key ("hyper 2"); a workspace whose name has a space can't be clicked, since OmniWM commands have no quoting. Switch: `sheetRunsActions`.
 - Island components: the components listed under `island.components` in `shell.luau` show in a strip on the menu bar, split around the notch. Click one to open its expanded view. Nothing shows when the list is empty.
 
-- Fixed: two Signpost keys set to the same key (say `keys = { bring = "I" }`) were both bound. The first one keeps the key now, and the log names the one left without.
-- Fixed: a `settings.luau` hotkey that writes Hyper's modifiers in another order, or as `cmd`/`ctrl`/`alt`, now counts as a clash with Signpost's keys.
-- Fixed: "Nothing to bring" says why: the window is in a scratchpad, it has closed, or nothing opened elsewhere.
-- Fixed: the column map no longer flashes an old change when you close the sheet or come back to a display.
+### Fixed
+
+- The column map showed almost never: it waited for the island to hold keyboard focus, which it does only while the sheet is open. It now shows on the display with the focused workspace.
+- Return in the cheat sheet could run a row it didn't mark (a "Next / previous" pair line), and ran the first row on the sheet for a query of only spaces or "+". Pair lines are now clickable (each key cap runs its own action) and marked when Return picks them; a query with nothing to search for runs nothing.
+- Return prefers a workspace whose name is exactly what you typed over a row that only mentions it, and compares labels the way the sheet shows them (accents and case folded, "Palette: " dropped).
+- Search folds Č Ć Š Ž Đ Ł and the rest of Latin Extended-A, and Greek and Cyrillic capitals, so "cet" finds "Čet". Workspaces with non-ASCII names can be clicked.
+- With `hyper` set in setup(), the sheet listed Signpost's keys with settings.luau's Hyper, and a settings.luau `Hyper+…` binding could be taken for a clash. Each Hyper now means its own modifiers.
+- `keys = { … }` takes one key only ("G", "/", "F5"); a chord such as "Shift+G" is logged and skipped, and a chord OmniWM refuses no longer stops init.luau.
+- Meeting mode survives Reload Config: the chip comes back, and ending the meeting still sends the call's window home.
+- After a reload, un-toggling a window you floated before it counts as your own toggle again (quiet with `noticeOwnToggles = false`), except for the very first window to change.
+- Hyper+G keeps the window to bring when it's pressed while no workspace is focused, such as mid-switch.
+- Clicking a component's chip again closes its panel; before, the panel closed and opened again.
+- Notices without a `display` show on the focused display even when it has no workspace bar.
+- A notice at the top of the display goes under the meeting chip instead of over it.
+- Window notices stay clear of the Dock, stay on the display next to a narrow window (or move to the top of the display when the window is far too narrow), and rise from below at the bottom of a window.
+- A notice or column map whose timer OmniShell refused is no longer left on screen, and a notice look that fails to build no longer leaves later notices unclickable.
+- `install.sh` refuses to install into its own checkout, which would have deleted the files it installs from, and no longer takes a commented-out `root = "signpost"` in shell.luau for the real thing.
+- An empty workspace display name no longer leaves a trailing " · " in notices.
+- Two Signpost keys set to the same key (say `keys = { bring = "I" }`) were both bound. The first one keeps the key now, and the log names the one left without.
+- A `settings.luau` hotkey that writes Hyper's modifiers in another order, or as `cmd`/`ctrl`/`alt`, now counts as a clash with Signpost's keys.
+- "Nothing to bring" says why: the window is in a scratchpad, it has closed, or nothing opened elsewhere.
+- The column map no longer flashes an old change when you close the sheet or come back to a display.
 - `signpost-notice` wants options with their dashes: `text foo` is an error now, not `--text foo`.
 - `install.sh` backs up a `signpost-notice` you changed, like the config folders. The first run after this update may back up an older copy once, since it has no checksum yet.
 - The `mode` trigger takes just the mode's name; a display after it is still accepted and ignored.

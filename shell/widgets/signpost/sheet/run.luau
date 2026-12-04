@@ -6,7 +6,11 @@
 -- Ids follow OmniWM's ActionCatalog; commands follow `omniwmctl query commands`. Workspace and
 -- column numbers in ids are zero-based (switchWorkspace.2 is workspace "3"), the CLI's are one-based.
 -- An id with no matching command (undo, marks, opening apps, Signpost's own keys) gives nil, and
--- its row isn't clickable.
+-- its row isn't clickable. A series row ("Go to workspace 1–9") runs only by Return, when the
+-- query names one of its keys.
+
+local search = require("./search")
+local catalog = require("./catalog")
 
 local run = {}
 
@@ -156,32 +160,69 @@ function run.command(id: string?): string?
     return nil
 end
 
--- Switching to a workspace from the Workspaces card, by its name.
+-- Switching to a workspace from the Workspaces card, by its name. OmniWM splits a command on
+-- whitespace and has no quoting, so a name with a space or a quote can't be passed.
 function run.workspace(name: string?): string?
-    if type(name) ~= "string" or not plainWord(name) then return nil end
+    if type(name) ~= "string" or name == "" or string.find(name, "[ \t\r\n\f\v\"'\\]") then return nil end
     return "workspace focus-name " .. name
 end
 
+-- A row's command for the query's terms: its own, or for a series row ("Go to workspace 1–9",
+-- id "switchWorkspace") the member whose key the query names ("hyper 2" -> switchWorkspace.1).
+local function rowCommand(r: any, terms: { string }): string?
+    local own = run.command(r.actionID)
+    if own or not r.seriesIDs then return own end
+    for i, key in r.seriesKeys or {} do
+        local folded = search.fold(key)
+        for _, t in terms do
+            if t == folded then return run.command(r.seriesIDs[i]) end
+        end
+    end
+    return nil
+end
+
+-- The label as the sheet shows it, folded: a family member drops its family's prefix
+-- ("Palette: windows" is listed as "windows").
+local function shownLabel(r: any): string
+    local action = r.action or ""
+    local family = catalog.families[string.match(r.actionID or "", "^[^.]*") or ""]
+    if family then
+        local prefix = family .. ": "
+        if string.sub(action, 1, #prefix) == prefix then action = string.sub(action, #prefix + 1) end
+    end
+    return search.fold(action)
+end
+
 -- The row Return runs: the first runnable, active row in the order the sheet lists them (the
--- card for the mode that is on first), else the first workspace. Nil when there's none.
--- A row whose label starts with `query` wins over one that only contains it, so "float" picks
--- "Float / tile window" over "Focus floating ⇄ tiled".
+-- card for the mode that is on first). A row whose label starts with `query` wins; then a
+-- workspace whose name is the query; then the first row that only matches it; then the first
+-- workspace. A query with nothing to search for (spaces, "+") runs nothing.
 -- Returns the command and the row's action id (or "workspace:<name>").
 function run.first(groups: { any }, workspaces: { any }, focus: string?, query: string?): (string?, string?)
+    local terms: { string } = {}
+    if query ~= nil then
+        terms = search.terms(query)
+        if #terms == 0 then return nil, nil end
+    end
     local ordered = {}
     for _, g in groups do
         if g.title == focus then table.insert(ordered, 1, g) else table.insert(ordered, g) end
     end
-    local prefix = string.lower(string.match(query or "", "^%s*(.-)%s*$") or "")
+    local prefix = search.fold(string.match(query or "", "^[ \t]*(.-)[ \t]*$") or "")
     local fallback, fallbackID = nil, nil
     for _, g in ordered do
         for _, r in g.rows do
-            local command = if r.inactive then nil else run.command(r.actionID)
+            local command = if r.inactive then nil else rowCommand(r, terms)
             if command then
-                local label = string.lower(r.action or "")
-                if prefix == "" or string.sub(label, 1, #prefix) == prefix then return command, r.actionID end
+                if prefix == "" or string.sub(shownLabel(r), 1, #prefix) == prefix then return command, r.actionID end
                 if not fallback then fallback, fallbackID = command, r.actionID end
             end
+        end
+    end
+    if prefix ~= "" then
+        for _, w in workspaces do
+            local command = run.workspace(w.name)
+            if command and search.fold(w.name) == prefix then return command, "workspace:" .. w.name end
         end
     end
     if fallback then return fallback, fallbackID end

@@ -27,6 +27,8 @@ function json.encode(v: any): string
     if kind == "string" then
         return quote(v)
     elseif kind == "number" then
+        -- JSON has no inf or nan.
+        if v ~= v or v == math.huge or v == -math.huge then return "null" end
         return if v == math.floor(v) and math.abs(v) < 2 ^ 53 then string.format("%d", v) else tostring(v)
     elseif kind == "boolean" then
         return tostring(v)

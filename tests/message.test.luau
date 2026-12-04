@@ -121,6 +121,27 @@ check("estimate: bold is wider", bold > plain)
 check("estimate: characters, not bytes", message.estimateWidth("✦ G", 12) == message.estimateWidth("x G", 12))
 check("estimate: empty is zero", message.estimateWidth("", 13) == 0)
 
+
+-- Review fixes: targeting without a bar, placement width and Dock, the chip, mirrored motion.
+check("target: no bar, navigation shows the focused workspace", message.isTarget({} :: any, "PHL", {}, "3", nil, "3"))
+check("target: no bar, another workspace", not message.isTarget({} :: any, "PHL", {}, "3", nil, "4"))
+check("showsFocused", message.showsFocused("2", "2") and not message.showsFocused("2", "3")
+    and message.showsFocused(nil, "3") and message.showsFocused("2", nil))
+local narrow = message.windowPlacement({ x = 1800, y = 100, w = 120, h = 600 }, 1920, 1080, 33, 44, 28, 200)
+check("narrow window at the edge: widened, kept on the display", narrow ~= nil and narrow.w == 200 and narrow.x == 1720)
+check("far too narrow: top of the display", message.windowPlacement({ x = 100, y = 100, w = 60, h = 600 }, 1920, 1080, 33, 44, 28, 200) == nil)
+check("wide enough: as it is", (message.windowPlacement({ x = 100, y = 50, w = 800, h = 600 }, 1920, 1080, 33, 44, 28, 200) :: any).w == 800)
+local docked = message.windowPlacement({ x = 0, y = 40, w = 800, h = 1040 }, 1920, 1000, 33, 44, 28, 200)
+check("bottom stops at the Dock", docked ~= nil and docked.y + docked.h == 1000)
+check("usableBottom: from usableRect", message.usableBottom({ y = 33, h = 967 }, 1080) == 1000)
+check("usableBottom: odd rect ignored", message.usableBottom({ y = 0, h = 2000 }, 1080) == 1080 and message.usableBottom(nil, 1080) == 1080)
+check("noticeTop: under the menu bar", message.noticeTop(24, nil) == 32)
+check("noticeTop: under the meeting chip", message.noticeTop(24, 26) == 64)
+local motion = { appear = { opacity = 0, dy = -8 }, exit = { opacity = 0 } }
+local appear = motion.appear
+message.mirrorMotion(motion)
+check("mirrorMotion: rises from below", motion.appear.dy == 8 and appear.dy == -8 and motion.exit.dy == nil)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

@@ -89,6 +89,16 @@ check("runs actions default on", o.sheetRunsActions == true)
 o, problems = options.normalize({ modeChip = true })
 check("modeChip: gone, reported unknown", #problems == 1)
 
+
+-- Review fixes: keys must be one key.
+check("isKey: letters, symbols, names", options.isKey("G") and options.isKey("/") and options.isKey("F5") and options.isKey("Space")
+    and options.isKey("§"))
+check("isKey: not chords or blanks", not options.isKey("Shift+G") and not options.isKey("+") and not options.isKey(" ")
+    and not options.isKey("") and not options.isKey("Page Up"))
+local badKeys, badProblems = options.normalize({ keys = { bring = "Shift+G", windowState = "K" } })
+check("bad key dropped and described", (badKeys.keys :: any).bring == nil and (badKeys.keys :: any).windowState == "K"
+    and #badProblems == 1, badProblems[1])
+
 if failures > 0 then
     error(failures .. " failure(s)")
 end
