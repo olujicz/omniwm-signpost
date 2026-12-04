@@ -273,6 +273,11 @@ function core.make(wm: any): (options: any?) -> ()
             else
                 wm.dispatch("shell", "set", "signpost.columnMap", "off")
             end
+            if opts.noticePosition == "top" then
+                wm.dispatch("shell", "set", "signpost.noticePosition", "top")
+            else
+                wm.dispatch("shell", "unset", "signpost.noticePosition")
+            end
             if opts.followAppearance then
                 wm.dispatch("shell", "unset", "signpost.theme")
             else

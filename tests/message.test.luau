@@ -103,7 +103,7 @@ check("sheet command alone", action == "close" and display == nil)
 action = message.sheetCommand("")
 check("sheet command default", action == "toggle")
 
--- A window notice sits inside the visible part of the window, `inset` below its top edge;
+-- A window notice sits inside the visible part of the window, `inset` from its bottom (or top) edge;
 -- nil (show it at the top instead) when the card wouldn't fit there.
 local place = message.windowPlacement({ x = 100, y = 50, w = 800, h = 600 }, 1920, 1080, 33, 44, 28)
 check("window placement", place and place.x == 100 and place.y == 50 and place.w == 800 and place.h == 600)

@@ -260,6 +260,11 @@ reset()
 fresh()({ settings = settings })
 runTimers()
 check("column map on: var cleared", has("shell unset signpost.columnMap"))
+check("notice position default: var cleared", has("shell unset signpost.noticePosition"))
+reset()
+fresh()({ settings = settings, noticePosition = "top" })
+runTimers()
+check("notice position top: var set", has("shell set signpost.noticePosition top"))
 
 -- noticeOwnToggles = false: your toggles stay quiet, rules' changes still show.
 reset()

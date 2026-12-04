@@ -15,6 +15,7 @@
 --   style          "glass" (Liquid Glass, default) or "solid" (the earlier solid look); palette: Signpost Style: …
 --   tint           how solid notices, the sheet and chips are over the blur: 0 to 1 (default: follows
 --                  macOS's Liquid Glass setting, Clear to Tinted)
+--   noticePosition  where a window notice sits on its window: "bottom" (default) or "top"
 --   columnMap      a column map at the bottom of niri workspaces when the column changes (default true)
 --   meetingMode    "Signpost: Meeting Mode" palette command (default true)
 --   meetingApps    call apps' bundle ids for meeting mode (default: Zoom, Teams, Webex, FaceTime)

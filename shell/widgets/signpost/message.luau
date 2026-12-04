@@ -138,7 +138,7 @@ function message.sheetCommand(value: string?): (string, string?)
 end
 
 -- Where a window notice goes: the part of the window on this display (local top-left points).
--- Starts below `top` (the menu bar), so a card `inset` below the rect's top edge clears it. Nil
+-- Starts below `top` (the menu bar), so a card at the rect's top or bottom edge clears it. Nil
 -- when a `cardH`-tall card plus `inset` wouldn't fit; the caller then shows it at the top of
 -- the display.
 function message.windowPlacement(win: { x: number, y: number, w: number, h: number }, width: number,

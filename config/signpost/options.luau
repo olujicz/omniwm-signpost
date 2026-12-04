@@ -18,6 +18,7 @@ export type Options = {
     followAppearance: boolean,
     tint: number?,
     style: string?,
+    noticePosition: string,
     bringHere: boolean,
     meetingMode: boolean,
     meetingApps: { string }?,
@@ -32,7 +33,7 @@ export type Options = {
 
 local KNOWN = {
     notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", meetingMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
-    tint = "number", style = "string", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
+    tint = "number", style = "string", noticePosition = "string", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true, meeting = true }
 
@@ -40,7 +41,8 @@ function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
         noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
-        columnMap = true, followAppearance = true, bringHere = true, meetingMode = true }
+        columnMap = true, followAppearance = true, bringHere = true, meetingMode = true,
+        noticePosition = "bottom" }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
         table.insert(problems, "options must be a table, got " .. type(raw))
@@ -84,6 +86,13 @@ function options.normalize(raw: any): (Options, { string })
             out.style = raw.style
         else
             table.insert(problems, "style must be \"glass\" or \"solid\", got " .. raw.style)
+        end
+    end
+    if ok("noticePosition") then
+        if raw.noticePosition == "top" or raw.noticePosition == "bottom" then
+            out.noticePosition = raw.noticePosition
+        else
+            table.insert(problems, "noticePosition must be \"top\" or \"bottom\", got " .. raw.noticePosition)
         end
     end
     if ok("hyper") then out.hyper = raw.hyper end

@@ -39,6 +39,10 @@ check("tint not a number: dropped", o.tint == nil and #problems == 1, problems[1
 
 o, problems = options.normalize({ style = "solid" })
 check("style kept", o.style == "solid" and #problems == 0)
+o, problems = options.normalize({ noticePosition = "top" })
+check("noticePosition kept", o.noticePosition == "top" and #problems == 0)
+o, problems = options.normalize({ noticePosition = "left" })
+check("unknown noticePosition: bottom", o.noticePosition == "bottom" and #problems == 1, problems[1])
 o, problems = options.normalize({ style = "neon" })
 check("unknown style: dropped", o.style == nil and #problems == 1, problems[1])
 
