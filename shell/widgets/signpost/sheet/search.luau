@@ -12,6 +12,12 @@ local catalog = require("./catalog")
 
 local search = {}
 
+-- OmniWM's Hyper when the payload names none, and the modifier spellings a query may use. The
+-- config half (cheatsheet.luau) keeps its own copies; tests/cheatsheet.test.luau checks they match.
+search.DEFAULT_HYPER = "Control+Option+Command"
+local MODIFIER_ALIASES: { [string]: string } = { cmd = "command", ctrl = "control", opt = "option", alt = "option" }
+search.MODIFIER_ALIASES = MODIFIER_ALIASES
+
 export type Model = { groups: { any }, workspaces: { any }, floating: { string }, hyperGlyphs: string }
 
 -- Everything the sheet shows, from the published payload (cheatsheet.luau) and the widget options.
@@ -39,7 +45,7 @@ function search.make(data: any, options: any): Model
         groups = groups.build(hotkeys, data.modeKeys or {}, withHotkey(options, data.sheetHotkey)),
         workspaces = workspaces,
         floating = if options.showFloating ~= false then data.floating or {} else {},
-        hyperGlyphs = groups.modifierGlyphs(data.hyper or "Control+Option+Command"),
+        hyperGlyphs = groups.modifierGlyphs(data.hyper or search.DEFAULT_HYPER),
     }
 end
 
@@ -148,7 +154,6 @@ local function textMatches(t: Text, term: string): boolean
     return string.find(t.text, term, 1, true) ~= nil
 end
 
-local MODIFIER_ALIASES: { [string]: string } = { cmd = "command", ctrl = "control", opt = "option", alt = "option" }
 local GLYPH_NAMES: { [string]: string } = {}
 for name, glyph in groups.glyphs do
     if GLYPH_NAMES[glyph] == nil or name < GLYPH_NAMES[glyph] then

@@ -25,7 +25,10 @@ export type Prefs = {
     followLayout: boolean, runActions: boolean,
 }
 
-local DEFAULT_HYPER = "Control+Option+Command"
+-- OmniWM's Hyper when settings.luau sets none. The widget (sheet/search.luau) keeps its own copy,
+-- and of MODIFIER_ALIASES below; tests/cheatsheet.test.luau checks they match.
+cheatsheet.DEFAULT_HYPER = "Control+Option+Command"
+local DEFAULT_HYPER = cheatsheet.DEFAULT_HYPER
 -- Hotkeys OmniWM binds even when settings.luau has no entry for them, as long as no chord in
 -- the file uses their key. Matches OmniWM 0.9's HotkeyBindingRegistry.idsGivenTheirDefaultWhenMissing
 -- and the defaults in ActionCatalog+Sizing.swift; every other missing id is unassigned.
@@ -73,6 +76,7 @@ function cheatsheet.chord(hyper: string, key: string): string
 end
 
 local MODIFIER_ALIASES: { [string]: string } = { cmd = "command", ctrl = "control", opt = "option", alt = "option" }
+cheatsheet.MODIFIER_ALIASES = MODIFIER_ALIASES
 
 -- One spelling per chord, to compare bindings: Hyper becomes `hyper`'s modifiers, modifiers are
 -- sorted and lower-case, and the key takes OmniWM's name ("/" -> "slash").

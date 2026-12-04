@@ -11,7 +11,9 @@ local core = {}
 
 local WIDGET = "signpost"
 local READS = { "windows", "details", "columns", "frames", "monitors", "rules", "workspaces" }
-local LOOKS = { "pill", "glass", "banner", "chip", "hud" }
+-- The notice looks, one palette command each. The widget (message.luau) keeps its own copy;
+-- tests/message.test.luau checks they match.
+core.LOOKS = { "pill", "glass", "banner", "chip", "hud" }
 local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars the last publish set
 local MEETING_KEY = "signpost.meeting" -- the meeting in progress ({ id, from?, chip }), kept across reloads
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
@@ -203,7 +205,7 @@ function core.make(wm: any): (options: any?) -> ()
             end, { reads = READS })
         end
         if opts.notices then
-            for _, look in LOOKS do
+            for _, look in core.LOOKS do
                 wm.command("Signpost Look: " .. look:sub(1, 1):upper() .. look:sub(2), function(ctx: any)
                     wm.dispatch("shell", "trigger", WIDGET, "look", look)
                     show(ctx, ctx.windowId)
@@ -212,7 +214,7 @@ function core.make(wm: any): (options: any?) -> ()
         end
 
         -- The style switch, kept by the widget across restarts (a `style` option wins at reload).
-        for _, style in { "glass", "solid" } do
+        for _, style in optionsModule.STYLES do
             wm.command("Signpost Style: " .. style:sub(1, 1):upper() .. style:sub(2), function()
                 wm.dispatch("shell", "trigger", WIDGET, "style", style)
             end)

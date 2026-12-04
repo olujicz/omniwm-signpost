@@ -258,6 +258,11 @@ check("settingsHyper: default and checked", cheatsheet.settingsHyper({}) == "Con
     and cheatsheet.settingsHyper({ general = { hyperKeyModifiers = 5 } }) == "Control+Option+Command"
     and cheatsheet.settingsHyper({ general = { hyperKeyModifiers = "Control+Option" } }) == "Control+Option")
 
+-- The widget can't require this file, so it keeps its own copies: they must stay the same.
+local search = require("../shell/widgets/signpost/sheet/search")
+check("default Hyper: same in the widget", cheatsheet.DEFAULT_HYPER == search.DEFAULT_HYPER, search.DEFAULT_HYPER)
+check("modifier aliases: same in the widget", same(cheatsheet.MODIFIER_ALIASES, search.MODIFIER_ALIASES))
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end
