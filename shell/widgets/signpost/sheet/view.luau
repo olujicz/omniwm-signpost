@@ -1,8 +1,9 @@
 --!nonstrict
--- The cheat sheet panel (in the Signpost island). Pure layout: init.luau owns the
+-- The cheat sheet panel (in the Signpost island). Pure layout: sheetlayer.luau owns the
 -- state and passes handlers in `env`.
---   env = { w, h, query, inputKey, focus?, layout?, runs?, returnID?, returnCommand?, onChange, onCancel, onKey,
---           onOutside, onRun }
+--   env = { w, h, query, inputKey, focus?, layout?, runs?, returnID?, returnCommand?, colors?, ui?, onChange,
+--           onCancel, onKey, onOutside, onRun }
+--   ui: the constructors to build with (OmniShell's `ui` when not given; tests pass their own).
 --   focus: title of the card for the keyboard mode that is on; it goes first, highlighted.
 --   layout: the focused workspace's layout when keys for the other one are dimmed (header tag).
 --   runs: rows with a command (run.luau) are clickable; returnID marks the row Return runs, and
@@ -17,18 +18,20 @@ local liquid = require("../liquid")
 local view = {}
 
 local colors = require("../colors")
--- Set by view.render from env.colors for the tree being built.
+-- Set by view.render from env.colors and env.ui (OmniShell's `ui`, or a test's constructors) for
+-- the tree being built.
 local C = colors.themed
+local U: any = nil
 
 -- `selected`: the cap sits on the accent-filled row that Return runs. `onClick`: the cap runs
 -- its own action (a pair's next / previous key).
 local function cap(text: string, key: string, selected: boolean?, onClick: any?, help: string?)
     local label = if text == "Hyper" then "✦" else text
     local color = if selected then C.onAccent elseif text == "Hyper" then C.hyper else C.text
-    return ui.box{ key = key, h = 20, pad = 5, radius = 5, center = true,
+    return U.box{ key = key, h = 20, pad = 5, radius = 5, center = true,
         fill = if selected then colors.alpha(C.onAccent, "33") else C.cap,
         onClick = onClick, cursor = if onClick then "pointer" else nil, help = help,
-        ui.text{ text = label, size = 12, weight = "semibold", color = color } }
+        U.text{ text = label, size = 12, weight = "semibold", color = color } }
 end
 
 -- Key caps for modifiers plus key ("1–9" and "H/J/K/L" stay one cap).
@@ -40,7 +43,7 @@ local function caps(modifiers, key: string?, prefix: string, selected: boolean?)
     if key and key ~= "" then
         row[#row + 1] = cap(key, prefix .. "k", selected)
     end
-    return ui.row(row)
+    return U.row(row)
 end
 
 -- What a line does when clicked: nil, or { command, id } with the env it runs through.
@@ -77,14 +80,14 @@ local function decorate(props, click: Click?)
     props.onClick = function(ctx) env.onRun(ctx, command) end
     if selected(click) and not C.style.returnFill then
         props.fill = colors.alpha(C.hyper, "1f")
-        props[#props + 1] = ui.box{ key = "return", h = 18, pad = 5, radius = 5, fill = colors.alpha(C.hyper, "33"), center = true,
-            ui.symbol{ name = "return", size = 11, weight = "bold", color = C.hyper } }
+        props[#props + 1] = U.box{ key = "return", h = 18, pad = 5, radius = 5, fill = colors.alpha(C.hyper, "33"), center = true,
+            U.symbol{ name = "return", size = 11, weight = "bold", color = C.hyper } }
     elseif selected(click) then
         props.fill = C.hyper
         props.hover = C.hyper
-        props[#props + 1] = ui.box{ key = "return", h = 18, pad = 5, radius = 5, center = true,
+        props[#props + 1] = U.box{ key = "return", h = 18, pad = 5, radius = 5, center = true,
             fill = colors.alpha(C.onAccent, "33"),
-            ui.symbol{ name = "return", size = 11, weight = "semibold", color = C.onAccent } }
+            U.symbol{ name = "return", size = 11, weight = "semibold", color = C.onAccent } }
     end
     return props
 end
@@ -92,10 +95,10 @@ end
 -- `dim`: the key only works in the other layout; the whole line fades.
 local function line(key: string, keysEl, action: string, indent: number?, muted: boolean?, dim: boolean?, click: Click?)
     local color = if filled(click) then C.onAccent elseif muted then C.muted else C.text
-    return ui.row(decorate({ key = key, gap = 10, align = "leading", opacity = if dim then 0.35 else nil,
-        ui.box{ key = "indent", w = indent or 0, h = 1 },
+    return U.row(decorate({ key = key, gap = 10, align = "leading", opacity = if dim then 0.35 else nil,
+        U.box{ key = "indent", w = indent or 0, h = 1 },
         keysEl,
-        ui.text{ key = "action", text = action, size = 13, color = color, lines = 1 },
+        U.text{ key = "action", text = action, size = 13, color = color, lines = 1 },
     }, click))
 end
 
@@ -134,15 +137,15 @@ local function entryLines(entry, i: number, out, env)
         end
         local nextRun, nextHelp = capClick(nextClick)
         local previousRun, previousHelp = capClick(previousClick)
-        local keysEl = ui.row{ key = k .. "c", gap = 3,
+        local keysEl = U.row{ key = k .. "c", gap = 3,
             caps(splitKeys(entry.modifiers), nil, k .. "cm", sel),
             cap(entry.next, k .. "n", sel, nextRun, nextHelp),
-            ui.text{ text = "/", size = 11, color = if sel then C.onAccent else C.muted },
+            U.text{ text = "/", size = 11, color = if sel then C.onAccent else C.muted },
             cap(entry.previous, k .. "p", sel, previousRun, previousHelp) }
         table.insert(out, line(k, keysEl, entry.action, nil, nil, entry.inactive, click))
     elseif entry.kind == "family" then
-        local head = ui.row{ key = k .. "c", gap = 3, caps(splitKeys(entry.modifiers), nil, k .. "cm"),
-            if entry.modifiers ~= "" then ui.text{ text = "+", size = 11, color = C.muted } else nil }
+        local head = U.row{ key = k .. "c", gap = 3, caps(splitKeys(entry.modifiers), nil, k .. "cm"),
+            if entry.modifiers ~= "" then U.text{ text = "+", size = 11, color = C.muted } else nil }
         table.insert(out, line(k, head, entry.name, nil, nil, entry.inactive))
         for j, m in entry.members do
             local click = clickFor(env, m.actionID, m.inactive)
@@ -160,9 +163,9 @@ end
 
 -- `active`: the card for the keyboard mode that is on (accent border, "on now" beside the title).
 local function card(title: string, lines, key: string, w: number, active: boolean?)
-    local head = ui.row{ key = "title", gap = 8, align = "leading",
-        ui.text{ key = "text", text = title, size = 13, weight = "bold", color = if active or C.style.accentTitles then C.hyper else C.text },
-        if active then ui.text{ key = "on", text = "On now", size = 11, weight = "semibold", color = colors.alpha(C.hyper, "cc") } else nil }
+    local head = U.row{ key = "title", gap = 8, align = "leading",
+        U.text{ key = "text", text = title, size = 13, weight = "bold", color = if active or C.style.accentTitles then C.hyper else C.text },
+        if active then U.text{ key = "on", text = "On now", size = 11, weight = "semibold", color = colors.alpha(C.hyper, "cc") } else nil }
     local col = { key = key, w = w, gap = 6, pad = CARD_PAD, radius = C.style.cardRadius, center = false,
         fill = if active then colors.alpha(C.hyper, "14") else C.card,
         border = if active then colors.alpha(C.hyper, "99") elseif C.style.cardOutline then C.cardBorder else nil,
@@ -171,14 +174,14 @@ local function card(title: string, lines, key: string, w: number, active: boolea
     for _, l in lines do
         col[#col + 1] = l
     end
-    return ui.column(col)
+    return U.column(col)
 end
 
 local ICON = 18
 local ICON_STEP = 22
 
 local function icon(app: string, key: string)
-    return ui.icon{ key = key, app = app, w = ICON, h = ICON, placeholder = "app.dashed", help = app }
+    return U.icon{ key = key, app = app, w = ICON, h = ICON, placeholder = "app.dashed", help = app }
 end
 
 -- App icons in rows that fit `width`, each row indented by `indent`; appended to `out`.
@@ -188,13 +191,13 @@ local function iconRows(apps, width: number, indent: number, key: string, out)
     for j, app in apps do
         local r = rows[#rows]
         if (j - 1) % per == 0 then
-            r = { key = key .. j, gap = ICON_STEP - ICON, align = "leading", ui.box{ key = "indent", w = indent, h = 1 } }
+            r = { key = key .. j, gap = ICON_STEP - ICON, align = "leading", U.box{ key = "indent", w = indent, h = 1 } }
             rows[#rows + 1] = r
         end
         r[#r + 1] = icon(app, "a" .. j)
     end
     for _, r in rows do
-        table.insert(out, ui.row(r))
+        table.insert(out, U.row(r))
     end
 end
 
@@ -207,10 +210,10 @@ local function workspacesCard(model, w: number, env)
         local sel = filled(click)
         local head = { key = "w" .. i, gap = 8, align = "leading",
             cap(ws.name, "name", sel),
-            ui.text{ key = "label", text = if ws.displayName ~= "" then ws.displayName else "Workspace " .. ws.name,
+            U.text{ key = "label", text = if ws.displayName ~= "" then ws.displayName else "Workspace " .. ws.name,
                 size = 13, color = if sel then C.onAccent else C.text, lines = 1 } }
         if ws.display ~= "" then
-            head[#head + 1] = ui.text{ key = "display", text = ws.display, size = 11,
+            head[#head + 1] = U.text{ key = "display", text = ws.display, size = 11,
                 color = if sel then C.onAccent else C.muted, lines = 1 }
         end
         local inlineFit = math.floor((inner - 190) / ICON_STEP)
@@ -218,16 +221,16 @@ local function workspacesCard(model, w: number, env)
             for j, app in ws.apps do
                 head[#head + 1] = icon(app, "a" .. j)
             end
-            table.insert(lines, ui.row(decorate(head, click)))
+            table.insert(lines, U.row(decorate(head, click)))
         else
-            table.insert(lines, ui.row(decorate(head, click)))
+            table.insert(lines, U.row(decorate(head, click)))
             iconRows(ws.apps, inner, 30, "w" .. i .. "i", lines)
         end
     end
     if #model.floating > 0 then
         -- Without workspace rows the card is just this list, under its own title.
         if #model.workspaces > 0 then
-            table.insert(lines, ui.text{ key = "floating", text = "Always floating", size = 13, color = C.muted, align = "leading" })
+            table.insert(lines, U.text{ key = "floating", text = "Always floating", size = 13, color = C.muted, align = "leading" })
         end
         iconRows(model.floating, inner, 0, "f", lines)
     end
@@ -237,6 +240,7 @@ end
 
 function view.render(model, env)
     C = env.colors or colors.themed
+    U = env.ui or ui
     local narrow = env.w < 1440
     local panelW = math.floor(env.w * (if narrow then 0.95 else 0.75))
     local panelH = math.floor(env.h * 0.94)
@@ -277,39 +281,39 @@ function view.render(model, env)
     local body
     local empty = #model.groups == 0 and #model.workspaces == 0 and #model.floating == 0
     if empty then
-        body = ui.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
+        body = U.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
             else "No cheat-sheet data yet", size = 15, color = C.muted }
     else
         local row = { key = "cols", gap = S.gap, center = false }
         for c = 1, columns do
-            row[#row + 1] = ui.column(cols[c])
+            row[#row + 1] = U.column(cols[c])
         end
-        body = ui.row(row)
+        body = U.row(row)
     end
 
     -- Search: one rounded field with the glass inside, no system focus ring; Hyper as a badge.
-    local search = ui.row{ key = "search", h = 40, gap = 10, pad = 12, radius = S.fieldRadius, grow = 1,
+    local search = U.row{ key = "search", h = 40, gap = 10, pad = 12, radius = S.fieldRadius, grow = 1,
         fill = C.field, border = C.fieldBorder, borderWidth = 1,
-        ui.symbol{ key = "glass", name = "magnifyingglass", size = 14, weight = "medium", color = C.muted },
-        ui.input{ key = env.inputKey, placeholder = if env.runs then "Search shortcuts, keys or apps · click or ↩ to run" else "Search shortcuts, keys or apps",
+        U.symbol{ key = "glass", name = "magnifyingglass", size = 14, weight = "medium", color = C.muted },
+        U.input{ key = env.inputKey, placeholder = if env.runs then "Search shortcuts, keys or apps · click or ↩ to run" else "Search shortcuts, keys or apps",
             -- multiline: the editor behind it draws no system focus ring (the one-line field
-            -- does, and the shell can't turn it off). A typed Return is removed by init.luau,
+            -- does, and the shell can't turn it off). A typed Return is removed by sheetlayer.luau,
             -- which remounts the field with `text` (the shell applies it only when not editing).
             text = env.query, multiline = true, wrap = false, focus = true, focusRing = false,
             size = 15, color = C.text, grow = 1, h = 24,
             onChange = env.onChange, onCancel = env.onCancel },
-        ui.box{ key = "esc", h = 20, pad = 6, radius = 5, fill = C.esc, center = true, help = "Esc clears, then closes",
-            ui.symbol{ name = "escape", size = 11, weight = "medium", color = C.muted } },
+        U.box{ key = "esc", h = 20, pad = 6, radius = 5, fill = C.esc, center = true, help = "Esc clears, then closes",
+            U.symbol{ name = "escape", size = 11, weight = "medium", color = C.muted } },
     }
-    local hyper = ui.row{ key = "hyper", h = 40, gap = 6, pad = 12, radius = S.fieldRadius, fill = colors.alpha(C.hyper, "1f"),
-        ui.text{ text = "✦ Hyper", size = 13, weight = "semibold", color = C.hyper },
-        ui.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = colors.alpha(C.hyper, "cc") } }
+    local hyper = U.row{ key = "hyper", h = 40, gap = 6, pad = 12, radius = S.fieldRadius, fill = colors.alpha(C.hyper, "1f"),
+        U.text{ text = "✦ Hyper", size = 13, weight = "semibold", color = C.hyper },
+        U.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = colors.alpha(C.hyper, "cc") } }
     -- The focused workspace's layout, when the sheet dims keys for the other one.
-    local layoutTag = if env.layout then ui.row{ key = "layout", h = 40, gap = 6, pad = 12, radius = S.fieldRadius, fill = C.tag,
-        ui.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",
+    local layoutTag = if env.layout then U.row{ key = "layout", h = 40, gap = 6, pad = 12, radius = S.fieldRadius, fill = C.tag,
+        U.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",
             size = 13, color = C.muted },
-        ui.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
-    local header = ui.row{ key = "header", gap = 10, w = inner, search, layoutTag, hyper }
+        U.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
+    local header = U.row{ key = "header", gap = 10, w = inner, search, layoutTag, hyper }
 
     local scrollH = panelH - 2 * S.sheetPad - 40 - S.sheetGap
     local appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = S.sheetBounce } }
@@ -320,22 +324,22 @@ function view.render(model, env)
         local h = 2 * S.sheetPad + 40 + S.sheetGap + math.min(contentH, scrollH)
         local look = colors.liquidLook(C, C.sheet, S.sheetBlur)
         look.shadow, look.shadowRadius, look.shadowOffset = C.sheetShadow, 20, { x = 0, y = S.sheetShadowY }
-        return liquid({ key = "sheet", appear = appear, exit = exit }, panelW, h, S.sheetRadius, look, ui.column,
+        return liquid({ key = "sheet", appear = appear, exit = exit }, panelW, h, S.sheetRadius, look, U.column,
             { gap = S.sheetGap, pad = S.sheetPad, center = false, radius = S.sheetRadius,
                 focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
                 header,
-                ui.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true, center = false, body } })
+                U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true, center = false, body } }, U)
     end
-    return frost(ui.column, { key = "sheet", w = panelW, maxHeight = panelH, gap = S.sheetGap, pad = S.sheetPad,
+    return frost(U.column, { key = "sheet", w = panelW, maxHeight = panelH, gap = S.sheetGap, pad = S.sheetPad,
         radius = S.sheetRadius, material = S.sheetMaterial, fill = C.sheet,
         border = C.sheetBorder, borderWidth = colors.HAIRLINE,
         shadow = C.sheetShadow, shadowRadius = S.sheetShadowRadius, shadowOffset = { x = 0, y = S.sheetShadowY },
         appear = appear, exit = exit,
         focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
         header,
-        ui.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true,
+        U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true,
             center = false, body },
-    }, S.blur)
+    }, S.blur, U.stack)
 end
 
 return view

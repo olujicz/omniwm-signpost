@@ -1,6 +1,6 @@
 --!strict
 -- The column map: where the focused column sits among a niri workspace's columns. Pure; tested
--- by tests/columnmap.test.luau. init.luau shows it briefly when that position changes.
+-- by tests/columnmap.test.luau. overlays.luau shows it briefly when that position changes.
 -- With Visible Containers on (ctx.data.visibleContainers = N > 0), it also marks the run of N
 -- columns that fits on screen. OmniWM doesn't tell widgets where the viewport is, so the run is
 -- followed the way niri scrolls without centering: it moves only as far as needed to keep the

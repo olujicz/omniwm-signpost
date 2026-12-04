@@ -1,0 +1,90 @@
+--!nonstrict
+-- The Signpost island: puts its layers together (render) and takes its triggers (trigger).
+-- init.luau hands it OmniShell's globals; tests hand it fakes (tests/root.test.luau).
+--   deps = { ui, omniwm, json }
+
+local message = require("./message")
+local colors = require("./colors")
+local context = require("./context")
+local noticelayer = require("./noticelayer")
+local overlaysModule = require("./overlays")
+local sheetlayer = require("./sheetlayer")
+
+return function(deps)
+    local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
+    local notices = noticelayer(deps)
+    local overlays = overlaysModule(deps)
+    local sheet = sheetlayer(deps)
+    local root = {}
+
+    function root.trigger(ctx, event)
+        if event.source == "host" then return end
+        if event.name == "show" then
+            notices.show(ctx, event.value or "")
+        elseif event.name == "look" then
+            local look = event.value or ""
+            if message.isLook(look) then
+                omniwm.store.set("look", look)
+                ctx.state.look = look
+            else
+                omniwm.log("signpost: unknown look: " .. look)
+            end
+        elseif event.name == "style" then
+            local style = event.value or ""
+            if colors.isStyle(style) then
+                omniwm.store.set("style", style)
+                ctx.state.style = style
+            else
+                omniwm.log("signpost: unknown style: " .. style)
+            end
+        elseif event.name == "hide" then
+            notices.hide(ctx)
+        elseif event.name == "sheet" then
+            sheet.command(ctx, event.value)
+        elseif event.name == "meeting" then
+            local value = event.value or "off"
+            if value == "off" then
+                ctx.state.meeting = nil
+            else
+                local ok, data = pcall(json.decode, value)
+                if ok and type(data) == "table" then
+                    ctx.state.meeting = data
+                else
+                    omniwm.log("signpost: meeting chip: " .. tostring(data))
+                end
+            end
+        elseif event.name == "mode" then
+            -- The first word; older setups sent a display after it, which no one needs.
+            ctx.state.mode = string.match(event.value or "", "^([^ \t]+)") or "normal"
+        end
+    end
+
+    function root.render(ctx)
+        -- The style the widget keeps ("glass" or "solid"; the `style` trigger sets it).
+        local style = context.saved(ctx, omniwm.store, "style")
+        local C = colors.pick(ctx.data.vars, if colors.isStyle(style) then style else nil)
+        local island = ctx.data.island
+        if not island then
+            return ui.box{ w = 0, h = 0 }
+        end
+        local width, height = island.size.w, island.size.h
+        local layers = { w = width, h = height, align = "center" }
+        local strip = overlays.components(ctx, island, C)
+        if strip then layers[#layers + 1] = strip end
+        if ctx.state.sheet then
+            local top = (island.menuBar or 0)
+            layers[#layers + 1] = ui.stack{ key = "sheetLayer", w = width, h = height - top, dy = top / 2, align = "center",
+                sheet.render(ctx, width, height - top, C) }
+        end
+        local map = overlays.columnMap(ctx, island, C)
+        if map then layers[#layers + 1] = map end
+        local chip = overlays.meeting(ctx, island, C)
+        if chip then layers[#layers + 1] = chip end
+        -- Notices keep drawing above the sheet, and under the meeting chip when it shows.
+        local notice = notices.render(ctx, island, C, if chip then overlays.CHIP_H else nil)
+        if notice then layers[#layers + 1] = notice end
+        return ui.stack(layers)
+    end
+
+    return root
+end

@@ -198,7 +198,7 @@ tests/run.sh          # every test; needs luau and luau-analyze (mise exec luau@
 The code is in two parts:
 
 - `config/signpost/` runs in OmniWM's config. It binds the keys, listens for window events and publishes the cheat-sheet data.
-- `shell/widgets/signpost/` is the island widget that draws the notices and the sheet.
+- `shell/widgets/signpost/` is the island widget that draws the notices and the sheet. Its `init.luau` only hands OmniShell's globals (`ui`, `omniwm`, `json`) to `root.luau`, which builds the layers (`noticelayer`, `overlays`, `sheetlayer`), so `tests/root.test.luau` runs the whole widget with fakes (`tests/fakeshell.luau`).
 
 The config side sends the cheat-sheet data to the widget as JSON in shell variables (`signpost.sheet.*`). The widget reads it only when the version stamp matches.
 

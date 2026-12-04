@@ -1,0 +1,205 @@
+--!nonstrict
+-- The island's other layers: the column map (niri workspaces, shown briefly when the focused
+-- column changes; shell var signpost.columnMap = "off" turns it off), the meeting chip, and the
+-- strip of island components with the open one's panel.
+-- `deps` = { ui, omniwm }: OmniShell's globals in init.luau, fakes in tests.
+
+local message = require("./message")
+local context = require("./context")
+local colors = require("./colors")
+local columnmap = require("./columnmap")
+local components = require("./components")
+local frost = require("./frost")
+local liquid = require("./liquid")
+
+local CHIP_H = 26 -- the meeting chip's height
+
+return function(deps)
+    local ui, omniwm = deps.ui, deps.omniwm
+    local overlays = { CHIP_H = CHIP_H }
+
+    -- Column map ----------------------------------------------------------------------------
+
+    local MAP_SECONDS = 1.3
+
+    -- Shown for a moment when the focused column, the column count or the workspace changes; not
+    -- for the first snapshot after loading. Only on the display that shows the focused workspace
+    -- (island.focused is keyboard focus, held only while the sheet is open, so it can't tell). A
+    -- change made while the map can't show (sheet open, display not focused) is still recorded, so
+    -- it doesn't flash later.
+    function overlays.columnMap(ctx, island, C)
+        local MOTION = C.style.motion
+        local state = ctx.state
+        local quiet = (ctx.data.vars or {})["signpost.columnMap"] == "off" or state.sheet
+            or not message.showsFocused(context.navWorkspace(island), context.focusedWorkspace(ctx))
+        -- Visible Containers (per display; nil or 0 when off). Read on every render so OmniWM keeps
+        -- sending it. The run's start is kept per workspace, quiet or not, so it follows scrolling.
+        local nav = island.navigation
+        local ws = if nav then tostring(nav.workspace) else ""
+        state.mapStarts = state.mapStarts or {}
+        local m = columnmap.model(nav, ctx.data.visibleContainers, state.mapStarts[ws])
+        if m then state.mapStarts[ws] = m.first end
+        local key = if m then m.key else ""
+        if quiet then
+            state.mapKey = key
+            if state.mapTimer then
+                state.mapTimer:cancel()
+                state.mapTimer = nil
+            end
+            state.mapShown = false
+            return nil
+        end
+        if key ~= state.mapKey then
+            local seen = state.mapKey ~= nil
+            state.mapKey = key
+            if seen and m then
+                if state.mapTimer then state.mapTimer:cancel() end
+                state.mapTimer = omniwm.after(MAP_SECONDS, function()
+                    state.mapTimer = nil
+                    state.mapShown = false
+                end)
+                -- Without a timer it would never hide: show it only with one.
+                state.mapShown = state.mapTimer ~= nil
+            end
+        end
+        if not m or not state.mapShown then return nil end
+        local row = { key = "segments", h = 6, gap = 5, align = "center" }
+        for i = 1, m.count do
+            local lit = i == m.focused
+            -- A tabbed column (several windows) gets a faint outline; other on-screen columns are
+            -- half lit (only with Visible Containers on).
+            row[#row + 1] = ui.box{ key = "c" .. i, w = columnmap.width(m, i), h = 6, radius = 3,
+                fill = if lit then C.segment elseif columnmap.inView(m, i) then C.segmentView else C.segmentDim,
+                border = if m.tabs[i] > 1 and not lit then C.segmentTabs else nil, borderWidth = 1,
+                animate = MOTION, decorative = true }
+        end
+        local width, height = island.size.w, island.size.h
+        -- Above the Dock when usableRect says where it is (display-local); else near the bottom edge.
+        local gap = height - message.usableBottom(island.usableRect, height)
+        if C.style.liquidBlur then
+            local w = 18 + 5 * (m.count - 1)
+            for i = 1, m.count do
+                w += columnmap.width(m, i)
+            end
+            return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
+                liquid({ key = "pill", dy = -(gap + 18), decorative = true,
+                    appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 } },
+                    w, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
+        end
+        return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
+            frost(ui.stack, { key = "pill", pad = 9, radius = 12, material = C.style.overlayMaterial, fill = C.overlay,
+                border = C.rim, borderWidth = colors.HAIRLINE, dy = -(gap + 18), decorative = true,
+                appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 },
+                ui.row(row) }, C.style.blur, ui.stack) }
+    end
+
+    -- Meeting chip ---------------------------------------------------------------------------
+
+    -- Room for "Meeting · notices paused" at 12 pt semibold (about 150 pt), with a little to spare.
+    local CHIP_TEXT_W = 156
+
+    -- A quiet chip under the menu bar on the call's display while meeting mode is on. Decorative:
+    -- clicks go to the window under it.
+    function overlays.meeting(ctx, island, C)
+        local MOTION = C.style.motion
+        local m = ctx.state.meeting
+        if not m then return nil end
+        if not context.isTarget(ctx, message, if type(m.display) == "string" then m.display else nil) then return nil end
+        local chip = { key = "chip", h = CHIP_H, gap = 7, pad = 10, radius = 13, material = C.style.overlayMaterial, fill = C.overlay,
+            border = C.rim, borderWidth = colors.HAIRLINE, dy = (island.menuBar or 0) + 6, decorative = true,
+            appear = { opacity = 0, dy = -8, animate = MOTION }, exit = { opacity = 0, animate = 0.16 },
+            ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
+        if type(m.bundle) == "string" then
+            chip[#chip + 1] = ui.icon{ key = "icon", app = m.bundle, w = 16, h = 16, placeholder = "app.dashed",
+                decorative = true }
+        end
+        chip[#chip + 1] = ui.text{ key = "text", text = "Meeting · notices paused", size = 12, weight = "semibold",
+            color = C.text, decorative = true, lines = 1, maxWidth = CHIP_TEXT_W }
+        if C.style.liquidBlur then
+            -- Native glass needs the chip's width: padding, dot, the icon if any, and room for the text.
+            local w = 20 + 8 + 7 + CHIP_TEXT_W + (if type(m.bundle) == "string" then 16 + 7 else 0)
+            local outer = { key = "chip", dy = chip.dy, decorative = true, appear = chip.appear, exit = chip.exit }
+            local content = { key = "row", gap = 7, pad = 10, center = true, decorative = true }
+            for i = 1, #chip do
+                content[i] = chip[i]
+            end
+            return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top",
+                liquid(outer, w, CHIP_H, CHIP_H / 2, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.row, content, ui) }
+        end
+        return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top", frost(ui.row, chip, C.style.blur, ui.stack) }
+    end
+
+    -- Island components ---------------------------------------------------------------------
+
+    local STRIP_FILL = "#000000"
+    local PANEL_W = 360
+
+    local function toggleComponent(ctx, id: string)
+        ctx.state.component = if ctx.state.component == id then nil else id
+    end
+
+    -- A press outside the open panel closes it, unless another element of the island takes the
+    -- press: a strip chip's own click then toggles (closing its panel, or opening another).
+    local function closeComponent(ctx, e)
+        if e and e.claimed then return end
+        ctx.state.component = nil
+    end
+
+    local function stripItems(list, h: number, side: string?, MOTION)
+        local row = { key = "components" .. (side or ""), h = h, gap = 10, pad = 12, radius = h / 2,
+            fill = STRIP_FILL, align = if side == "left" then "topTrailing" elseif side == "right" then "topLeading" else "top",
+            appear = { opacity = 0, scale = 0.96, animate = MOTION }, exit = { opacity = 0, animate = 0.14 } }
+        for _, m in list do
+            local id = m.id
+            row[#row + 1] = ui.component{ key = id, id = id, view = m.compact, help = m.title,
+                onClick = if m.expanded then function(next) toggleComponent(next, id) end else nil }
+        end
+        return ui.row(row)
+    end
+
+    -- The strip sits on the menu bar, like a notch's island. With a notch it splits into two halves
+    -- that hug it; else one capsule in the middle.
+    function overlays.components(ctx, island, C)
+        local MOTION = C.style.motion
+        local list = components.mounts(ctx.data.components, ctx.data.catalog)
+        if #list == 0 then
+            ctx.state.component = nil
+            return nil
+        end
+        local width, height = island.size.w, island.size.h
+        local notch = island.notch
+        local h = math.max(island.menuBar or 0, if notch then notch.h else 0, 24)
+        local layer = { key = "components", w = width, h = height, align = "topLeading" }
+        local left, right = components.split(list, notch ~= nil)
+        if notch then
+            layer[#layer + 1] = ui.stack{ key = "left", w = notch.x, h = h, align = "topLeading",
+                stripItems(left, h, "left", MOTION) }
+            if #right > 0 then
+                layer[#layer + 1] = ui.stack{ key = "right", w = math.max(0, width - notch.x - notch.w), h = h,
+                    dx = notch.x + notch.w, align = "topLeading", stripItems(right, h, "right", MOTION) }
+            end
+        else
+            layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "topLeading", stripItems(left, h, nil, MOTION) }
+        end
+        local open = ctx.state.component
+        local shown = nil
+        for _, m in list do
+            if m.id == open then shown = m end
+        end
+        if shown and shown.expanded then
+            layer[#layer + 1] = ui.stack{ key = "panel", w = width, h = height, align = "top",
+                frost(ui.component, { key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
+                    align = "top", dy = h + 8, pad = 14, radius = 20, material = C.style.overlayMaterial, fill = C.panel,
+                    border = C.rim, borderWidth = colors.HAIRLINE,
+                    shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
+                    appear = { opacity = 0, dy = -12, scale = 0.95, animate = MOTION },
+                    exit = { opacity = 0, dy = -8, animate = 0.16 },
+                    onOutsidePress = closeComponent }, C.style.blur, ui.stack) }
+        else
+            ctx.state.component = nil
+        end
+        return ui.stack(layer)
+    end
+
+    return overlays
+end

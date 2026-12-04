@@ -1,0 +1,248 @@
+-- Run: tests/run.sh (or: luau tests/root.test.luau)
+-- The whole widget (root.luau, which init.luau hands OmniShell's globals) against fake globals:
+-- triggers, notices, the column map, the meeting chip, components and the cheat sheet.
+local fake = require("./fakeshell")
+local makeRoot = require("../shell/widgets/signpost/root")
+local cheatsheet = require("../config/signpost/cheatsheet")
+
+local failures = 0
+local function check(name: string, cond: boolean, got: any?)
+    if not cond then
+        failures += 1
+        print("FAIL " .. name .. (if got ~= nil then ": " .. tostring(got) else ""))
+    end
+end
+
+local omniwm
+local root
+local function fresh()
+    omniwm = fake.omniwm()
+    root = makeRoot({ ui = fake.ui, omniwm = omniwm, json = fake.json })
+end
+
+-- A display showing workspace `active` ("1" is focused) with a bar listing it, or none.
+local function context(active: string, withBar: boolean?): any
+    return {
+        state = {},
+        data = {
+            vars = {},
+            workspaces = { { id = "1", focused = true }, { id = "2" } },
+            bar = if withBar == false then nil else { monitorId = "display:1", workspaces = { { id = active } } },
+            island = { display = "PHL", size = { w = 1920, h = 1080 }, menuBar = 24, visible = true,
+                usableRect = { x = 0, y = 24, w = 1920, h = 990 },
+                navigation = { workspace = active, layout = "niri", focused = "a", windows = {} } },
+        },
+    }
+end
+
+local function key(tree: any, k: string): any
+    return fake.find(tree, function(n) return n.key == k end)
+end
+
+-- No island: an empty box.
+fresh()
+local bare = { state = {}, data = { vars = {} } }
+check("no island: empty box", (root.render(bare) :: any).kind == "box")
+
+-- A notice goes to the focused display only, with or without a workspace bar.
+fresh()
+local here, there, barless = context("1"), context("2"), context("1", false)
+for _, c in { here, there, barless } do
+    root.trigger(c, { name = "show", value = '{"title":"Hello","text":"there"}' })
+end
+check("notice: on the focused display", key(root.render(here), "notice") ~= nil)
+check("notice: not on another", key(root.render(there), "notice") == nil)
+check("notice: focused display without a bar", key(root.render(barless), "notice") ~= nil)
+omniwm.fire()
+check("notice: gone when its timer fires", key(root.render(here), "notice") == nil)
+check("notice: host events ignored", (function()
+    root.trigger(here, { source = "host", name = "show", value = '{"title":"x"}' })
+    return here.state.notice == nil
+end)())
+
+-- A refused timer: the notice is skipped (it could never hide) and logged.
+fresh()
+omniwm.refuseTimers = true
+local c = context("1")
+root.trigger(c, { name = "show", value = '{"title":"Hello"}' })
+check("refused timer: no notice", c.state.notice == nil and key(root.render(c), "notice") == nil)
+check("refused timer: logged", string.find(omniwm.logs[1] or "", "notice timer", 1, true) ~= nil, omniwm.logs[1])
+
+-- A bad notice is logged, not shown.
+fresh()
+c = context("1")
+root.trigger(c, { name = "show", value = '{"text":"no title"}' })
+check("bad notice: logged", string.find(omniwm.logs[1] or "", "title is required", 1, true) ~= nil, omniwm.logs[1])
+
+-- A window notice: bottom of the window, decorative all through, rising from below.
+fresh()
+c = context("1")
+root.trigger(c, { name = "show", value = '{"title":"Floating","windowX":100,"windowY":100,"windowW":800,"windowH":600}' })
+local tree = root.render(c)
+local win = key(tree, "window")
+check("window notice: placed at the window", win ~= nil and win.dx == 100 and win.dy == 100 and win.w == 800)
+local clickable = fake.find(win and win[1], function(n)
+    return n.kind ~= "glass" and n.kind ~= "shape" and n.decorative ~= true
+end)
+check("window notice: every node decorative", clickable == nil, clickable and clickable.kind)
+local placed = fake.find(win, function(n) return n.align == "bottom" end)
+check("window notice: at the bottom", placed ~= nil and placed.dy == -28)
+check("window notice: rises from below", placed ~= nil and placed.appear and placed.appear.dy > 0,
+    placed and placed.appear and placed.appear.dy)
+-- The next notice at the top of the display is clickable again (no decorative state left over).
+root.trigger(c, { name = "show", value = '{"title":"Plain"}' })
+local top = fake.find(root.render(c), function(n) return n.onClick ~= nil end)
+check("top notice after a window notice: clickable", top ~= nil and top.decorative ~= true)
+
+-- noticePosition = "top": at the top of the window, sliding down as before.
+c.data.vars["signpost.noticePosition"] = "top"
+root.trigger(c, { name = "show", value = '{"title":"Floating","windowX":100,"windowY":100,"windowW":800,"windowH":600}' })
+placed = fake.find(root.render(c), function(n) return n.align == "top" and n.dy == 28 end)
+check("noticePosition top: at the window's top", placed ~= nil and placed.appear.dy < 0)
+
+-- The meeting chip: on the call's display; a notice at the top goes under it.
+fresh()
+c = context("1")
+root.trigger(c, { name = "meeting", value = '{"app":"zoom.us","bundle":"us.zoom.xos"}' })
+root.trigger(c, { name = "show", value = '{"title":"Hello"}' })
+tree = root.render(c)
+check("meeting: chip shows", key(tree, "meeting") ~= nil)
+local notice = fake.find(key(tree, "notice"), function(n) return n.onClick ~= nil end)
+check("meeting: notice under the chip", notice ~= nil and notice.dy == 24 + 8 + 26 + 6, notice and notice.dy)
+root.trigger(c, { name = "meeting", value = "off" })
+tree = root.render(c)
+notice = fake.find(key(tree, "notice"), function(n) return n.onClick ~= nil end)
+check("meeting off: chip gone, notice back up", key(tree, "meeting") == nil and notice.dy == 32)
+root.trigger(c, { name = "meeting", value = "{bad" })
+check("meeting: bad JSON logged", #omniwm.logs == 1)
+
+-- The column map: shows on the focused display when the focused column changes, even though
+-- the island holds no keyboard focus (island.focused is false then).
+fresh()
+c = context("1")
+c.data.island.focused = false
+local nav = c.data.island.navigation
+nav.windows = { { id = "a", column = 1 }, { id = "b", column = 2 }, { id = "c", column = 3 } }
+check("map: not for the first snapshot", key(root.render(c), "columnMap") == nil)
+nav.focused = "b"
+check("map: shows when the column changes", key(root.render(c), "columnMap") ~= nil)
+omniwm.fire()
+check("map: hides when its timer fires", key(root.render(c), "columnMap") == nil)
+local other = context("2")
+other.data.island.navigation.windows = nav.windows
+root.render(other)
+other.data.island.navigation.focused = "c"
+check("map: not on a display without the focused workspace", key(root.render(other), "columnMap") == nil)
+c.data.vars["signpost.columnMap"] = "off"
+nav.focused = "c"
+check("map: off by the shell var", key(root.render(c), "columnMap") == nil)
+c.data.vars["signpost.columnMap"] = nil
+omniwm.refuseTimers = true
+nav.focused = "a"
+check("map: no timer, not shown", key(root.render(c), "columnMap") == nil)
+
+-- Components: a chip toggles its panel; a press outside closes it unless the island takes it.
+fresh()
+c = context("1")
+c.data.components = { { id = "tokyo", widget = "world-clock" } }
+c.data.catalog = { { widget = "world-clock", views = { "compact", "expanded" } } }
+tree = root.render(c)
+local chip = fake.find(tree, function(n) return n.kind == "component" and n.id == "tokyo" and n.onClick ~= nil end)
+check("components: chip", chip ~= nil)
+chip.onClick(c)
+tree = root.render(c)
+local panel = fake.find(tree, function(n) return n.onOutsidePress ~= nil end)
+check("components: panel opens", panel ~= nil)
+-- Clicking the chip again: the outside press comes first, claimed by the chip; then its click.
+panel.onOutsidePress(c, { claimed = true })
+chip.onClick(c)
+check("components: second click closes", fake.find(root.render(c), function(n) return n.onOutsidePress ~= nil end) == nil)
+chip.onClick(c)
+panel = fake.find(root.render(c), function(n) return n.onOutsidePress ~= nil end)
+panel.onOutsidePress(c, { claimed = false })
+check("components: press elsewhere closes", c.state.component == nil)
+
+-- Look and style triggers: saved, and read from the store only once.
+fresh()
+c = context("1")
+root.trigger(c, { name = "look", value = "chip" })
+check("look: saved", omniwm.stored.look == "chip" and c.state.look == "chip")
+root.trigger(c, { name = "look", value = "nope" })
+check("look: unknown logged", #omniwm.logs == 1)
+root.trigger(c, { name = "style", value = "solid" })
+check("style: saved", omniwm.stored.style == "solid")
+local reads = 0
+omniwm.store.get = function(k: string) reads += 1; return omniwm.stored[k] end
+local c2 = context("1")
+root.render(c2); root.render(c2); root.render(c2)
+check("style: read from the store once", reads == 1, reads)
+
+-- Mode trigger: the first word.
+root.trigger(c, { name = "mode", value = "resize display:2" })
+check("mode: first word", c.state.mode == "resize")
+
+-- The cheat sheet: opens on the focused display, runs what Return marks.
+fresh()
+local settings = { general = { hyperKeyModifiers = "Control+Option+Command" }, hotkeys = {
+    { id = "focusMonitorNext", binding = "Hyper+Period" },
+    { id = "focusMonitorPrevious", binding = "Hyper+Comma" },
+    { id = "switchWorkspace.0", binding = "Hyper+1" },
+    { id = "switchWorkspace.1", binding = "Hyper+2" },
+    { id = "switchWorkspace.2", binding = "Hyper+3" },
+    { id = "toggleFocusedWindowFloating", binding = "Hyper+F" },
+} }
+local payload = cheatsheet.payload(settings, { hotkeys = {}, sheetHotkey = "Hyper+Slash" })
+local function withSheet(ctx)
+    for i, chunk in cheatsheet.chunks(payload, 4000) do
+        ctx.data.vars["signpost.sheet." .. i] = chunk
+        ctx.data.vars["signpost.sheet.count"] = tostring(i)
+    end
+    ctx.data.vars["signpost.sheet.version"] = cheatsheet.version(payload)
+    return ctx
+end
+c = withSheet(context("1"))
+local away = withSheet(context("2"))
+root.trigger(c, { name = "sheet", value = "toggle" })
+root.trigger(away, { name = "sheet", value = "toggle" })
+check("sheet: opens on the focused display", c.state.sheet == true and away.state.sheet ~= true)
+tree = root.render(c)
+local input = fake.find(tree, function(n) return n.kind == "input" end)
+check("sheet: search field", input ~= nil and input.onChange ~= nil)
+
+-- The row Return runs is marked and clickable, with Return's command: a pair line too.
+local function marked(t: any): any
+    return fake.find(t, function(n)
+        return n.onClick ~= nil and fake.find(n, function(s) return s.kind == "symbol" and s.name == "return" end) ~= nil
+    end)
+end
+input.onChange(c, { text = "monitor" })
+tree = root.render(c)
+local row = marked(tree)
+check("pair: Return's row is marked", c.state.returnCommand ~= nil and row ~= nil and row.help == c.state.returnCommand,
+    c.state.returnCommand)
+-- A series row runs the key the query names.
+input.onChange(c, { text = "hyper 2" })
+tree = root.render(c)
+row = marked(tree)
+check("series: hyper 2 goes to workspace 2", c.state.returnCommand == "switch-workspace 2" and row ~= nil,
+    c.state.returnCommand)
+-- Return (a typed newline) runs it and closes the sheet.
+input = fake.find(tree, function(n) return n.kind == "input" end)
+input.onChange(c, { text = "hyper 2\n" })
+check("return: runs and closes", omniwm.ran[1] == "switch-workspace 2" and c.state.sheet == false, omniwm.ran[1])
+-- Nothing to search for: nothing marked, Return does nothing.
+root.trigger(c, { name = "sheet", value = "open" })
+input = fake.find(root.render(c), function(n) return n.kind == "input" end)
+input.onChange(c, { text = "   " })
+tree = root.render(c)
+check("blank query: nothing marked", c.state.returnCommand == nil and marked(tree) == nil)
+-- Esc clears, then closes.
+input.onCancel(c)
+check("esc: clears", c.state.query == "" and c.state.sheet == true)
+input.onCancel(c)
+check("esc twice: closes", c.state.sheet == false)
+
+if failures > 0 then
+    error(failures .. " test(s) failed")
+end
+print("ok: root")

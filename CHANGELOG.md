@@ -54,6 +54,7 @@
 - `signpost-notice` wants options with their dashes: `text foo` is an error now, not `--text foo`.
 - `install.sh` backs up a `signpost-notice` you changed, like the config folders. The first run after this update may back up an older copy once, since it has no checksum yet.
 - The `mode` trigger takes just the mode's name; a display after it is still accepted and ignored.
+- The widget's 850-line `init.luau` is split into modules that take OmniShell's globals as arguments (`root`, `noticelayer`, `overlays`, `sheetlayer`, `looks`, `context`), and `tests/root.test.luau` runs the whole widget against fakes. Notice looks no longer swap a module-wide constructor set while they build.
 - Tests also type-check the sources (`luau-analyze`) and the `signpost-notice` command, and run on GitHub for every push and pull request.
 
 ## 0.4.0 (2026-12-02)
