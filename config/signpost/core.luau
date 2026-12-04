@@ -23,7 +23,7 @@ local SETTINGS_APP = "com.apple.systempreferences"
 function core.glassTint(result: any): string?
     if result.status ~= "exited" then return nil end
     if result.code ~= 0 then return "0" end
-    local n = tonumber((string.gsub(result.stdout or "", "%s+", "")))
+    local n = tonumber((string.gsub(result.stdout or "", "[ \t\r\n]+", "")))
     if n == nil or n ~= n then return nil end
     return tostring(math.clamp(n, 0, 1))
 end
@@ -204,7 +204,7 @@ function core.make(wm: any): (options: any?) -> ()
         end
         if opts.notices then
             for _, look in LOOKS do
-                wm.command("Signpost Look: " .. look:sub(1, 1):upper() .. look:sub(2), function(ctx: any)
+                wm.command("Signpost Look: " .. (string.gsub(look, "^[a-z]", string.upper)), function(ctx: any)
                     wm.dispatch("shell", "trigger", WIDGET, "look", look)
                     show(ctx, ctx.windowId)
                 end, { reads = READS })
@@ -213,7 +213,7 @@ function core.make(wm: any): (options: any?) -> ()
 
         -- The style switch, kept by the widget across restarts (a `style` option wins at reload).
         for _, style in { "glass", "solid" } do
-            wm.command("Signpost Style: " .. style:sub(1, 1):upper() .. style:sub(2), function()
+            wm.command("Signpost Style: " .. (string.gsub(style, "^[a-z]", string.upper)), function()
                 wm.dispatch("shell", "trigger", WIDGET, "style", style)
             end)
         end
@@ -352,7 +352,7 @@ function core.make(wm: any): (options: any?) -> ()
         if opts.cheatSheet and opts.sheetFollowsMode then
             -- The mode is global, so every display's instance takes it as is.
             wm.on("keybinds.submap", function(e: any)
-                local name = string.gsub(tostring(e.name or "normal"), "%s+", "-")
+                local name = string.gsub(tostring(e.name or "normal"), "[ \t\r\n]+", "-")
                 wm.dispatch("shell", "trigger", WIDGET, "mode", name)
             end)
         end

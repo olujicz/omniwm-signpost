@@ -25,18 +25,23 @@ end
 -- The call's window: the focused window if it belongs to a call app, else a call app's window
 -- (one titled "...meeting..." first: Zoom keeps a home window too), else the focused window,
 -- so a call in a browser tab works by focusing it first.
+-- Case folding for ASCII only: string.lower would mangle UTF-8 bytes in OmniWM's locale.
+local function lowerAscii(s: string): string
+    return (string.gsub(s, "[A-Z]", string.lower))
+end
+
 function meeting.find(e: any, apps: { string }): any?
     local set: { [string]: boolean } = {}
-    for _, id in apps do set[string.lower(id)] = true end
+    for _, id in apps do set[lowerAscii(id)] = true end
     local function isCall(w: any): boolean
-        return w.bundleId ~= nil and set[string.lower(w.bundleId)] == true and usable(w)
+        return w.bundleId ~= nil and set[lowerAscii(w.bundleId)] == true and usable(w)
     end
     local focused = bring.row(e, e.windowId)
     if focused and isCall(focused) then return focused end
     local first = nil
     for _, w in e.windows or {} do
         if isCall(w) then
-            if string.find(string.lower(w.title or ""), "meeting", 1, true) then return w end
+            if string.find(lowerAscii(w.title or ""), "meeting", 1, true) then return w end
             first = first or w
         end
     end

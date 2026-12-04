@@ -150,7 +150,7 @@ function catalog.group(base: string): string
     if modeActions[base] then return catalog.Group.windowMode end
     if string.sub(base, -10) == "WindowMark" then return catalog.Group.windows end
     if base == "toggleWorkspaceLayout" then return catalog.Group.tools end
-    if has(string.lower(base), "workspace") or has(base, "Monitor") then return catalog.Group.workspaces end
+    if has((string.gsub(base, "[A-Z]", string.lower)), "workspace") or has(base, "Monitor") then return catalog.Group.workspaces end
     if has(base, "Span") or has(base, "Size") or has(base, "Fullscreen") or has(base, "resize")
         or base == "setVisibleContainers" or base == "centerColumn" or base == "centerVisibleColumns" or base == "toggleColumnTabbed" then
         return catalog.Group.columns
@@ -165,9 +165,9 @@ end
 -- "switchWorkspace.next" -> "Switch workspace next"
 function catalog.humanize(id: string): string
     local out = string.gsub(string.gsub(id, "%.", " "), "[A-Z]", function(c: string): string
-        return " " .. string.lower(c)
+        return " " .. string.lower(c) -- locale-safe: c is one byte matched by [A-Z]
     end)
-    return string.upper(string.sub(out, 1, 1)) .. string.sub(out, 2)
+    return (string.gsub(out, "^[a-z]", string.upper))
 end
 
 -- Actions that work in only one layout, from `omniwmctl query commands` (SURFACE niri or

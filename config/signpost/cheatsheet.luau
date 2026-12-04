@@ -38,8 +38,13 @@ local KEY_NAMES: { [string]: string } = {
     ["-"] = "Minus", ["="] = "Equal", ["'"] = "Quote", ["["] = "LeftBracket", ["]"] = "RightBracket",
     ["\\"] = "Backslash",
 }
+-- Case folding for ASCII only: string.lower/upper would mangle UTF-8 bytes in OmniWM's locale.
+local function lowerAscii(s: string): string
+    return (string.gsub(s, "[A-Z]", string.lower))
+end
+
 function cheatsheet.keyName(key: string): string
-    return KEY_NAMES[key] or (if #key == 1 then string.upper(key) else key)
+    return KEY_NAMES[key] or (if #key == 1 then (string.gsub(key, "[a-z]", string.upper)) else key)
 end
 
 export type SignpostKey = { id: string, key: string, binding: string }
@@ -60,7 +65,7 @@ function cheatsheet.signpostKeys(keys: any?): { SignpostKey }
         local given = if type(keys) == "table" then keys[d.option] else nil
         local key: string? = if type(given) == "string" and given ~= "" then given else d.default
         if not key then continue end
-        if #key == 1 then key = string.upper(key) end
+        if #key == 1 then key = (string.gsub(key, "[a-z]", string.upper)) end
         table.insert(out, { id = d.id, key = key, binding = "Hyper+" .. cheatsheet.keyName(key) })
     end
     return out
@@ -80,17 +85,17 @@ local MODIFIER_ALIASES: { [string]: string } = { cmd = "command", ctrl = "contro
 function cheatsheet.normalBinding(binding: string, hyper: string): string
     local parts: { string } = {}
     for part in string.gmatch(binding, "[^+]+") do
-        table.insert(parts, (string.gsub(part, "^%s*(.-)%s*$", "%1")))
+        table.insert(parts, (string.gsub(part, "^[ \t\r\n]*(.-)[ \t\r\n]*$", "%1")))
     end
-    if #parts == 0 then return string.lower(binding) end
-    local key = string.lower(cheatsheet.keyName(parts[#parts]))
+    if #parts == 0 then return lowerAscii(binding) end
+    local key = lowerAscii(cheatsheet.keyName(parts[#parts]))
     local set: { [string]: boolean } = {}
     local function add(m: string)
-        m = string.lower(m)
+        m = lowerAscii(m)
         m = MODIFIER_ALIASES[m] or m
         if m == "hyper" then
             for h in string.gmatch(hyper, "[^+]+") do
-                local name = string.lower((string.gsub(h, "^%s*(.-)%s*$", "%1")))
+                local name = lowerAscii((string.gsub(h, "^[ \t\r\n]*(.-)[ \t\r\n]*$", "%1")))
                 set[MODIFIER_ALIASES[name] or name] = true
             end
         else
@@ -288,7 +293,7 @@ function cheatsheet.model(settings: any, extra: any?): Model
     for _, r in settings.appRules or {} do
         if type(r.bundleId) ~= "string" or r.bundleId == "" then continue end
         local target = r.assignToWorkspace and byName[r.assignToWorkspace]
-        if installed and not installed[string.lower(r.bundleId)] then continue end
+        if installed and not installed[lowerAscii(r.bundleId)] then continue end
         if target then
             appendOnce(target.apps, r.bundleId)
         end
@@ -330,9 +335,9 @@ function cheatsheet.installedFrom(stdout: string): { [string]: boolean }?
     local set: { [string]: boolean } = {}
     local any = false
     for line in string.gmatch(stdout, "[^\n]+") do
-        local id = string.match(line, "kMDItemCFBundleIdentifier = ([A-Za-z0-9._-]+)%s*$")
+        local id = string.match(line, "kMDItemCFBundleIdentifier = ([A-Za-z0-9._-]+)[ \t\r\n]*$")
         if id then
-            set[string.lower(id)] = true
+            set[lowerAscii(id)] = true
             any = true
         end
     end

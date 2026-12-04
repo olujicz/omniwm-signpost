@@ -69,7 +69,7 @@ function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice
         accentName = nil
         if ACCENTS[a] then
             accent, accentName = ACCENTS[a], a
-        elseif string.match(a, "^#%x%x%x%x%x%x$") then
+        elseif string.match(a, "^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$") then
             accent = a
         else
             return nil, "unknown accent: " .. a

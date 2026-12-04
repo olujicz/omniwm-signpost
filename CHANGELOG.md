@@ -38,6 +38,7 @@
 - With `hyper` set in setup(), the sheet listed Signpost's keys with settings.luau's Hyper, and a settings.luau `Hyper+…` binding could be taken for a clash. Each Hyper now means its own modifiers.
 - `keys = { … }` takes one key only ("G", "/", "F5"); a chord such as "Shift+G" is logged and skipped, and a chord OmniWM refuses no longer stops init.luau.
 - Meeting mode survives Reload Config: the chip comes back, and ending the meeting still sends the call's window home.
+- Key names, bundle ids, window titles and mode names are no longer bent by OmniWM's locale (it treats bytes of ⇧, ⌘ or "č" as letters or spaces), and a test now fails if a locale-sensitive pattern or case change comes back.
 - After a reload, un-toggling a window you floated before it counts as your own toggle again (quiet with `noticeOwnToggles = false`), except for the very first window to change.
 - Hyper+G keeps the window to bring when it's pressed while no workspace is focused, such as mid-switch.
 - Clicking a component's chip again closes its panel; before, the panel closed and opened again.
