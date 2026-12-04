@@ -26,6 +26,10 @@ export type Prefs = {
 }
 
 local DEFAULT_HYPER = "Control+Option+Command"
+-- Hotkeys OmniWM binds even when settings.luau has no entry for them, as long as no chord in
+-- the file uses their key. Matches OmniWM 0.9's HotkeyBindingRegistry.idsGivenTheirDefaultWhenMissing
+-- and the defaults in ActionCatalog+Sizing.swift; every other missing id is unassigned.
+local FILLED_WHEN_MISSING = { { "undo", "Option+Command+Z" }, { "redo", "Option+Shift+Command+Z" } }
 local SWITCHER_DEFAULTS = { { "commandTab", "activeWorkspace", "Command+Tab" }, { "optionTab", "allWorkspaces", "Option+Tab" } }
 
 -- What OmniWM calls a key in a binding: "/" is "Slash", "i" is "I"; named keys stay.
@@ -185,6 +189,24 @@ local function appendOnce(list: { string }, value: string)
     end
 end
 
+-- The FILLED_WHEN_MISSING hotkeys OmniWM binds for this file: those with no entry at all (an
+-- "Unassigned" entry counts as one) whose chord no entry in the file already uses.
+function cheatsheet.filledWhenMissing(settings: any, hyper: string): { Binding }
+    local ids: { [string]: boolean } = {}
+    local taken: { [string]: boolean } = {}
+    for _, h in settings.hotkeys or {} do
+        if type(h.id) == "string" then ids[h.id] = true end
+        if present(h.binding) then taken[cheatsheet.normalBinding(h.binding, hyper)] = true end
+    end
+    local out: { Binding } = {}
+    for _, f in FILLED_WHEN_MISSING do
+        if not ids[f[1]] and not taken[cheatsheet.normalBinding(f[2], hyper)] then
+            table.insert(out, { id = f[1], binding = f[2] })
+        end
+    end
+    return out
+end
+
 -- `extra`: { hotkeys = {Binding}, sheetHotkey = string, prefs = table, installed = {[id]: true}? }
 -- from setup.luau. With `installed`, apps not in it are left off the Workspaces card.
 function cheatsheet.model(settings: any, extra: any?): Model
@@ -207,6 +229,10 @@ function cheatsheet.model(settings: any, extra: any?): Model
         if present(h.modeKey) then
             table.insert(m.modeKeys, { id = h.id, binding = h.modeKey })
         end
+    end
+
+    for _, f in cheatsheet.filledWhenMissing(settings, m.hyper) do
+        table.insert(m.hotkeys, f)
     end
 
     for _, h in (extra and extra.hotkeys) or {} do

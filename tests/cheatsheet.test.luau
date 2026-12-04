@@ -23,7 +23,8 @@ local function same(a: any, b: any): boolean
 end
 
 local m = cheatsheet.model({})
-check("emptyFileGivesDefaults", m.hyper == "Control+Option+Command" and #m.hotkeys == 0 and #m.switcher == 0
+-- An empty file still gets undo and redo (see "filled" below).
+check("emptyFileGivesDefaults", m.hyper == "Control+Option+Command" and #m.hotkeys == 2 and #m.switcher == 0
     and #m.modeKeys == 0 and #m.workspaces == 0 and #m.floating == 0)
 
 m = cheatsheet.model({ general = { hyperKeyModifiers = "Control+Option" } })
@@ -34,7 +35,8 @@ m = cheatsheet.model({ hotkeys = {
     { binding = "Unassigned", id = "toggleScratchpad.2" },
     { id = "noBinding" },
 } })
-check("skipsUnassignedAndIncompleteHotkeys", same(m.hotkeys, { { id = "toggleScratchpad.1", binding = "Hyper+S" } }))
+check("skipsUnassignedAndIncompleteHotkeys", same(m.hotkeys, { { id = "toggleScratchpad.1", binding = "Hyper+S" },
+    { id = "undo", binding = "Option+Command+Z" }, { id = "redo", binding = "Option+Shift+Command+Z" } }))
 
 m = cheatsheet.model({ hotkeys = {
     { binding = "Hyper+Minus", id = "resizeContainerPrimarySpan.shrink", modeKey = "H" },
@@ -45,12 +47,12 @@ check("readsModeKeysEvenWithoutBinding: modeKeys", same(m.modeKeys, {
     { id = "resizeContainerPrimarySpan.shrink", binding = "H" },
     { id = "cycleSizeBackward", binding = "Shift+R" },
 }))
-check("readsModeKeysEvenWithoutBinding: hotkeys", #m.hotkeys == 2 and m.hotkeys[1].id == "resizeContainerPrimarySpan.shrink"
+check("readsModeKeysEvenWithoutBinding: hotkeys", #m.hotkeys == 4 and m.hotkeys[1].id == "resizeContainerPrimarySpan.shrink"
     and m.hotkeys[2].id == "balanceSizes")
 
 m = cheatsheet.model({ windowSwitcher = { enabled = true, commandTab = "remembered", optionTab = "disabled" } })
 check("windowSwitcherShortcutsFollowItsSettings", same(m.switcher, { { id = "windowSwitcher.remembered", binding = "Command+Tab" } })
-    and #m.hotkeys == 0)
+    and #m.hotkeys == 2)
 
 m = cheatsheet.model({ windowSwitcher = { enabled = true } })
 check("windowSwitcherDefaults", same(m.switcher, {
@@ -90,7 +92,7 @@ m = cheatsheet.model({ appRules = {
 check("listsEachFloatingAppOnce", same(m.floating, { "a" }))
 
 local p = cheatsheet.payload({ hotkeys = { { binding = "Hyper+S", id = "a" } } })
-check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"}],"hyper":"Control+Option+Command","modeKeys":[],"prefs":{"followLayout":true,"followMode":true,"hide":[],"labels":[],"runActions":true,"showFloating":true,"showWorkspaces":true},"switcher":[],"workspaces":[]}', p)
+check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"},{"binding":"Option+Command+Z","id":"undo"},{"binding":"Option+Shift+Command+Z","id":"redo"}],"hyper":"Control+Option+Command","modeKeys":[],"prefs":{"followLayout":true,"followMode":true,"hide":[],"labels":[],"runActions":true,"showFloating":true,"showWorkspaces":true},"switcher":[],"workspaces":[]}', p)
 
 -- Float rules (TileCue's floatRules): only a rule that floats every window, and isn't contested by
 -- another layout for the same app, lists the app as always floating.
@@ -108,7 +110,7 @@ check("floatRules", all.calc == true and all["com.apple.finder"] == nil and some
 
 -- Shortcuts that init.luau binds itself (Hyper+I, Hyper+/) are listed from the same definitions.
 m = cheatsheet.model({}, { hotkeys = { { id = "signpost.windowState", binding = "Hyper+I" } }, sheetHotkey = "Hyper+Slash" })
-check("extra hotkeys listed", #m.hotkeys == 1 and m.hotkeys[1].id == "signpost.windowState" and m.sheetHotkey == "Hyper+Slash")
+check("extra hotkeys listed", #m.hotkeys == 3 and m.hotkeys[3].id == "signpost.windowState" and m.sheetHotkey == "Hyper+Slash")
 check("signpost keys", #cheatsheet.keys == 3 and cheatsheet.keys[1].key == "I" and cheatsheet.keys[2].binding == "Hyper+Slash"
     and cheatsheet.keys[3].binding == "Hyper+G")
 check("chord from hyper", cheatsheet.chord("Control+Option", "I") == "Control+Option+I")
@@ -222,6 +224,27 @@ check("prefs: followMode off", cheatsheet.prefs({ followMode = false }).followMo
 check("staleVars: tail", table.concat(cheatsheet.staleVars(3, 5), ",") == "signpost.sheet.4,signpost.sheet.5")
 check("staleVars: none", #cheatsheet.staleVars(3, 3) == 0 and #cheatsheet.staleVars(3, nil) == 0)
 check("staleVars: all", table.concat(cheatsheet.staleVars(0, 1), ",") == "signpost.sheet.1")
+
+-- OmniWM 0.9 binds undo and redo by default when settings.luau has no entry for them
+-- (HotkeyBindingRegistry.resolve); the sheet lists them the same way.
+local function find(list: { any }, id: string): any?
+    for _, h in list do
+        if h.id == id then return h end
+    end
+    return nil
+end
+m = cheatsheet.model({})
+check("filled: undo when missing", find(m.hotkeys, "undo") ~= nil and find(m.hotkeys, "undo").binding == "Option+Command+Z")
+check("filled: redo when missing", find(m.hotkeys, "redo") ~= nil
+    and find(m.hotkeys, "redo").binding == "Option+Shift+Command+Z")
+m = cheatsheet.model({ hotkeys = { { id = "undo", binding = "Unassigned" }, { id = "redo", binding = "Hyper+Y" } } })
+check("filled: an entry, even Unassigned, wins", find(m.hotkeys, "undo") == nil and find(m.hotkeys, "redo").binding == "Hyper+Y")
+m = cheatsheet.model({ hotkeys = { { id = "closeFocusedWindow", binding = "Command+Option+Z" } } })
+check("filled: not when the file uses the chord", find(m.hotkeys, "undo") == nil and find(m.hotkeys, "redo") ~= nil)
+m = cheatsheet.model({ general = { hyperKeyModifiers = "Option+Command" }, hotkeys = { { id = "x", binding = "Hyper+Z" } } })
+check("filled: clash through Hyper", find(m.hotkeys, "undo") == nil)
+m = cheatsheet.model({ hotkeys = { { id = "x", binding = "Unassigned" } } })
+check("filled: Unassigned takes no chord", find(m.hotkeys, "undo") ~= nil)
 
 if failures > 0 then
     error(failures .. " test(s) failed")
