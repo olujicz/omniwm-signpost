@@ -14,7 +14,7 @@
 --   omniwmctl shell trigger signpost meeting <off|json>   meeting-mode chip (setup.luau sends it);
 --                                               fields: app, bundle, display
 -- Without `display` a notice shows on the focused display only. With windowX/Y/W/H (display
--- top-left points; init.luau sends them) it sits at the bottom of that window, else at the top.
+-- top-left points; init.luau sends them) it sits at the top of that window, else at the top.
 -- The island envelope covers the whole display (shell.luau); empty areas pass clicks through.
 -- On niri workspaces a column map shows briefly at the bottom when the focused column changes
 -- (shell var signpost.columnMap = "off" turns it off); with Visible Containers on, the columns
@@ -40,7 +40,7 @@ local colors = require("@self/colors")
 -- The colors for the tree being built: render sets them from the shell vars each time.
 local C = colors.themed
 local DEFAULT_SYMBOL = "bell.fill"
-local WINDOW_INSET = 28 -- gap between a window notice and the window's bottom edge
+local WINDOW_INSET = 28 -- gap between a window notice and the window's top edge
 
 local function hide(ctx)
     local state = ctx.state
@@ -580,7 +580,7 @@ local function noticeLayer(ctx, island)
     }
     local look = notice.look or savedLook()
     local top = (island.menuBar or 0) + 8
-    -- At the window: bottom centre, inside the part of the window on this display; at the top of
+    -- At the window: top centre, inside the part of the window on this display; at the top of
     -- the display when the card wouldn't fit there (window mostly off-screen or too short).
     local place = notice.window and message.windowPlacement(notice.window, width, height, top,
         if look == "glass" and C.style.name == "solid" then 50 else LOOK_HEIGHT[look] or 64, WINDOW_INSET)
@@ -592,8 +592,8 @@ local function noticeLayer(ctx, island)
     if place then
         -- Decorative: clicks go to the window under the notice. A child's own `align` places it
         -- in its parent (as in focus-ribbon).
-        props.align = "bottom"
-        props.dy = -WINDOW_INSET
+        props.align = "top"
+        props.dy = WINDOW_INSET
         props.decorative = true
         return ui.stack{ key = "notice", w = width, h = height, align = "topLeading",
             ui.stack{ key = "window", w = place.w, h = place.h, dx = place.x, dy = place.y, align = "topLeading",

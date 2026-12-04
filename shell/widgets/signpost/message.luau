@@ -138,8 +138,9 @@ function message.sheetCommand(value: string?): (string, string?)
 end
 
 -- Where a window notice goes: the part of the window on this display (local top-left points).
--- Nil when a `cardH`-tall card, `inset` above the bottom edge, wouldn't fit between `top` (the
--- menu bar) and that edge; the caller then shows it at the top of the display.
+-- Starts below `top` (the menu bar), so a card `inset` below the rect's top edge clears it. Nil
+-- when a `cardH`-tall card plus `inset` wouldn't fit; the caller then shows it at the top of
+-- the display.
 function message.windowPlacement(win: { x: number, y: number, w: number, h: number }, width: number,
     height: number, top: number, cardH: number, inset: number): { x: number, y: number, w: number, h: number }?
     local x = math.max(win.x, 0)
@@ -147,7 +148,7 @@ function message.windowPlacement(win: { x: number, y: number, w: number, h: numb
     local right = math.min(win.x + win.w, width)
     local bottom = math.min(win.y + win.h, height)
     if right - x < 1 or bottom - y < cardH + inset then return nil end
-    return { x = x, y = math.max(win.y, 0), w = right - x, h = bottom - math.max(win.y, 0) }
+    return { x = x, y = y, w = right - x, h = bottom - y }
 end
 
 -- A rough width for `text` in the system font when the shell can't measure it: an average

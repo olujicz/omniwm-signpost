@@ -103,7 +103,7 @@ check("sheet command alone", action == "close" and display == nil)
 action = message.sheetCommand("")
 check("sheet command default", action == "toggle")
 
--- A window notice sits inside the visible part of the window, `inset` above its bottom edge;
+-- A window notice sits inside the visible part of the window, `inset` below its top edge;
 -- nil (show it at the top instead) when the card wouldn't fit there.
 local place = message.windowPlacement({ x = 100, y = 50, w = 800, h = 600 }, 1920, 1080, 33, 44, 28)
 check("window placement", place and place.x == 100 and place.y == 50 and place.w == 800 and place.h == 600)
@@ -111,6 +111,8 @@ check("window mostly above the display", message.windowPlacement({ x = 0, y = -5
 check("window off the display", message.windowPlacement({ x = 2000, y = 0, w = 800, h = 600 }, 1920, 1080, 33, 44, 28) == nil)
 place = message.windowPlacement({ x = -100, y = 600, w = 800, h = 900 }, 1920, 1080, 33, 44, 28)
 check("window clipped to the display", place and place.x == 0 and place.y == 600 and place.w == 700 and place.h == 480)
+place = message.windowPlacement({ x = 0, y = 0, w = 800, h = 600 }, 1920, 1080, 33, 44, 28)
+check("window under the menu bar starts below it", place and place.y == 33 and place.h == 567)
 
 -- Width estimate when the shell can't measure: grows with the text, wider when bold, counts characters.
 local plain, bold = message.estimateWidth("Floating", 13), message.estimateWidth("Floating", 13, "semibold")
