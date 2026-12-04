@@ -86,41 +86,6 @@ local function push(t, ...)
     return t
 end
 
--- Each look returns a constructor and its props; render places it under the menu bar.
-local LOOKS = {}
-
--- Dark capsule with an accent outline.
-function LOOKS.pill(m)
-    return U.row, push({
-        key = "pill", h = 44, gap = 10, pad = 12, radius = 22,
-        material = "popover", fill = C.pill, border = m.accent, borderWidth = 1.5,
-        shadow = C.shadow, shadowRadius = 18, shadowOffset = { x = 0, y = 6 },
-        appear = { opacity = 0, dy = -14, scale = 0.92, animate = MOTION },
-        exit = { opacity = 0, dy = -10, animate = 0.16 },
-    }, icon(m, 26),
-        U.symbol{ key = "symbol", name = m.symbol, size = 15, weight = "semibold", color = m.accent },
-        U.text{ key = "label", text = m.title, size = 14, weight = "bold", color = m.accent },
-        body(m.text, 14, "medium", 200),
-        muted(m.detail, 12, 220))
-end
-
--- Solid style's glass: frosted, no outline, coloured glow; the title sits in a tinted badge.
-local function solidGlass(m)
-    return U.row, push({
-        key = "glass", h = 50, gap = 12, pad = 10, radius = 25,
-        material = "glass", fill = C.glass,
-        shadow = colors.alpha(m.accent, "73"), shadowRadius = 26, shadowOffset = { x = 0, y = 4 },
-        appear = { opacity = 0, scale = 0.85, dy = -6, animate = MOTION },
-        exit = { opacity = 0, scale = 0.94, animate = 0.18 },
-    }, icon(m, 30),
-        U.row{ key = "badge", h = 28, gap = 6, pad = 10, radius = 14, fill = colors.alpha(m.accent, "33"),
-            U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
-            U.text{ text = m.title, size = 13, weight = "bold", color = m.accent } },
-        body(m.text, 15, "semibold", 200),
-        muted(m.detail, 12, 200),
-        U.box{ key = "end", w = 2, h = 1 })
-end
-
 -- The glass for liquid.luau: the style's tint, shadow, blur and optics.
 local function liquidLook()
     return colors.liquidLook(C, C.glass, C.style.liquidBlur)
@@ -131,7 +96,7 @@ local PLACING = { "key", "align", "dx", "dy", "appear", "exit", "onClick", "deco
 
 -- A notice look on native Liquid Glass (liquid.luau): `build` and `props` make the content of a
 -- w × h piece; noticeLayer adds the placing props, which go on the outer stack.
-local function onLiquid(build, props, w: number, h: number, radius: number, align: string?)
+local function onLiquid(build, props, w: number, h: number, radius: number, align: string?, look: any?)
     -- Taken now: U is the decorative set only while the look is built.
     local k = { box = U.box, stack = U.stack, glass = ui.glass, shape = ui.shape }
     return function(p)
@@ -141,7 +106,7 @@ local function onLiquid(build, props, w: number, h: number, radius: number, alig
             p[name] = nil
         end
         p.align = align
-        return liquid(outer, w, h, radius, liquidLook(), build, p, k)
+        return liquid(outer, w, h, radius, look or liquidLook(), build, p, k)
     end, props
 end
 
@@ -157,6 +122,86 @@ local function textWidth(m, texts, max: number): number
         end
     end
     return math.min(max, math.ceil(w) + 2)
+end
+
+-- The solid style's see-through pieces on native glass, so the windows behind are blurred (a
+-- frosted material only blurs Signpost's own layers): the piece's own fill, outline and shadow
+-- move onto the glass cover. `props` are a frosted look's; w × h is its size.
+-- `base`: a tint on the glass itself, under the piece's own fill.
+local function solidNative(build, props, w: number, h: number, align: string?, base: string?)
+    local look = { fill = base or "#00000000", cover = props.fill, edge = props.border, edgeWidth = props.borderWidth,
+        blur = C.style.nativeBlur, shadow = props.shadow or "#00000000",
+        shadowRadius = if props.shadowRadius then math.min(props.shadowRadius, 20) else nil,
+        shadowOffset = props.shadowOffset }
+    local radius = props.radius
+    for _, k in { "material", "fill", "border", "borderWidth", "shadow", "shadowRadius", "shadowOffset", "radius" } do
+        props[k] = nil
+    end
+    return onLiquid(build, props, w, h, radius, align, look)
+end
+
+-- The sum of `widths` (nil skipped) plus `gap` between them and `pad` on both sides.
+local function rowWidth(pad: number, gap: number, widths: { number? }): number
+    local w, n = 2 * pad, 0
+    for _, x in widths do
+        if x then
+            w += x
+            n += 1
+        end
+    end
+    return w + math.max(0, n - 1) * gap
+end
+
+-- Each look returns a constructor and its props; render places it under the menu bar.
+local LOOKS = {}
+
+-- Dark capsule with an accent outline.
+function LOOKS.pill(m)
+    local props = push({
+        key = "pill", h = 44, gap = 10, pad = 12, radius = 22,
+        material = "popover", fill = C.pill, border = m.accent, borderWidth = 1.5,
+        shadow = C.shadow, shadowRadius = 18, shadowOffset = { x = 0, y = 6 },
+        appear = { opacity = 0, dy = -14, scale = 0.92, animate = MOTION },
+        exit = { opacity = 0, dy = -10, animate = 0.16 },
+    }, icon(m, 26),
+        U.symbol{ key = "symbol", name = m.symbol, size = 15, weight = "semibold", color = m.accent, w = 18 },
+        U.text{ key = "label", text = m.title, size = 14, weight = "bold", color = m.accent, lines = 1, maxWidth = 200 },
+        body(m.text, 14, "medium", 200),
+        muted(m.detail, 12, 220))
+    if not C.style.nativeBlur then return U.row, props end
+    local w = rowWidth(12, 10, {
+        if m.bundle then 26 else nil, 18,
+        textWidth(m, { { m.title, 14, "bold" } }, 200),
+        if m.text ~= "" then textWidth(m, { { m.text, 14, "medium" } }, 200) else nil,
+        if m.detail ~= "" then textWidth(m, { { m.detail, 12 } }, 220) else nil,
+    })
+    return solidNative(U.row, props, w, 44)
+end
+
+-- Solid style's glass: frosted, no outline, coloured glow; the title sits in a tinted badge.
+local function solidGlass(m)
+    local props = push({
+        key = "glass", h = 50, gap = 12, pad = 10, radius = 25,
+        material = "glass", fill = C.glass,
+        shadow = colors.alpha(m.accent, "73"), shadowRadius = 26, shadowOffset = { x = 0, y = 4 },
+        appear = { opacity = 0, scale = 0.85, dy = -6, animate = MOTION },
+        exit = { opacity = 0, scale = 0.94, animate = 0.18 },
+    }, icon(m, 30),
+        U.row{ key = "badge", h = 28, gap = 6, pad = 10, radius = 14, fill = colors.alpha(m.accent, "33"),
+            U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent, w = 16 },
+            U.text{ text = m.title, size = 13, weight = "bold", color = m.accent, lines = 1, maxWidth = 200 } },
+        body(m.text, 15, "semibold", 200),
+        muted(m.detail, 12, 200),
+        U.box{ key = "end", w = 2, h = 1 })
+    if not C.style.nativeBlur then return U.row, props end
+    local w = rowWidth(10, 12, {
+        if m.bundle then 30 else nil,
+        rowWidth(10, 6, { 16, textWidth(m, { { m.title, 13, "bold" } }, 200) }),
+        if m.text ~= "" then textWidth(m, { { m.text, 15, "semibold" } }, 200) else nil,
+        if m.detail ~= "" then textWidth(m, { { m.detail, 12 } }, 200) else nil,
+        2,
+    })
+    return solidNative(U.row, props, w, 50, nil, C.glassBase)
 end
 
 -- The glass notice hugs its text on native glass (a glass body needs its size up front, so the
@@ -261,9 +306,10 @@ function LOOKS.chip(m)
         U.box{ key = "dot", w = 8, h = 8, radius = 4, fill = m.accent },
         U.text{ key = "text", text = line, size = 12, weight = "semibold", color = C.text, maxWidth = 360, lines = 1 },
     }
-    if not C.style.liquidBlur then return U.row, props end
     -- On native glass: padding, dot and gap, then the text, measured.
     local w = 2 * 10 + 8 + 7 + textWidth(m, { { line, 12, "semibold" } }, 360)
+    if C.style.nativeBlur then return solidNative(U.row, props, w, 28) end
+    if not C.style.liquidBlur then return U.row, props end
     props.material, props.fill, props.radius, props.pad = nil, nil, nil, nil
     table.insert(props, 1, U.box{ key = "start", w = 10 - 7, h = 1 })
     props[#props + 1] = U.box{ key = "end", w = 10 - 7, h = 1 }
@@ -292,6 +338,7 @@ end
 -- The glass style's HUD sits on native Liquid Glass: its size is fixed.
 function LOOKS.hud(m)
     local build, props = frostedHud(m)
+    if C.style.nativeBlur then return solidNative(build, props, props.w, props.h, "center") end
     if not C.style.liquidBlur then return build, props end
     local w, h, radius = props.w, props.h, props.radius
     props.material, props.fill, props.radius = nil, nil, nil

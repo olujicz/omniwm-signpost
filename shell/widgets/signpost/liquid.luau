@@ -12,7 +12,7 @@
 --
 -- `outer`: the placing stack's props (key, align, dx, dy, appear, exit, onClick, decorative…);
 -- w, h, radius: the surface; look: { fill, shadow, blur, saturation?, rim?, light?, shadowRadius?,
--- shadowOffset? }; build and props: the content's
+-- shadowOffset?, cover?, edge?, edgeWidth?, sheen? }; build and props: the content's
 -- constructor and props; `k`: the ui constructors (tests pass their own).
 
 local MARGIN = 24
@@ -34,7 +34,7 @@ return function(outer, w: number, h: number, radius: number, look, build, props,
     -- macOS's tinted glass; `sheen` lights its top edge.
     if look.cover then
         props.fill, props.radius = look.cover, radius
-        props.border, props.borderWidth = look.edge, if look.edge then 1 else nil
+        props.border, props.borderWidth = look.edge, if look.edge then look.edgeWidth or 1 else nil
     end
     outer[#outer + 1] = build(props)
     if look.sheen then

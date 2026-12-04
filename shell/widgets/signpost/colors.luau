@@ -29,6 +29,7 @@ export type Style = {
     motion: { response: number, bounce: number },
     blur: number?, -- blur radius of the frosted surfaces (nil: OmniShell's own, 20)
     liquidBlur: number?, -- native Liquid Glass (liquid.luau) on fixed-size pieces, with this blur; nil: none
+    nativeBlur: number?, -- solid style: its see-through notices (pill, glass, chip, HUD) on native glass with this blur
     sheetBlur: number?, -- the sheet on native Liquid Glass, with this blur (a big surface needs more)
     optics: Optics?, -- how native Liquid Glass catches the light
 }
@@ -49,6 +50,7 @@ export type Colors = {
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
     -- column map, meeting chip, component panel
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
+    glassBase: string?, -- solid style: the tint under its glass look's veil, so text behind stays blurred out
     rim: string?, -- light edge on glass surfaces (glass style only)
     edge: string?, -- dark hairline around native glass pieces (glass style only)
     alert: string, -- the meeting chip's call dot
@@ -77,6 +79,7 @@ local STYLES: { [string]: Style } = {
         sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
         accentTitles = true, cardOutline = true, returnFill = false,
         motion = { response = 0.34, bounce = 0.18 },
+        nativeBlur = 14,
     },
 }
 
@@ -133,6 +136,7 @@ local SOLID_DARK = {
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
     tag = "#ffffff0d",
     segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#000000b3", panel = "#121317f2",
+    glassBase = "#12131766",
 }
 
 local SOLID_THEMED = {
@@ -143,7 +147,7 @@ local SOLID_THEMED = {
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface/0.85",
-    panel = "surface/0.95",
+    panel = "surface/0.95", glassBase = "surface/0.4",
 }
 
 -- A set of colors for `theme` ("dark" or nil), `tint` (nil: the style's own) and `style`
