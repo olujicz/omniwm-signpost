@@ -16,6 +16,8 @@ export type Options = {
     sheetRunsActions: boolean,
     columnMap: boolean,
     followAppearance: boolean,
+    tint: number?,
+    style: string?,
     bringHere: boolean,
     meetingMode: boolean,
     meetingApps: { string }?,
@@ -30,7 +32,7 @@ export type Options = {
 
 local KNOWN = {
     notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", meetingMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
-    hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
+    tint = "number", style = "string", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true, meeting = true }
 
@@ -70,6 +72,20 @@ function options.normalize(raw: any): (Options, { string })
     if ok("meetingMode") then out.meetingMode = raw.meetingMode end
     if ok("showWorkspaces") then out.showWorkspaces = raw.showWorkspaces end
     if ok("showFloating") then out.showFloating = raw.showFloating end
+    if ok("tint") then
+        if raw.tint >= 0 and raw.tint <= 1 then
+            out.tint = raw.tint
+        else
+            table.insert(problems, "tint must be from 0 to 1, got " .. tostring(raw.tint))
+        end
+    end
+    if ok("style") then
+        if raw.style == "glass" or raw.style == "solid" then
+            out.style = raw.style
+        else
+            table.insert(problems, "style must be \"glass\" or \"solid\", got " .. raw.style)
+        end
+    end
     if ok("hyper") then out.hyper = raw.hyper end
     if ok("settings") then out.settings = raw.settings end
 

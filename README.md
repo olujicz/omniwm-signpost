@@ -103,6 +103,8 @@ require("./signpost/setup")({
 | `noticeOwnToggles` | `true` | A notice after your own float or tile toggle. `false` keeps only the ones caused by rules. |
 | `noticeOpenedElsewhere` | `true` | The "Opened on …" notice for windows that open out of sight. |
 | `followAppearance` | `true` | Signpost uses your shell theme's colors and follows macOS light and dark mode. `false` keeps the original always-dark look. |
+| `style` | `"glass"` | `"glass"` puts notices, the sheet and the chips on Liquid Glass. `"solid"` keeps Signpost's earlier solid look, with the pill notice. The palette switches it too: "Signpost Style: Glass" or "Signpost Style: Solid". |
+| `tint` | `0.4` | How much of the theme's color covers the frosted background of notices, the sheet and the chips, from `0` (clear blur) to `1` (solid). Raise it if text is hard to read over busy windows. |
 | `bringHere` | `true` | Hyper+G and the palette command that bring the last window that opened elsewhere. |
 | `columnMap` | `true` | The column map at the bottom of niri workspaces. |
 | `meetingMode` | `true` | The "Signpost: Meeting Mode" palette command. |
@@ -158,6 +160,7 @@ The widget also takes triggers straight from `omniwmctl`:
 ```sh
 omniwmctl shell trigger signpost show '{"title":"Hello","accent":"green"}'
 omniwmctl shell trigger signpost look glass        # default look, kept across restarts
+omniwmctl shell trigger signpost style solid     # glass or solid, kept across restarts
 omniwmctl shell trigger signpost hide
 omniwmctl shell trigger signpost sheet toggle      # also: open, close
 omniwmctl shell trigger signpost sheet open display:2

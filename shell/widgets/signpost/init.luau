@@ -6,6 +6,7 @@
 --   omniwmctl shell trigger signpost show '<json>'   fields: title (required), text, detail, bundle,
 --                                               symbol, accent, look, seconds, display
 --   omniwmctl shell trigger signpost look <pill|glass|banner|chip|hud>   default look, kept across restarts
+--   omniwmctl shell trigger signpost style <glass|solid>   kept across restarts
 --   omniwmctl shell trigger signpost hide
 --   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau);
 --                                               click a row, or type and press Return, to run it
@@ -28,8 +29,11 @@ local run = require("@self/sheet/run")
 local mode = require("@self/mode")
 local components = require("@self/components")
 local columnmap = require("@self/columnmap")
+local frost = require("@self/frost")
+local liquid = require("@self/liquid")
 
-local MOTION = { response = 0.34, bounce = 0.18 }
+-- The style's spring (colors.luau); render sets it with C.
+local MOTION = { response = 0.32, bounce = 0.08 }
 local SOFT = { response = 0.42, bounce = 0.08 }
 local colors = require("@self/colors")
 -- The colors for the tree being built: render sets them from the shell vars each time.
@@ -99,21 +103,71 @@ function LOOKS.pill(m)
         muted(m.detail, 12, 220))
 end
 
--- Frosted glass, no outline, coloured glow; the title sits in a tinted badge.
-function LOOKS.glass(m)
+-- Solid style's glass: frosted, no outline, coloured glow; the title sits in a tinted badge.
+local function solidGlass(m)
     return U.row, push({
         key = "glass", h = 50, gap = 12, pad = 10, radius = 25,
         material = "glass", fill = C.glass,
-        shadow = m.accent .. "73", shadowRadius = 26, shadowOffset = { x = 0, y = 4 },
+        shadow = colors.alpha(m.accent, "73"), shadowRadius = 26, shadowOffset = { x = 0, y = 4 },
         appear = { opacity = 0, scale = 0.85, dy = -6, animate = MOTION },
         exit = { opacity = 0, scale = 0.94, animate = 0.18 },
     }, icon(m, 30),
-        U.row{ key = "badge", h = 28, gap = 6, pad = 10, radius = 14, fill = m.accent .. "33",
+        U.row{ key = "badge", h = 28, gap = 6, pad = 10, radius = 14, fill = colors.alpha(m.accent, "33"),
             U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
             U.text{ text = m.title, size = 13, weight = "bold", color = m.accent } },
         body(m.text, 15, "semibold", 200),
         muted(m.detail, 12, 200),
         U.box{ key = "end", w = 2, h = 1 })
+end
+
+-- The glass for liquid.luau: the style's tint, shadow and blur.
+local function liquidLook()
+    return { fill = C.glass, shadow = C.shadow, blur = C.style.liquidBlur }
+end
+
+-- Props that place a piece (they go on liquid.luau's outer stack, not on its content).
+local PLACING = { "key", "align", "dx", "dy", "appear", "exit", "onClick", "decorative" }
+
+-- A notice look on native Liquid Glass (liquid.luau): `build` and `props` make the content of a
+-- w × h piece; noticeLayer adds the placing props, which go on the outer stack.
+local function onLiquid(build, props, w: number, h: number, radius: number, align: string?)
+    -- Taken now: U is the decorative set only while the look is built.
+    local k = { box = U.box, stack = U.stack, glass = ui.glass, shape = ui.shape }
+    return function(p)
+        local outer = {}
+        for _, name in PLACING do
+            outer[name] = p[name]
+            p[name] = nil
+        end
+        p.align = align
+        return liquid(outer, w, h, radius, liquidLook(), build, p, k)
+    end, props
+end
+
+-- The glass notice is one fixed width on native glass (a glass body needs its size up front):
+-- title on the first line, text and detail on the second, cut short with "…" when too long.
+local NOTICE_W = 360
+
+-- Liquid Glass capsule, like macOS's own heads-up notices: plain text, accent only on the symbol.
+function LOOKS.glass(m)
+    if C.style.name == "solid" then return solidGlass(m) end
+    -- The text gets what the padding, icon and symbol leave of the width.
+    local textW = NOTICE_W - 2 * 14 - (if m.bundle then 26 + 10 else 0) - (18 + 10)
+    local second = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
+        elseif m.text ~= "" then m.text else m.detail
+    local lines = push({ key = "lines", gap = 1, align = "leading",
+        U.text{ key = "label", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1, maxWidth = textW },
+    }, if second ~= "" then U.text{ key = "second", text = second, size = 11, color = C.muted, lines = 1, maxWidth = textW }
+        else nil)
+    local props = push({ key = "glass", gap = 10,
+        appear = { opacity = 0, scale = 0.95, dy = -6, animate = MOTION },
+        exit = { opacity = 0, scale = 0.97, animate = 0.18 },
+        -- With the gap, 14 points from the edge (a row's `pad` would also squeeze the two lines).
+        U.box{ key = "start", w = 4, h = 1 },
+    }, icon(m, 26),
+        U.symbol{ key = "symbol", name = m.symbol, size = 14, weight = "semibold", color = m.accent, w = 18 },
+        U.column(lines))
+    return onLiquid(U.row, props, NOTICE_W, 44, 22)
 end
 
 -- Notification-style card: accent bar, big icon, two lines.
@@ -126,7 +180,7 @@ function LOOKS.banner(m)
             U.text{ text = m.title, size = 15, weight = "bold", color = m.accent } },
     }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = C.text, maxWidth = 320 } else nil)
     return U.row, push({
-        key = "banner", h = 64, gap = 12, pad = 12, radius = 16, fill = C.banner,
+        key = "banner", h = 64, gap = 12, pad = 12, radius = 16, material = C.style.noticeMaterial, fill = C.banner,
         border = C.bannerBorder, borderWidth = 1,
         shadow = C.shadowStrong, shadowRadius = 22, shadowOffset = { x = 0, y = 8 },
         appear = { opacity = 0, dy = -24, animate = SOFT },
@@ -140,7 +194,7 @@ function LOOKS.chip(m)
     local line = if m.text ~= "" then m.title .. " · " .. m.text else m.title
     if m.detail ~= "" then line ..= " · " .. m.detail end
     return U.row, {
-        key = "chip", h = 28, gap = 7, pad = 10, radius = 14, fill = C.chip,
+        key = "chip", h = 28, gap = 7, pad = 10, radius = 14, material = C.style.noticeMaterial, fill = C.chip,
         appear = { opacity = 0, scale = 0.9, animate = MOTION },
         exit = { opacity = 0, animate = 0.14 },
         U.box{ key = "dot", w = 8, h = 8, radius = 4, fill = m.accent },
@@ -149,7 +203,7 @@ function LOOKS.chip(m)
 end
 
 -- Big square HUD, like the macOS volume overlay.
-function LOOKS.hud(m)
+local function frostedHud(m)
     local mark = if m.bundle
         then U.stack{ key = "mark", w = 52, h = 52,
             icon(m, 46),
@@ -167,10 +221,26 @@ function LOOKS.hud(m)
     }, body(m.text, 12, "regular", 166), muted(m.detail, 11, 166))
 end
 
+-- The glass style's HUD sits on native Liquid Glass: its size is fixed.
+function LOOKS.hud(m)
+    local build, props = frostedHud(m)
+    if not C.style.liquidBlur then return build, props end
+    local w, h, radius = props.w, props.h, props.radius
+    props.material, props.fill, props.radius = nil, nil, nil
+    props.shadow, props.shadowRadius, props.shadowOffset = nil, nil, nil
+    return onLiquid(build, props, w, h, radius, "center")
+end
+
 local function savedLook(): string
     local look = omniwm.store.get("look")
     if type(look) == "string" and message.isLook(look) then return look end
-    return "pill"
+    return C.style.defaultLook
+end
+
+-- The style the widget keeps ("glass" or "solid"); set by the `style` trigger.
+local function savedStyle(ctx): string?
+    local style = ctx.state.style or omniwm.store.get("style")
+    return if colors.isStyle(style) then style else nil
 end
 
 -- The globally focused workspace's id (its raw name), to find the bar that holds it.
@@ -329,6 +399,14 @@ function trigger(ctx, event)
         else
             omniwm.log("signpost: unknown look: " .. look)
         end
+    elseif event.name == "style" then
+        local style = event.value or ""
+        if colors.isStyle(style) then
+            omniwm.store.set("style", style)
+            ctx.state.style = style
+        else
+            omniwm.log("signpost: unknown style: " .. style)
+        end
     elseif event.name == "hide" then
         hide(ctx)
     elseif event.name == "sheet" then
@@ -371,7 +449,7 @@ local function currentMode(ctx): string?
 end
 
 -- Card heights of the looks, to check a window notice fits inside the window.
-local LOOK_HEIGHT = { pill = 44, glass = 50, banner = 64, chip = 28, hud = 150 }
+local LOOK_HEIGHT = { pill = 44, glass = 44, banner = 64, chip = 28, hud = 150 }
 
 local function noticeLayer(ctx, island)
     local width, height = island.size.w, island.size.h
@@ -379,14 +457,16 @@ local function noticeLayer(ctx, island)
     if not notice then return nil end
     local m = {
         title = notice.title, text = notice.text, detail = notice.detail, bundle = notice.bundle,
-        symbol = notice.symbol or DEFAULT_SYMBOL, accent = notice.accent,
+        symbol = notice.symbol or DEFAULT_SYMBOL,
+        -- A named accent follows the theme's system color (lighter or darker with the mode).
+        accent = notice.accentName and C.accents and C.accents[notice.accentName] or notice.accent,
     }
     local look = notice.look or savedLook()
     local top = (island.menuBar or 0) + 8
     -- At the window: bottom centre, inside the part of the window on this display; at the top of
     -- the display when the card wouldn't fit there (window mostly off-screen or too short).
     local place = notice.window and message.windowPlacement(notice.window, width, height, top,
-        LOOK_HEIGHT[look] or 64, WINDOW_INSET)
+        if look == "glass" and C.style.name == "solid" then 50 else LOOK_HEIGHT[look] or 64, WINDOW_INSET)
     U = if place then DECORATIVE else ui
     local build, props = LOOKS[look](m)
     U = ui
@@ -397,14 +477,15 @@ local function noticeLayer(ctx, island)
         -- in its parent (as in focus-ribbon).
         props.align = "bottom"
         props.dy = -WINDOW_INSET
+        props.decorative = true
         return ui.stack{ key = "notice", w = width, h = height, align = "topLeading",
             ui.stack{ key = "window", w = place.w, h = place.h, dx = place.x, dy = place.y, align = "topLeading",
-                build(props) } }
+                frost(build, props, C.style.blur) } }
     end
     props.onClick = function(next) hide(next) end
     props.align = "top"
     props.dy = top
-    return ui.stack{ key = "notice", w = width, h = height, align = "top", build(props) }
+    return ui.stack{ key = "notice", w = width, h = height, align = "top", frost(build, props, C.style.blur) }
 end
 
 -- Column map ----------------------------------------------------------------------------
@@ -454,13 +535,27 @@ local function columnMapLayer(ctx, island)
     -- Above the Dock when usableRect says where it is (display-local); else near the bottom edge.
     local r = island.usableRect
     local gap = if r and r.y + r.h <= height and r.y + r.h > height / 2 then height - (r.y + r.h) else 0
+    if C.style.liquidBlur then
+        local w = 18 + 5 * (m.count - 1)
+        for i = 1, m.count do
+            w += columnmap.width(m, i)
+        end
+        return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
+            liquid({ key = "pill", dy = -(gap + 18), decorative = true,
+                appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 } },
+                w, 24, 12, liquidLook(), ui.stack, { align = "center", decorative = true, ui.row(row) }) }
+    end
     return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
-        ui.stack{ key = "pill", pad = 9, radius = 12, fill = C.overlay, dy = -(gap + 18), decorative = true,
+        frost(ui.stack, { key = "pill", pad = 9, radius = 12, material = C.style.overlayMaterial, fill = C.overlay,
+            border = C.rim, borderWidth = 1, dy = -(gap + 18), decorative = true,
             appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 },
-            ui.row(row) } }
+            ui.row(row) }, C.style.blur) }
 end
 
 -- Meeting chip ---------------------------------------------------------------------------
+
+-- Room for "Meeting · notices paused" at 12 pt semibold (about 150 pt), with a little to spare.
+local CHIP_TEXT_W = 156
 
 -- A quiet chip under the menu bar on the call's display while meeting mode is on. Decorative:
 -- clicks go to the window under it.
@@ -470,17 +565,28 @@ local function meetingLayer(ctx, island)
     local bar = ctx.data.bar
     if not message.isTarget({ display = m.display } :: any, island.display, bar and bar.workspaces,
         focusedWorkspace(ctx), bar and bar.monitorId) then return nil end
-    local chip = { key = "chip", h = 26, gap = 7, pad = 10, radius = 13, fill = C.overlay,
-        dy = (island.menuBar or 0) + 6, decorative = true,
+    local chip = { key = "chip", h = 26, gap = 7, pad = 10, radius = 13, material = C.style.overlayMaterial, fill = C.overlay,
+        border = C.rim, borderWidth = 1, dy = (island.menuBar or 0) + 6, decorative = true,
         appear = { opacity = 0, dy = -8, animate = MOTION }, exit = { opacity = 0, animate = 0.16 },
-        ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = "#ff453a", decorative = true } }
+        ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
     if type(m.bundle) == "string" then
         chip[#chip + 1] = ui.icon{ key = "icon", app = m.bundle, w = 16, h = 16, placeholder = "app.dashed",
             decorative = true }
     end
     chip[#chip + 1] = ui.text{ key = "text", text = "Meeting · notices paused", size = 12, weight = "semibold",
-        color = C.text, decorative = true }
-    return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top", ui.row(chip) }
+        color = C.text, decorative = true, lines = 1, maxWidth = CHIP_TEXT_W }
+    if C.style.liquidBlur then
+        -- Native glass needs the chip's width: padding, dot, the icon if any, and room for the text.
+        local w = 20 + 8 + 7 + CHIP_TEXT_W + (if type(m.bundle) == "string" then 16 + 7 else 0)
+        local outer = { key = "chip", dy = chip.dy, decorative = true, appear = chip.appear, exit = chip.exit }
+        local content = { key = "row", gap = 7, pad = 10, center = true, decorative = true }
+        for i = 1, #chip do
+            content[i] = chip[i]
+        end
+        return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top",
+            liquid(outer, w, 26, 13, liquidLook(), ui.row, content) }
+    end
+    return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top", frost(ui.row, chip, C.style.blur) }
 end
 
 -- Island components ---------------------------------------------------------------------
@@ -499,7 +605,7 @@ end
 local function stripItems(list, h: number, side: string?)
     local row = { key = "components" .. (side or ""), h = h, gap = 10, pad = 12, radius = h / 2,
         fill = STRIP_FILL, align = if side == "left" then "topTrailing" elseif side == "right" then "topLeading" else "top",
-        appear = { opacity = 0, scale = 0.9, animate = MOTION }, exit = { opacity = 0, animate = 0.14 } }
+        appear = { opacity = 0, scale = 0.96, animate = MOTION }, exit = { opacity = 0, animate = 0.14 } }
     for _, m in list do
         local id = m.id
         row[#row + 1] = ui.component{ key = id, id = id, view = m.compact, help = m.title,
@@ -538,12 +644,13 @@ local function componentLayer(ctx, island)
     end
     if shown and shown.expanded then
         layer[#layer + 1] = ui.stack{ key = "panel", w = width, h = height, align = "top",
-            ui.component{ key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
-                align = "top", dy = h + 8, pad = 14, radius = 20, fill = C.panel,
+            frost(ui.component, { key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
+                align = "top", dy = h + 8, pad = 14, radius = 20, material = C.style.overlayMaterial, fill = C.panel,
+                border = C.rim, borderWidth = 1,
                 shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
                 appear = { opacity = 0, dy = -12, scale = 0.95, animate = MOTION },
                 exit = { opacity = 0, dy = -8, animate = 0.16 },
-                onOutsidePress = closeComponent } }
+                onOutsidePress = closeComponent }, C.style.blur) }
     else
         ctx.state.component = nil
     end
@@ -590,7 +697,8 @@ local function sheetView(ctx, w: number, h: number)
 end
 
 function render(ctx)
-    C = colors.pick(ctx.data.vars)
+    C = colors.pick(ctx.data.vars, savedStyle(ctx))
+    MOTION = C.style.motion
     local island = ctx.data.island
     if not island then
         return ui.box{ w = 0, h = 0 }

@@ -30,6 +30,18 @@ check("hide list: bad entry dropped", o.hide ~= nil and #o.hide == 1 and o.hide[
 o, problems = options.normalize({ labels = { a = "b", c = 1 } })
 check("labels: bad entry dropped", o.labels ~= nil and o.labels.a == "b" and o.labels.c == nil and #problems == 1)
 
+o, problems = options.normalize({ tint = 0.7 })
+check("tint kept", o.tint == 0.7 and #problems == 0)
+o, problems = options.normalize({ tint = 2 })
+check("tint out of range: dropped", o.tint == nil and #problems == 1, problems[1])
+o, problems = options.normalize({ tint = "solid" })
+check("tint not a number: dropped", o.tint == nil and #problems == 1, problems[1])
+
+o, problems = options.normalize({ style = "solid" })
+check("style kept", o.style == "solid" and #problems == 0)
+o, problems = options.normalize({ style = "neon" })
+check("unknown style: dropped", o.style == nil and #problems == 1, problems[1])
+
 o, problems = options.normalize({ hyper = {} })
 check("hyper: must be a string", o.hyper == nil and #problems == 1)
 

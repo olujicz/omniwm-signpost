@@ -31,14 +31,14 @@ end
 local n, err = parse({ title = "Built" })
 check("defaults: ok", n ~= nil and err == nil)
 check("defaults: seconds", n and n.seconds == 1.8)
-check("defaults: accent", n and n.accent == "#0a84ff")
+check("defaults: accent", n and n.accent == "#0a84ff" and n.accentName == "blue")
 check("defaults: text", n and n.text == "" and n.detail == "")
 check("defaults: look", n and n.look == nil)
 
 n = parse({ title = "a", accent = "amber" })
-check("accent amber", n and n.accent == "#ffb340")
+check("accent amber", n and n.accent == "#ffb340" and n.accentName == "amber")
 n = parse({ title = "a", accent = "#12ab34" })
-check("accent hex", n and n.accent == "#12ab34")
+check("accent hex", n and n.accent == "#12ab34" and n.accentName == nil)
 n, err = parse({ title = "a", accent = "pink" })
 check("accent unknown", n == nil and err == "unknown accent: pink")
 

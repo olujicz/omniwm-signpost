@@ -179,6 +179,13 @@ function core.make(wm: any): (options: any?) -> ()
             end
         end
 
+        -- The style switch, kept by the widget across restarts (a `style` option wins at reload).
+        for _, style in { "glass", "solid" } do
+            wm.command("Signpost Style: " .. style:sub(1, 1):upper() .. style:sub(2), function()
+                wm.dispatch("shell", "trigger", WIDGET, "style", style)
+            end)
+        end
+
         local actions: { [string]: (ctx: any) -> () } = {}
         if opts.notices then
             actions["signpost.windowState"] = function(ctx: any)
@@ -257,6 +264,14 @@ function core.make(wm: any): (options: any?) -> ()
                 wm.dispatch("shell", "unset", "signpost.theme")
             else
                 wm.dispatch("shell", "set", "signpost.theme", "dark")
+            end
+            if opts.style then
+                wm.dispatch("shell", "trigger", WIDGET, "style", opts.style)
+            end
+            if opts.tint then
+                wm.dispatch("shell", "set", "signpost.tint", tostring(opts.tint))
+            else
+                wm.dispatch("shell", "unset", "signpost.tint")
             end
             wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
         end)

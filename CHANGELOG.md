@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Closer to native macOS: notices default to a Liquid Glass capsule (the "glass" look, rebuilt), and the cheat sheet, column map, meeting chip and component panel use Liquid Glass too. Text uses macOS sizes, card titles are plain text, and the row Return runs is filled with the accent like Spotlight's top hit. The other looks stay as they were; pick one with `--look` or "Signpost Look: …" in the palette. A look you picked before is kept.
+- Styles: `style = "solid"`, or "Signpost Style: Solid" in the palette, brings back the earlier solid look, pill notices included. "Signpost Style: Glass" switches back.
+- Tint: `tint` (0 to 1, default 0.4) sets how solid those surfaces are. Try `omniwmctl shell set signpost.tint 0.7` to see a value at once.
+- In the glass style, the glass notice, the column map, the meeting chip and the HUD notice sit on native Liquid Glass (light rim, soft shadow). They stay solid with Reduce Transparency on. The glass notice is one width now: the title on top, text and detail below, cut short with "…" when too long.
+- Glass surfaces have a stronger blur and a light rim on the edge, like macOS's own glass.
+- Notice accents (blue, amber, green, red, purple, gray) and the meeting chip's dot use the theme's system colors, so they stay readable in light mode.
+- Fixed: with Reduce Transparency on, notices, the sheet and the chips turn solid. Before, a see-through surface lost its blur but stayed see-through.
 - Signpost follows your theme: notices, the sheet, the column map and the meeting chip use the shell palette's colors and switch with macOS light and dark mode. Switch: `followAppearance = false` keeps the always-dark look.
 
 - Bring it here: Hyper+G (or "Signpost: Bring Window Here" in the palette) brings the window that last opened out of sight next to the focused one. The "Opened on …" notice names the key. Switch: `bringHere`; key: `keys.bring`.

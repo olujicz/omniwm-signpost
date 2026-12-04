@@ -10,6 +10,7 @@ export type Notice = {
     bundle: string?,
     symbol: string?,
     accent: string,
+    accentName: string?, -- the named accent, if one (blue when none was given)
     look: string?,
     seconds: number,
     display: string?,
@@ -63,11 +64,12 @@ function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice
         fields[key] = v
     end
 
-    local accent = ACCENTS.blue
+    local accent, accentName = ACCENTS.blue, "blue"
     if t.accent ~= nil then
         local a = tostring(t.accent)
+        accentName = nil
         if ACCENTS[a] then
-            accent = ACCENTS[a]
+            accent, accentName = ACCENTS[a], a
         elseif string.match(a, "^#%x%x%x%x%x%x$") then
             accent = a
         else
@@ -103,6 +105,7 @@ function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice
         bundle = fields.bundle,
         symbol = fields.symbol,
         accent = accent,
+        accentName = accentName,
         look = look,
         seconds = seconds,
         display = fields.display,

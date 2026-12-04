@@ -1,11 +1,34 @@
 --!strict
--- Signpost's colors. `themed` uses the shell palette's roles, so notices, the sheet, the column
--- map and the meeting chip follow the theme and macOS light/dark like OmniWM's own widgets.
--- `dark` is the original always-dark look (setup{ followAppearance = false }).
+-- Signpost's colors and style. `themed` uses the shell palette's roles, so notices, the sheet,
+-- the column map and the meeting chip follow the theme and macOS light/dark like OmniWM's own
+-- widgets. `dark` is the original always-dark look (setup{ followAppearance = false }).
+-- Two styles: "glass" (default) puts every surface on Liquid Glass or a frosted material, with
+-- `tint` (0–1, setup{ tint = … }) for how much of the theme's surface color covers it: 0 shows
+-- the bare blur, 1 is solid. "solid" is Signpost's earlier look: solid panels, accent titles.
 -- Notice accents and the call dot stay fixed: they carry meaning. Pure; tested by
 -- tests/colors.test.luau.
 
 local colors = {}
+
+colors.DEFAULT_TINT = 0.4
+colors.styles = { "glass", "solid" }
+
+-- What differs between the styles besides color: materials, sheet geometry and motion.
+export type Style = {
+    name: string,
+    defaultLook: string, -- notice look when none was picked
+    sheetMaterial: string, -- the cheat sheet
+    overlayMaterial: string?, -- column map, meeting chip, component panel
+    noticeMaterial: string?, -- banner and chip notice looks
+    sheetPad: number, sheetRadius: number, sheetGap: number, gap: number,
+    cardRadius: number, fieldRadius: number, activeBorder: number,
+    sheetShadowRadius: number, sheetShadowY: number, sheetBounce: number,
+    accentTitles: boolean, -- every card title in the accent, not only the active card's
+    returnFill: boolean, -- the row Return runs is filled with the accent (else tinted)
+    motion: { response: number, bounce: number },
+    blur: number?, -- blur radius of the frosted surfaces (nil: OmniShell's own, 20)
+    liquidBlur: number?, -- native Liquid Glass (liquid.luau) on fixed-size pieces, with this blur; nil: none
+}
 
 export type Colors = {
     text: string, muted: string, hyper: string, onAccent: string,
@@ -17,9 +40,80 @@ export type Colors = {
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
     -- column map, meeting chip, component panel
     segment: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
+    rim: string?, -- light edge on glass surfaces (glass style only)
+    alert: string, -- the meeting chip's call dot
+    accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
+    style: Style,
 }
 
-colors.dark = {
+local STYLES: { [string]: Style } = {
+    glass = {
+        name = "glass", defaultLook = "glass",
+        sheetMaterial = "glass", overlayMaterial = "glass", noticeMaterial = "popover",
+        -- Concentric corners: the sheet's radius is its padding plus the cards' radius.
+        sheetPad = 12, sheetRadius = 26, sheetGap = 12, gap = 12, cardRadius = 14, fieldRadius = 14, activeBorder = 1,
+        sheetShadowRadius = 24, sheetShadowY = 8, sheetBounce = 0.05,
+        accentTitles = false, returnFill = true,
+        motion = { response = 0.32, bounce = 0.08 },
+        blur = 30,
+        liquidBlur = 14,
+    },
+    solid = {
+        name = "solid", defaultLook = "pill",
+        sheetMaterial = "popover", overlayMaterial = nil, noticeMaterial = nil,
+        sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, cardRadius = 14, fieldRadius = 12, activeBorder = 1.5,
+        sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
+        accentTitles = true, returnFill = false,
+        motion = { response = 0.34, bounce = 0.18 },
+    },
+}
+
+-- Hex colors take an alpha byte; palette roles take a decimal opacity.
+function colors.alpha(color: string, alpha: string): string
+    if string.sub(color, 1, 1) == "#" then return string.sub(color, 1, 7) .. alpha end
+    return color .. "/" .. tostring((tonumber(alpha, 16) or 255) / 255)
+end
+
+-- `color` at opacity `o` (0–1).
+local function over(color: string, o: number): string
+    o = math.clamp(o, 0, 1)
+    if string.sub(color, 1, 1) == "#" then
+        return string.sub(color, 1, 7) .. string.format("%02x", math.floor(o * 255 + 0.5))
+    end
+    return color .. "/" .. tostring(math.floor(o * 1000 + 0.5) / 1000)
+end
+
+-- Surfaces that take the tint; glass (and, in the glass style, the small overlays) take less
+-- of it so they still read as glass.
+local SURFACES = { "pill", "banner", "chip", "hud", "sheet", "overlay", "panel" }
+local GLASS_SHARE = 0.7
+
+-- The system colors behind the notice accents (message.luau keeps the dark-mode hex values).
+local ACCENT_ROLES = { blue = "blue", amber = "orange", green = "green", red = "red", purple = "purple", gray = "gray" }
+
+-- Glass style --------------------------------------------------------------------------
+
+local GLASS_DARK = {
+    text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#1c1c1e",
+    bannerBorder = "#ffffff14", shadow = "#00000040", shadowStrong = "#00000059",
+    sheetBorder = "#ffffff1a", sheetShadow = "#00000059", cap = "#ffffff1f", card = "#ffffff08",
+    cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
+    tag = "#ffffff0d",
+    segment = "#f2f2f4", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c",
+}
+
+local GLASS_THEMED = {
+    text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "accentForeground",
+    bannerBorder = "foreground/0.08", shadow = "shadow/0.25", shadowStrong = "shadow/0.32",
+    sheetBorder = "foreground/0.1", sheetShadow = "shadow/0.32", cap = "foreground/0.12",
+    card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
+    fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
+    segment = "foreground", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55",
+}
+
+-- Solid style: the earlier palettes, as they were ----------------------------------------
+
+local SOLID_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#ffffff",
     pill = "#121317d9", glass = "#ffffff10", banner = "#16171bf0", bannerBorder = "#ffffff14", chip = "#000000b3",
     hud = "#121317e6", shadow = "#00000066", shadowStrong = "#00000080",
@@ -27,9 +121,9 @@ colors.dark = {
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
     tag = "#ffffff0d",
     segment = "#f2f2f4", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#000000b3", panel = "#121317f2",
-} :: Colors
+}
 
-colors.themed = {
+local SOLID_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "#ffffff",
     pill = "surface/0.88", glass = "foreground/0.06", banner = "surface/0.95", bannerBorder = "foreground/0.08",
     chip = "surface/0.85", hud = "surface/0.92", shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
@@ -38,18 +132,73 @@ colors.themed = {
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
     segment = "foreground", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface/0.85",
     panel = "surface/0.95",
-} :: Colors
+}
 
--- The shell var signpost.theme = "dark" (set by setup) keeps the original look.
-function colors.pick(vars: { [string]: string }?): Colors
-    if vars and vars["signpost.theme"] == "dark" then return colors.dark end
-    return colors.themed
+-- A set of colors for `theme` ("dark" or nil), `tint` (nil: the style's own) and `style`
+-- ("glass" or "solid"; anything else is glass).
+function colors.make(theme: string?, tint: number?, style: string?): Colors
+    local s = STYLES[style or "glass"] or STYLES.glass
+    local dark = theme == "dark"
+    local surface = if dark then "#121317" else "surface"
+    local out: { [string]: any }
+    if s.name == "solid" then
+        out = table.clone(if dark then SOLID_DARK else SOLID_THEMED)
+        -- Solid keeps its own opacities unless a tint is set.
+        if tint ~= nil then
+            for _, name in SURFACES do
+                out[name] = over(surface, tint)
+            end
+        end
+    else
+        local t = math.clamp(tint or colors.DEFAULT_TINT, 0, 1)
+        out = table.clone(if dark then GLASS_DARK else GLASS_THEMED)
+        for _, name in SURFACES do
+            out[name] = over(surface, t)
+        end
+        out.glass = over(surface, t * GLASS_SHARE)
+        out.overlay = out.glass
+    end
+    if s.name == "glass" then
+        out.rim = if dark then "#ffffff26" else "#ffffff2e"
+        out.sheetBorder = out.rim
+    end
+    out.alert = if dark then "#ff453a" else "red"
+    out.accents = if dark then nil else ACCENT_ROLES
+    out.style = s
+    return (out :: any) :: Colors
 end
 
--- Hex colors take an alpha byte; palette roles take a decimal opacity.
-function colors.alpha(color: string, alpha: string): string
-    if string.sub(color, 1, 1) == "#" then return string.sub(color, 1, 7) .. alpha end
-    return color .. "/" .. tostring((tonumber(alpha, 16) or 255) / 255)
+colors.dark = colors.make("dark")
+colors.themed = colors.make(nil)
+
+function colors.isStyle(name: any): boolean
+    return type(name) == "string" and STYLES[name] ~= nil
+end
+
+-- The tint as set in shell var signpost.tint, or nil when unset or not a number.
+function colors.tint(vars: { [string]: string }?): number?
+    local n = tonumber(vars and vars["signpost.tint"])
+    if n == nil or n ~= n then return nil end
+    return math.clamp(n, 0, 1)
+end
+
+-- Built sets are kept, so the same inputs give the same table (the sheet cache compares it).
+local cache: { [string]: Colors } = {}
+
+-- The shell var signpost.theme = "dark" (set by setup) keeps the always-dark colors;
+-- signpost.tint sets the tint. `style` is the style the widget keeps (nil: glass).
+function colors.pick(vars: { [string]: string }?, style: string?): Colors
+    local theme = if vars and vars["signpost.theme"] == "dark" then "dark" else nil
+    local name = if colors.isStyle(style) then style :: string else "glass"
+    local tint = colors.tint(vars)
+    if name == "glass" and tint == nil then return if theme then colors.dark else colors.themed end
+    local key = (theme or "themed") .. ":" .. name .. ":" .. tostring(tint)
+    local found = cache[key]
+    if not found then
+        found = colors.make(theme, tint, name)
+        cache[key] = found
+    end
+    return found
 end
 
 return colors
