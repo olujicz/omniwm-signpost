@@ -8,6 +8,9 @@
 - In the glass style, the glass notice, the column map, the meeting chip and the HUD notice sit on native Liquid Glass (light rim, soft shadow). They stay solid with Reduce Transparency on. The glass notice is one width now: the title on top, text and detail below, cut short with "…" when too long.
 - Glass surfaces have a stronger blur and a light rim on the edge, like macOS's own glass.
 - Notice accents (blue, amber, green, red, purple, gray) and the meeting chip's dot use the theme's system colors, so they stay readable in light mode.
+- The cheat sheet names OmniWM 0.9's new actions (Undo and Redo layout change, Columns on screen, Resize toward…, OmniWM settings) and puts them on the right cards.
+- Fixed: the cheat sheet's catalog held eight stray copies of its layout table inside the grouping code (left over from 0.4.0). It worked, but rebuilt that table on every lookup.
+- Signpost needs OmniWM 0.9 or later; the README said 0.8.
 - Fixed: with Reduce Transparency on, notices, the sheet and the chips turn solid. Before, a see-through surface lost its blur but stayed see-through.
 - Signpost follows your theme: notices, the sheet, the column map and the meeting chip use the shell palette's colors and switch with macOS light and dark mode. Switch: `followAppearance = false` keeps the always-dark look.
 

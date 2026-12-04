@@ -44,7 +44,7 @@ Every feature can be turned off. See [Options](#options). The strip shows only w
 
 ## Requirements
 
-- macOS with OmniWM 0.8 or later
+- macOS with OmniWM 0.9 or later (Signpost needs `init.luau`, which 0.9 added)
 - `jq`, only for the `signpost-notice` command (`brew install jq`)
 
 ## Install
