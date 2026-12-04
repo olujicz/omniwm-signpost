@@ -124,13 +124,14 @@ local function textWidth(m, texts, max: number): number
     return math.min(max, math.ceil(w) + 2)
 end
 
--- The solid style's see-through pieces on native glass, so the windows behind are blurred (a
--- frosted material only blurs Signpost's own layers): the piece's own fill, outline and shadow
--- move onto the glass cover. `props` are a frosted look's; w × h is its size.
+-- A frosted look on native glass, so the windows behind are blurred (a frosted material only
+-- blurs Signpost's own layers): the piece's own fill, outline and shadow move onto the glass
+-- cover. `props` are a frosted look's; w × h is its size. Used by the solid style's see-through
+-- looks and by the pill in either style.
 -- `base`: a tint on the glass itself, under the piece's own fill.
-local function solidNative(build, props, w: number, h: number, align: string?, base: string?)
+local function onNative(build, props, w: number, h: number, align: string?, base: string?)
     local look = { fill = base or "#00000000", cover = props.fill, edge = props.border, edgeWidth = props.borderWidth,
-        blur = C.style.nativeBlur, shadow = props.shadow or "#00000000",
+        blur = C.style.nativeBlur or C.style.liquidBlur, shadow = props.shadow or "#00000000",
         shadowRadius = if props.shadowRadius then math.min(props.shadowRadius, 20) else nil,
         shadowOffset = props.shadowOffset }
     local radius = props.radius
@@ -168,14 +169,14 @@ function LOOKS.pill(m)
         U.text{ key = "label", text = m.title, size = 14, weight = "bold", color = m.accent, lines = 1, maxWidth = 200 },
         body(m.text, 14, "medium", 200),
         muted(m.detail, 12, 220))
-    if not C.style.nativeBlur then return U.row, props end
+    if not (C.style.nativeBlur or C.style.liquidBlur) then return U.row, props end
     local w = rowWidth(12, 10, {
         if m.bundle then 26 else nil, 18,
         textWidth(m, { { m.title, 14, "bold" } }, 200),
         if m.text ~= "" then textWidth(m, { { m.text, 14, "medium" } }, 200) else nil,
         if m.detail ~= "" then textWidth(m, { { m.detail, 12 } }, 220) else nil,
     })
-    return solidNative(U.row, props, w, 44)
+    return onNative(U.row, props, w, 44)
 end
 
 -- Solid style's glass: frosted, no outline, coloured glow; the title sits in a tinted badge.
@@ -201,7 +202,7 @@ local function solidGlass(m)
         if m.detail ~= "" then textWidth(m, { { m.detail, 12 } }, 200) else nil,
         2,
     })
-    return solidNative(U.row, props, w, 50, nil, C.glassBase)
+    return onNative(U.row, props, w, 50, nil, C.glassBase)
 end
 
 -- The glass notice hugs its text on native glass (a glass body needs its size up front, so the
@@ -308,7 +309,7 @@ function LOOKS.chip(m)
     }
     -- On native glass: padding, dot and gap, then the text, measured.
     local w = 2 * 10 + 8 + 7 + textWidth(m, { { line, 12, "semibold" } }, 360)
-    if C.style.nativeBlur then return solidNative(U.row, props, w, 28) end
+    if C.style.nativeBlur then return onNative(U.row, props, w, 28) end
     if not C.style.liquidBlur then return U.row, props end
     props.material, props.fill, props.radius, props.pad = nil, nil, nil, nil
     table.insert(props, 1, U.box{ key = "start", w = 10 - 7, h = 1 })
@@ -338,7 +339,7 @@ end
 -- The glass style's HUD sits on native Liquid Glass: its size is fixed.
 function LOOKS.hud(m)
     local build, props = frostedHud(m)
-    if C.style.nativeBlur then return solidNative(build, props, props.w, props.h, "center") end
+    if C.style.nativeBlur then return onNative(build, props, props.w, props.h, "center") end
     if not C.style.liquidBlur then return build, props end
     local w, h, radius = props.w, props.h, props.radius
     props.material, props.fill, props.radius = nil, nil, nil
