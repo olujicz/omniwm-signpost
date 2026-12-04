@@ -8,6 +8,8 @@
 -- Notice accents and the call dot stay fixed: they carry meaning. Pure; tested by
 -- tests/colors.test.luau.
 
+local message = require("./message")
+
 local colors = {}
 
 colors.DEFAULT_TINT = 0.75
@@ -83,6 +85,13 @@ local STYLES: { [string]: Style } = {
         nativeBlur = 14,
     },
 }
+-- The style names, sorted. The config half (options.luau) keeps its own copy;
+-- tests/message.test.luau checks it against this one.
+colors.STYLE_NAMES = {} :: { string }
+for name in STYLES do
+    table.insert(colors.STYLE_NAMES, name)
+end
+table.sort(colors.STYLE_NAMES)
 
 -- Hex colors take an alpha byte; palette roles take a decimal opacity.
 function colors.alpha(color: string, alpha: string): string
@@ -104,8 +113,11 @@ end
 local SURFACES = { "pill", "banner", "chip", "hud", "sheet", "overlay", "panel" }
 local GLASS_SHARE = 0.7
 
--- The system colors behind the notice accents (message.luau keeps the dark-mode hex values).
-local ACCENT_ROLES = { blue = "blue", amber = "orange", green = "green", red = "red", purple = "purple", gray = "gray" }
+-- The system colors behind the notice accents (message.luau owns the accents).
+local ACCENT_ROLES: { [string]: string } = {}
+for name, accent in message.ACCENTS do
+    ACCENT_ROLES[name] = accent.role
+end
 
 -- Glass style --------------------------------------------------------------------------
 

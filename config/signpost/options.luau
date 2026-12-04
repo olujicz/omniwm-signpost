@@ -5,6 +5,10 @@
 
 local options = {}
 
+-- The styles, in the order the palette lists them. The widget (colors.luau) keeps its own copy;
+-- tests/message.test.luau checks they match.
+options.STYLES = { "glass", "solid" }
+
 export type Keys = { windowState: string?, cheatSheet: string?, bring: string?, meeting: string? }
 export type Options = {
     notices: boolean,
@@ -90,10 +94,10 @@ function options.normalize(raw: any): (Options, { string })
         end
     end
     if ok("style") then
-        if raw.style == "glass" or raw.style == "solid" then
+        if table.find(options.STYLES, raw.style) then
             out.style = raw.style
         else
-            table.insert(problems, "style must be \"glass\" or \"solid\", got " .. raw.style)
+            table.insert(problems, "style must be \"" .. table.concat(options.STYLES, "\" or \"") .. "\", got " .. raw.style)
         end
     end
     if ok("noticePosition") then

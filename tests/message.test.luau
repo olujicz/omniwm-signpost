@@ -142,6 +142,31 @@ local appear = motion.appear
 message.mirrorMotion(motion)
 check("mirrorMotion: rises from below", motion.appear.dy == 8 and appear.dy == -8 and motion.exit.dy == nil)
 
+-- Lists the two halves can't share (the config half can't require widget files): they must stay the same.
+local function sameList(a: { string }, b: { string }): boolean
+    if #a ~= #b then return false end
+    for i, v in a do
+        if b[i] ~= v then return false end
+    end
+    return true
+end
+local core = require("../config/signpost/core")
+local options = require("../config/signpost/options")
+local colors = require("../shell/widgets/signpost/colors")
+local looks = require("../shell/widgets/signpost/looks")
+check("looks: same in the config half", sameList(core.LOOKS, message.LOOKS))
+local configStyles = table.clone(options.STYLES)
+table.sort(configStyles)
+check("styles: same in the config half", sameList(configStyles, colors.STYLE_NAMES))
+local sized = 0
+for _, look in message.LOOKS do
+    check("looks: " .. look .. " has a size", looks.WIDTH[look] ~= nil and looks.HEIGHT[look] ~= nil)
+end
+for _ in looks.WIDTH do
+    sized += 1
+end
+check("looks: no size for an unknown look", sized == #message.LOOKS)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

@@ -22,21 +22,27 @@ local MAX_BYTES = 4096
 local DEFAULT_SECONDS = 1.8
 local MIN_SECONDS, MAX_SECONDS = 0.5, 10
 
-local ACCENTS: { [string]: string } = {
-    blue = "#0a84ff",
-    amber = "#ffb340",
-    green = "#30d158",
-    red = "#ff453a",
-    purple = "#bf5af2",
-    gray = "#8e8e93",
-}
-
-local LOOKS = { pill = true, glass = true, banner = true, chip = true, hud = true }
-
 local message = {}
 
+-- The named notice accents: the dark-mode hex value, and the system color colors.luau uses so
+-- the accent adapts to light mode. bin/signpost-notice keeps its own copy of the names;
+-- tests/notice-cli.test.sh checks it against this one.
+local ACCENTS: { [string]: { hex: string, role: string } } = {
+    blue = { hex = "#0a84ff", role = "blue" },
+    amber = { hex = "#ffb340", role = "orange" },
+    green = { hex = "#30d158", role = "green" },
+    red = { hex = "#ff453a", role = "red" },
+    purple = { hex = "#bf5af2", role = "purple" },
+    gray = { hex = "#8e8e93", role = "gray" },
+}
+message.ACCENTS = ACCENTS
+
+-- The notice looks. The config half (core.luau) and bin/signpost-notice keep their own copies;
+-- tests/message.test.luau and tests/notice-cli.test.sh check them against this one.
+message.LOOKS = { "pill", "glass", "banner", "chip", "hud" }
+
 function message.isLook(name: string): boolean
-    return LOOKS[name] == true
+    return table.find(message.LOOKS, name) ~= nil
 end
 
 local function optionalString(t: any, key: string): (string?, string?)
@@ -63,12 +69,12 @@ function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice
         fields[key] = v
     end
 
-    local accent, accentName = ACCENTS.blue, "blue"
+    local accent, accentName = ACCENTS.blue.hex, "blue"
     if t.accent ~= nil then
         local a = tostring(t.accent)
         accentName = nil
         if ACCENTS[a] then
-            accent, accentName = ACCENTS[a], a
+            accent, accentName = ACCENTS[a].hex, a
         elseif string.match(a, "^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$") then
             accent = a
         else
@@ -79,7 +85,7 @@ function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice
     local look: string? = nil
     if t.look ~= nil then
         local l = tostring(t.look)
-        if not LOOKS[l] then return nil, "unknown look: " .. l end
+        if not message.isLook(l) then return nil, "unknown look: " .. l end
         look = l
     end
 
