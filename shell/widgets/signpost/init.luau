@@ -674,7 +674,7 @@ local function columnMapLayer(ctx, island)
     end
     return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
         frost(ui.stack, { key = "pill", pad = 9, radius = 12, material = C.style.overlayMaterial, fill = C.overlay,
-            border = C.rim, borderWidth = 1, dy = -(gap + 18), decorative = true,
+            border = C.rim, borderWidth = colors.HAIRLINE, dy = -(gap + 18), decorative = true,
             appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 },
             ui.row(row) }, C.style.blur) }
 end
@@ -693,7 +693,7 @@ local function meetingLayer(ctx, island)
     if not message.isTarget({ display = m.display } :: any, island.display, bar and bar.workspaces,
         focusedWorkspace(ctx), bar and bar.monitorId) then return nil end
     local chip = { key = "chip", h = 26, gap = 7, pad = 10, radius = 13, material = C.style.overlayMaterial, fill = C.overlay,
-        border = C.rim, borderWidth = 1, dy = (island.menuBar or 0) + 6, decorative = true,
+        border = C.rim, borderWidth = colors.HAIRLINE, dy = (island.menuBar or 0) + 6, decorative = true,
         appear = { opacity = 0, dy = -8, animate = MOTION }, exit = { opacity = 0, animate = 0.16 },
         ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
     if type(m.bundle) == "string" then
@@ -773,7 +773,7 @@ local function componentLayer(ctx, island)
         layer[#layer + 1] = ui.stack{ key = "panel", w = width, h = height, align = "top",
             frost(ui.component, { key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
                 align = "top", dy = h + 8, pad = 14, radius = 20, material = C.style.overlayMaterial, fill = C.panel,
-                border = C.rim, borderWidth = 1,
+                border = C.rim, borderWidth = colors.HAIRLINE,
                 shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
                 appear = { opacity = 0, dy = -12, scale = 0.95, animate = MOTION },
                 exit = { opacity = 0, dy = -8, animate = 0.16 },

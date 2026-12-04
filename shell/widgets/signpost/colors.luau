@@ -11,6 +11,8 @@
 local colors = {}
 
 colors.DEFAULT_TINT = 0.75
+-- Width of the hairlines around glass pieces: one pixel on a Retina display, as macOS draws them.
+colors.HAIRLINE = 0.5
 colors.styles = { "glass", "solid" }
 
 -- What differs between the styles besides color: materials, sheet geometry and motion.
@@ -37,7 +39,8 @@ export type Style = {
 -- Native glass optics (ui.glass): `saturation` of the colors behind (1 is neutral), `rim` its
 -- bright edge (OmniShell's default is 0.1), `light` where it comes from (x −1 left … 1 right,
 -- y −1 top … 1 bottom). Signpost covers the glass with its tint (colors.liquidLook), so the rim
--- stays off and a dark hairline and a top sheen draw the edge, as on macOS's tinted glass.
+-- stays off. As on macOS's own notifications, the edge is two quiet hairlines (half a point): a
+-- faint light one inside, all the way round, and a soft dark one outside. No bright top gloss.
 export type Optics = { saturation: number, rim: number, light: { x: number, y: number } }
 
 export type Colors = {
@@ -175,8 +178,8 @@ function colors.make(theme: string?, tint: number?, style: string?): Colors
         out.overlay = out.glass
     end
     if s.name == "glass" then
-        out.rim = if dark then "#ffffff26" else "#ffffff2e"
-        out.edge = if dark then "#00000099" else "shadow/0.35"
+        out.rim = if dark then "#ffffff14" else "#ffffff1f"
+        out.edge = if dark then "#00000066" else "shadow/0.3"
         out.sheetBorder = out.rim
     end
     out.alert = if dark then "#ff453a" else "red"

@@ -309,7 +309,7 @@ function view.render(model, env)
     end
     return frost(ui.column, { key = "sheet", w = panelW, maxHeight = panelH, gap = S.sheetGap, pad = S.sheetPad,
         radius = S.sheetRadius, material = S.sheetMaterial, fill = C.sheet,
-        border = C.sheetBorder, borderWidth = if C.rim then 1 else 0.5,
+        border = C.sheetBorder, borderWidth = colors.HAIRLINE,
         shadow = C.sheetShadow, shadowRadius = S.sheetShadowRadius, shadowOffset = { x = 0, y = S.sheetShadowY },
         appear = appear, exit = exit,
         focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,

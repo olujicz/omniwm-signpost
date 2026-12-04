@@ -16,6 +16,7 @@
 -- constructor and props; `k`: the ui constructors (tests pass their own).
 
 local MARGIN = 24
+local HAIRLINE = 0.5 -- colors.HAIRLINE (tests load this file without colors)
 
 return function(outer, w: number, h: number, radius: number, look, build, props, k: any?)
     local u = k or ui
@@ -31,18 +32,18 @@ return function(outer, w: number, h: number, radius: number, look, build, props,
     props.w, props.h = w, h
     props.key = props.key or "content"
     -- A cover paints the tint and a dark hairline over the glass, hiding its own bright rim, like
-    -- macOS's tinted glass; `sheen` lights its top edge.
+    -- macOS's tinted glass; `sheen` is a faint light hairline just inside it, all the way round.
     if look.cover then
         props.fill, props.radius = look.cover, radius
-        props.border, props.borderWidth = look.edge, if look.edge then look.edgeWidth or 1 else nil
+        props.border, props.borderWidth = look.edge, if look.edge then look.edgeWidth or HAIRLINE else nil
     end
     outer[#outer + 1] = build(props)
     if look.sheen then
-        -- The border of a box the piece's size, cut to its top corners: light from above.
-        outer[#outer + 1] = u.stack{ key = "sheen", w = w, h = math.min(h, radius + 2), mask = true, align = "topLeading",
-            decorative = true,
-            u.box{ w = w - 2, h = h - 2, dx = 1, dy = 1, radius = math.max(0, radius - 1), align = "topLeading",
-                border = look.sheen, borderWidth = 1, decorative = true } }
+        -- Even all round, not a gloss on the top edge: macOS's notifications have none.
+        local inset = look.edgeWidth or HAIRLINE
+        outer[#outer + 1] = u.box{ key = "sheen", w = w - 2 * inset, h = h - 2 * inset, dx = inset, dy = inset,
+            radius = math.max(0, radius - inset), align = "topLeading",
+            border = look.sheen, borderWidth = HAIRLINE, decorative = true }
     end
     return u.stack(outer)
 end

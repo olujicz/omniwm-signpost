@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Quieter glass edges, closer to macOS's own notifications: no bright highlight along the top, a faint light hairline all the way round and a softer dark one outside, half a point wide. Applies to notices, the cheat sheet, the column map, the meeting chip and the component panel.
 - `noticePosition = "top"` puts window notices (Hyper+I and the others) at the top of the window instead of the bottom, below the menu bar when the window reaches under it. The default stays `"bottom"`.
 - Closer to native macOS: notices default to a Liquid Glass capsule (the "glass" look, rebuilt), and the cheat sheet, column map, meeting chip and component panel use Liquid Glass too. Text uses macOS sizes, card titles are plain text, and the row Return runs is filled with the accent like Spotlight's top hit. The other looks stay as they were; pick one with `--look` or "Signpost Look: …" in the palette. A look you picked before is kept.
 - Styles: `style = "solid"`, or "Signpost Style: Solid" in the palette, brings back the earlier solid look, pill notices included. "Signpost Style: Glass" switches back. Its see-through notices (pill, glass, chip, HUD) now sit on native glass, so the window behind is blurred instead of showing through. The pill does in the glass style too.

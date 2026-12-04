@@ -62,7 +62,7 @@ check("themed call dot is the system red", colors.themed.alert == "red")
 check("glass: stronger blur", colors.themed.style.blur == 30 and solid.style.blur == nil)
 
 -- Native glass looks like macOS's tinted glass: the tint and a dark hairline cover the glass
--- (hiding its own bright rim), with a light sheen on the top edge.
+-- (hiding its own bright rim), with a faint light hairline inside it, all round.
 local o = colors.themed.style.optics
 check("glass: optics", o ~= nil and o.rim == 0 and o.light.y < 0 and colors.themed.style.sheetBlur ~= nil)
 local look = colors.liquidLook(colors.themed, "surface/0.3", 14)

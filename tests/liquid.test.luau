@@ -41,8 +41,9 @@ local covered = liquid({ key = "c" }, 100, 50, 20, { fill = "#00000000", cover =
     blur = 14 }, kind("row"), {}, k)
 local body, sheen = covered[3], covered[4]
 check("cover tints the content and draws the hairline", body.fill == "surface/0.7" and body.radius == 20
-    and body.border == "e" and body.borderWidth == 1)
-check("sheen: the top edge only", sheen.key == "sheen" and sheen.mask == true and sheen.h == 22 and sheen[1].border == "s")
+    and body.border == "e" and body.borderWidth == 0.5)
+check("sheen: a hairline all round, inside the edge", sheen.key == "sheen" and sheen.w == 99 and sheen.h == 49
+    and sheen.dx == 0.5 and sheen.border == "s" and sheen.borderWidth == 0.5)
 check("no sheen without one", out[4] == nil)
 
 if failures > 0 then
