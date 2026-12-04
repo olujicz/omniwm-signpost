@@ -209,11 +209,13 @@ local function number(s: string?): number?
     return n
 end
 
--- The tint: shell var signpost.tint (setup's `tint`) when set, else macOS's glass setting as
--- setup read it (signpost.glassTint), else nil (the style's default).
-function colors.tint(vars: { [string]: string }?): number?
+-- The tint: shell var signpost.tint (setup's `tint`) when set, else, in the glass style, macOS's
+-- glass setting as setup read it (signpost.glassTint), else nil (the style's default). The solid
+-- style keeps its own opacities unless a tint is set by hand.
+function colors.tint(vars: { [string]: string }?, style: string?): number?
     local own = number(vars and vars["signpost.tint"])
     if own then return math.clamp(own, 0, 1) end
+    if style == "solid" then return nil end
     local glass = number(vars and vars["signpost.glassTint"])
     if glass then return colors.fromGlass(glass) end
     return nil
@@ -227,7 +229,7 @@ local cache: { [string]: Colors } = {}
 function colors.pick(vars: { [string]: string }?, style: string?): Colors
     local theme = if vars and vars["signpost.theme"] == "dark" then "dark" else nil
     local name = if colors.isStyle(style) then style :: string else "glass"
-    local tint = colors.tint(vars)
+    local tint = colors.tint(vars, name)
     if name == "glass" and tint == nil then return if theme then colors.dark else colors.themed end
     local key = (theme or "themed") .. ":" .. name .. ":" .. tostring(tint)
     local found = cache[key]

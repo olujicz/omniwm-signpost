@@ -78,6 +78,10 @@ check("fromGlass: Clear and Tinted ends", colors.fromGlass(0) == 0.2 and colors.
 check("tint follows macOS glass", colors.tint({ ["signpost.glassTint"] = "0.85" }) == colors.fromGlass(0.85))
 check("own tint wins over macOS glass", colors.tint({ ["signpost.tint"] = "0.3", ["signpost.glassTint"] = "1" }) == 0.3)
 check("no tint at all", colors.tint({}) == nil and colors.tint(nil) == nil)
+check("solid ignores macOS glass", colors.pick({ ["signpost.glassTint"] = "0" }, "solid").sheet == "surface/0.94"
+    and colors.tint({ ["signpost.glassTint"] = "0" }, "solid") == nil)
+check("solid takes a tint set by hand", colors.pick({ ["signpost.tint"] = "0.5", ["signpost.glassTint"] = "0" }, "solid").sheet
+    == "surface/0.5")
 check("glass tint picks the sheet", colors.pick({ ["signpost.glassTint"] = "0" }).sheet == "surface/0.2")
 
 check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")

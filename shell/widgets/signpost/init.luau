@@ -146,12 +146,13 @@ local function onLiquid(build, props, w: number, h: number, radius: number, alig
 end
 
 -- The width of the widest of `texts` ({ text, size, weight? }), at most `max`: measured with
--- ctx.format.measure (m.measure) when there is one, else `max`.
+-- ctx.format.measure (m.measure) when there is one, else `max`. Parentheses keep the width only
+-- (measure also returns the height).
 local function textWidth(m, texts, max: number): number
     if not m.measure then return max end
     local w = 0
     for _, t in texts do
-        if t[1] ~= "" then w = math.max(w, m.measure(t[1], { size = t[2], weight = t[3] })) end
+        if t[1] ~= "" then w = math.max(w, (m.measure(t[1], { size = t[2], weight = t[3] }))) end
     end
     return math.min(max, math.ceil(w) + 2)
 end
