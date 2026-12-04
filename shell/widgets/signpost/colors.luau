@@ -39,7 +39,7 @@ export type Colors = {
     sheet: string, sheetBorder: string, sheetShadow: string, cap: string, card: string, cardBorder: string,
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
     -- column map, meeting chip, component panel
-    segment: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
+    segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
     rim: string?, -- light edge on glass surfaces (glass style only)
     alert: string, -- the meeting chip's call dot
     accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
@@ -99,7 +99,7 @@ local GLASS_DARK = {
     sheetBorder = "#ffffff1a", sheetShadow = "#00000059", cap = "#ffffff1f", card = "#ffffff08",
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
     tag = "#ffffff0d",
-    segment = "#f2f2f4", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c",
+    segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c",
 }
 
 local GLASS_THEMED = {
@@ -108,7 +108,7 @@ local GLASS_THEMED = {
     sheetBorder = "foreground/0.1", sheetShadow = "shadow/0.32", cap = "foreground/0.12",
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
-    segment = "foreground", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55",
+    segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55",
 }
 
 -- Solid style: the earlier palettes, as they were ----------------------------------------
@@ -120,7 +120,7 @@ local SOLID_DARK = {
     sheet = "#101114eb", sheetBorder = "#ffffff12", sheetShadow = "#00000099", cap = "#ffffff1f", card = "#ffffff08",
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
     tag = "#ffffff0d",
-    segment = "#f2f2f4", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#000000b3", panel = "#121317f2",
+    segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#000000b3", panel = "#121317f2",
 }
 
 local SOLID_THEMED = {
@@ -130,7 +130,7 @@ local SOLID_THEMED = {
     sheet = "surface/0.94", sheetBorder = "foreground/0.08", sheetShadow = "shadow/0.5", cap = "foreground/0.12",
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
-    segment = "foreground", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface/0.85",
+    segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface/0.85",
     panel = "surface/0.95",
 }
 

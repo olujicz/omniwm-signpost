@@ -17,7 +17,8 @@
 -- top-left points; init.luau sends them) it sits at the bottom of that window, else at the top.
 -- The island envelope covers the whole display (shell.luau); empty areas pass clicks through.
 -- On niri workspaces a column map shows briefly at the bottom when the focused column changes
--- (shell var signpost.columnMap = "off" turns it off).
+-- (shell var signpost.columnMap = "off" turns it off); with Visible Containers on, the columns
+-- that fit on screen are half lit.
 -- Components listed under `island.components` in shell.luau show in a strip at the top of the
 -- display, split around the notch; click one to open its expanded view below.
 
@@ -498,7 +499,13 @@ local MAP_SECONDS = 1.3
 local function columnMapLayer(ctx, island)
     local state = ctx.state
     local quiet = (ctx.data.vars or {})["signpost.columnMap"] == "off" or island.focused == false or state.sheet
-    local m = columnmap.model(island.navigation)
+    -- Visible Containers (per display; nil or 0 when off). Read on every render so OmniWM keeps
+    -- sending it. The run's start is kept per workspace, quiet or not, so it follows scrolling.
+    local nav = island.navigation
+    local ws = if nav then tostring(nav.workspace) else ""
+    state.mapStarts = state.mapStarts or {}
+    local m = columnmap.model(nav, ctx.data.visibleContainers, state.mapStarts[ws])
+    if m then state.mapStarts[ws] = m.first end
     local key = if m then m.key else ""
     if quiet then
         state.mapKey = key
@@ -525,9 +532,10 @@ local function columnMapLayer(ctx, island)
     local row = { key = "segments", h = 6, gap = 5, align = "center" }
     for i = 1, m.count do
         local lit = i == m.focused
-        -- A tabbed column (several windows) gets a faint outline.
+        -- A tabbed column (several windows) gets a faint outline; other on-screen columns are
+        -- half lit (only with Visible Containers on).
         row[#row + 1] = ui.box{ key = "c" .. i, w = columnmap.width(m, i), h = 6, radius = 3,
-            fill = if lit then C.segment else C.segmentDim,
+            fill = if lit then C.segment elseif columnmap.inView(m, i) then C.segmentView else C.segmentDim,
             border = if m.tabs[i] > 1 and not lit then C.segmentTabs else nil, borderWidth = 1,
             animate = MOTION, decorative = true }
     end
