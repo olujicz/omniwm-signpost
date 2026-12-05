@@ -299,15 +299,19 @@ local function frostedHud(t, m)
             U.stack{ w = 22, h = 22, radius = 11, fill = m.accent, align = "bottomTrailing",
                 U.symbol{ name = m.symbol, size = 11, weight = "bold", color = C.onAccent } } }
         else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = m.accent }
-    return U.column, push({
-        key = "hud", w = 200, h = 150, gap = 6, pad = 12, radius = 22, align = "center",
+    -- A stack around the column, so the content sits in the middle of the square, not at its top.
+    return U.stack, {
+        key = "hud", w = 200, h = 150, radius = 22, align = "center",
         material = "popover", fill = C.hud,
         shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
         appear = { opacity = 0, scale = 0.8, animate = MOTION },
         exit = { opacity = 0, scale = 0.9, animate = 0.18 },
-        mark,
-        U.text{ key = "label", text = m.title, size = 16, weight = "bold", color = m.accent },
-    }, body(t, m.text, 12, "regular", 166), muted(t, m.detail, 11, 166))
+        U.column(push({
+            key = "body", gap = 6, align = "center",
+            mark,
+            U.text{ key = "label", text = m.title, size = 16, weight = "bold", color = m.accent },
+        }, body(t, m.text, 12, "regular", 166), muted(t, m.detail, 11, 166))),
+    }
 end
 
 -- The glass style's HUD sits on native Liquid Glass: its size is fixed.
