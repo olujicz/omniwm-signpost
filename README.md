@@ -72,7 +72,7 @@ Every feature can be turned off. See [Options](#options). The strip shows only w
 
    OmniWM has one island root per profile, so this replaces the island you have now. If your profile already has an `island = { ... }` entry, change that one instead of adding a second. If you don't have a `shell/shell.luau` yet, the installer prints a complete one to start from.
 
-4. Choose **Reload Config** in OmniWM.
+4. OmniWM reloads on its own when config files change. If Signpost doesn't show, restart OmniWM.
 
 The island covers the whole display so a notice can appear next to any window. Clicks pass through it.
 
@@ -171,7 +171,7 @@ Get display ids from `omniwmctl query displays`. The command palette also has "S
 
 ## Troubleshooting
 
-**Nothing happens after installing.** Check that `init.luau` has the `setup` line and that the island root in `shell/shell.luau` is `"signpost"`. Then choose Reload Config.
+**Nothing happens after installing.** Check that `init.luau` has the `setup` line and that the island root in `shell/shell.luau` is `"signpost"`. Then restart OmniWM.
 
 **A key doesn't work, or an option seems ignored.** Signpost writes its messages to the macOS log with a `signpost:` prefix:
 
@@ -179,19 +179,19 @@ Get display ids from `omniwmctl query displays`. The command palette also has "S
 log show --last 10m --style compact --predicate 'subsystem == "com.barut.OmniWM"' | grep signpost
 ```
 
-**An app is missing from the Workspaces card.** Signpost asks Spotlight which apps are installed when OmniWM loads your config. Choose Reload Config after installing a new app. If Spotlight doesn't answer, Signpost shows every app instead.
+**An app is missing from the Workspaces card.** Signpost asks Spotlight which apps are installed when OmniWM loads your config. Save `init.luau` again (or restart OmniWM) after installing a new app, so the config loads again. If Spotlight doesn't answer, Signpost shows every app instead.
 
 ## Uninstall
 
 1. Remove the `require("./signpost/setup")` line from `init.luau`.
 2. Set your island root in `shell/shell.luau` back to what it was.
 3. Delete `signpost/` and `shell/widgets/signpost/` from your config folder, and `~/.local/bin/signpost-notice`.
-4. Choose Reload Config.
+4. OmniWM reloads on its own; restart it if the island still shows Signpost.
 
 ## Development
 
 ```sh
-./install.sh --link   # link your config to this checkout; edits take effect on Reload Config
+./install.sh --link   # link your config to this checkout; edits take effect when OmniWM reloads
 tests/run.sh          # every test; needs luau and luau-analyze (mise exec luau@0.748) and sh
 ```
 

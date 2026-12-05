@@ -3,7 +3,7 @@
 # last install is moved to .backups/ first; an untouched one is just replaced. Never edits init.luau or shell.luau;
 # it prints what to add.
 #   ./install.sh [--link] [CONFIG_DIR]      default: ~/.config/omniwm
-#   --link: symlink to this checkout instead of copying, so edits here go live on Reload Config.
+#   --link: symlink to this checkout instead of copying, so edits here go live when OmniWM reloads.
 set -eu
 
 usage() { echo "usage: install.sh [--link] [CONFIG_DIR]" >&2; exit 2; }
@@ -120,4 +120,4 @@ keep only one `island =` in the profile):
 MSG
 fi
 echo
-echo "Then Reload Config (or restart OmniWM)."
+echo "OmniWM reloads on its own when config files change; restart OmniWM if nothing shows."

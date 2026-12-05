@@ -191,11 +191,11 @@ function LOOKS.glass(t, m)
     local textMax = NOTICE_MAX - chrome
     local second = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
         elseif m.text ~= "" then m.text else m.detail
-    local textW = textWidth(m, { { m.title, 13, "semibold" }, { second, 11 } }, textMax)
+    local textW = textWidth(m, { { m.title, 13, "semibold" }, { second, 12 } }, textMax)
     local w = math.clamp(chrome + textW, NOTICE_MIN, NOTICE_MAX)
     local lines = push({ key = "lines", gap = 1, align = "leading", center = false, w = w - chrome,
         U.text{ key = "label", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1, maxWidth = textW },
-    }, if second ~= "" then U.text{ key = "second", text = second, size = 11, color = C.muted, lines = 1, maxWidth = textW }
+    }, if second ~= "" then U.text{ key = "second", text = second, size = 12, color = C.text, lines = 1, maxWidth = textW }
         else nil)
     local mark = if m.bundle
         then U.stack{ key = "mark", w = markW, h = markW,
@@ -253,7 +253,8 @@ function LOOKS.banner(t, m)
     local subtitle = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
         else if m.text ~= "" then m.text else m.detail
     if C.style.liquidBlur then return glassBanner(t, m, subtitle) end
-    local lines = push({ key = "lines", gap = 3, align = "leading",
+    -- center = false: a column centres its children by default; the title starts at the left.
+    local lines = push({ key = "lines", gap = 3, align = "leading", center = false,
         U.row{ gap = 6,
             U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
             U.text{ text = m.title, size = 15, weight = "bold", color = m.accent } },

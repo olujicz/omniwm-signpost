@@ -242,6 +242,21 @@ check("esc: clears", c.state.query == "" and c.state.sheet == true)
 input.onCancel(c)
 check("esc twice: closes", c.state.sheet == false)
 
+-- Look details: the solid banner's lines start at the left (as the glass banner's do); the
+-- glass look's second line is as legible as its title.
+fresh()
+c = context("1")
+root.trigger(c, { name = "style", value = "solid" })
+root.trigger(c, { name = "show", value = '{"title":"Banner","text":"a longer line under the title","look":"banner"}' })
+local lines = key(key(root.render(c), "notice"), "lines")
+check("solid banner: lines start at the left", lines ~= nil and lines.center == false and lines.align == "leading")
+root.trigger(c, { name = "style", value = "glass" })
+root.trigger(c, { name = "show", value = '{"title":"Glass","text":"second line","look":"glass"}' })
+tree = key(root.render(c), "notice")
+local label, second = key(tree, "label"), key(tree, "second")
+check("glass look: second line in the text color", label ~= nil and second ~= nil and second.color == label.color
+    and second.size == 12, second and second.color)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end
