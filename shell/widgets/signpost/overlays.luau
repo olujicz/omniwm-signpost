@@ -82,13 +82,13 @@ return function(deps)
                 w += columnmap.width(m, i)
             end
             return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
-                liquid({ key = "pill", dy = -(gap + 18), decorative = true,
+                liquid({ key = "pill", align = "bottom", dy = -(gap + 18), decorative = true,
                     appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 } },
                     w, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
         end
         return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
             frost(ui.stack, { key = "pill", pad = 9, radius = 12, material = C.style.overlayMaterial, fill = C.overlay,
-                border = C.rim, borderWidth = colors.HAIRLINE, dy = -(gap + 18), decorative = true,
+                border = C.rim, borderWidth = colors.HAIRLINE, align = "bottom", dy = -(gap + 18), decorative = true,
                 appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 },
                 ui.row(row) }, C.style.blur, ui.stack) }
     end
@@ -106,7 +106,7 @@ return function(deps)
         if not m then return nil end
         if not context.isTarget(ctx, message, if type(m.display) == "string" then m.display else nil) then return nil end
         local chip = { key = "chip", h = CHIP_H, gap = 7, pad = 10, radius = 13, material = C.style.overlayMaterial, fill = C.overlay,
-            border = C.rim, borderWidth = colors.HAIRLINE, dy = (island.menuBar or 0) + 6, decorative = true,
+            border = C.rim, borderWidth = colors.HAIRLINE, align = "top", dy = (island.menuBar or 0) + 6, decorative = true,
             appear = { opacity = 0, dy = -8, animate = MOTION }, exit = { opacity = 0, animate = 0.16 },
             ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
         if type(m.bundle) == "string" then
@@ -118,7 +118,7 @@ return function(deps)
         if C.style.liquidBlur then
             -- Native glass needs the chip's width: padding, dot, the icon if any, and room for the text.
             local w = 20 + 8 + 7 + CHIP_TEXT_W + (if type(m.bundle) == "string" then 16 + 7 else 0)
-            local outer = { key = "chip", dy = chip.dy, decorative = true, appear = chip.appear, exit = chip.exit }
+            local outer = { key = "chip", align = "top", dy = chip.dy, decorative = true, appear = chip.appear, exit = chip.exit }
             local content = { key = "row", gap = 7, pad = 10, center = true, decorative = true }
             for i = 1, #chip do
                 content[i] = chip[i]

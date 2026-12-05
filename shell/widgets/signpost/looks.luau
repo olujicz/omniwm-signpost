@@ -177,25 +177,40 @@ end
 -- The glass notice hugs its text on native glass (a glass body needs its size up front, so the
 -- text is measured with ctx.format.measure when there is one, else estimated):
 -- title on the first line, text and detail on the second, cut short with "…" past NOTICE_MAX.
+-- When text and detail together don't fit there, the detail gets a third line of its own (and
+-- the notice grows to NOTICE_TALL_H), so a long text can't push it out of sight.
 local NOTICE_MIN, NOTICE_MAX = 160, 400
-local NOTICE_H = 48
+local NOTICE_H, NOTICE_TALL_H = 48, 64
 local NOTICE_PAD = 16
+local NOTICE_MARK_W = 30
+local NOTICE_TEXT_MAX = NOTICE_MAX - (2 * NOTICE_PAD + NOTICE_MARK_W + 12)
+
+-- The glass notice's second and third lines: (second, third), third "" when it all fits on two.
+local function glassLines(m): (string, string)
+    if m.text == "" or m.detail == "" then
+        return (if m.text ~= "" then m.text else m.detail), ""
+    end
+    local joined = m.text .. " · " .. m.detail
+    if textWidth(m, { { joined, 12 } }, NOTICE_TEXT_MAX + 1) <= NOTICE_TEXT_MAX then return joined, "" end
+    return m.text, m.detail
+end
 
 -- Liquid Glass capsule, like macOS's own heads-up notices: plain text, accent only on the symbol.
 -- With an app, the symbol sits as a badge on its icon, as on the HUD.
 function LOOKS.glass(t, m)
     local U, C, MOTION = t.ui, t.C, t.C.style.motion
     if C.style.name == "solid" then return solidGlass(t, m) end
-    local markW = 30
+    local markW = NOTICE_MARK_W
     local chrome = 2 * NOTICE_PAD + markW + 12
-    local textMax = NOTICE_MAX - chrome
-    local second = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
-        elseif m.text ~= "" then m.text else m.detail
-    local textW = textWidth(m, { { m.title, 13, "semibold" }, { second, 12 } }, textMax)
+    local second, third = glassLines(m)
+    local textW = textWidth(m, { { m.title, 13, "semibold" }, { second, 12 }, { third, 11 } }, NOTICE_TEXT_MAX)
     local w = math.clamp(chrome + textW, NOTICE_MIN, NOTICE_MAX)
+    local h = if third ~= "" then NOTICE_TALL_H else NOTICE_H
     local lines = push({ key = "lines", gap = 1, align = "leading", center = false, w = w - chrome,
         U.text{ key = "label", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1, maxWidth = textW },
     }, if second ~= "" then U.text{ key = "second", text = second, size = 12, color = C.text, lines = 1, maxWidth = textW }
+        else nil,
+        if third ~= "" then U.text{ key = "detail", text = third, size = 11, color = C.text, lines = 1, maxWidth = textW }
         else nil)
     local mark = if m.bundle
         then U.stack{ key = "mark", w = markW, h = markW,
@@ -212,7 +227,7 @@ function LOOKS.glass(t, m)
         U.column(lines),
         U.box{ key = "end", w = NOTICE_PAD - 12, h = 1 },
     }
-    return onLiquid(t, U.row, props, w, NOTICE_H, NOTICE_H / 2)
+    return onLiquid(t, U.row, props, w, h, NOTICE_H / 2)
 end
 
 -- The glass style's banner, like a macOS notification on native glass: the app's icon (or the
@@ -332,9 +347,11 @@ end
 looks.HEIGHT = { pill = 44, glass = NOTICE_H, banner = 64, chip = 28, hud = 150 }
 looks.WIDTH = { pill = 220, glass = NOTICE_MIN, banner = 240, chip = 140, hud = 200 }
 
--- The card height of `look` in style `C`: the solid style's glass look is a little taller.
-function looks.height(look: string, C): number
+-- The card height of `look` in style `C` for notice `m`: the solid style's glass look is a little
+-- taller, and the glass style's grows when the detail needs its own line.
+function looks.height(look: string, C, m): number
     if look == "glass" and C.style.name == "solid" then return 50 end
+    if look == "glass" and m and select(2, glassLines(m)) ~= "" then return NOTICE_TALL_H end
     return looks.HEIGHT[look] or 64
 end
 
