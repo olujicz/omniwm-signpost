@@ -206,7 +206,10 @@ function LOOKS.glass(t, m)
     local textW = textWidth(m, { { m.title, 13, "semibold" }, { second, 12 }, { third, 11 } }, NOTICE_TEXT_MAX)
     local w = math.clamp(chrome + textW, NOTICE_MIN, NOTICE_MAX)
     local h = if third ~= "" then NOTICE_TALL_H else NOTICE_H
-    local lines = push({ key = "lines", gap = 1, align = "leading", center = false, w = w - chrome,
+    -- A short notice held at NOTICE_MIN: the room left over goes half to each side, so the
+    -- symbol and text sit in the middle instead of leaving a gap on the right.
+    local side = math.max(0, w - chrome - textW) / 2
+    local lines = push({ key = "lines", gap = 1, align = "leading", center = false, w = w - chrome - 2 * side,
         U.text{ key = "label", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1, maxWidth = textW },
     }, if second ~= "" then U.text{ key = "second", text = second, size = 12, color = C.text, lines = 1, maxWidth = textW }
         else nil,
@@ -222,10 +225,10 @@ function LOOKS.glass(t, m)
         appear = { opacity = 0, scale = 0.9, dy = -8, animate = MOTION },
         exit = { opacity = 0, scale = 0.96, dy = -4, animate = 0.18 },
         -- With the gap, NOTICE_PAD points from each edge (a row's `pad` would also squeeze the lines).
-        U.box{ key = "start", w = NOTICE_PAD - 12, h = 1 },
+        U.box{ key = "start", w = NOTICE_PAD - 12 + side, h = 1 },
         mark,
         U.column(lines),
-        U.box{ key = "end", w = NOTICE_PAD - 12, h = 1 },
+        U.box{ key = "end", w = NOTICE_PAD - 12 + side, h = 1 },
     }
     return onLiquid(t, U.row, props, w, h, NOTICE_H / 2)
 end
@@ -250,7 +253,9 @@ local function glassBanner(t, m, subtitle: string)
             icon(t, m, 36),
             U.stack{ key = "badge", w = 18, h = 18, radius = 9, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
                 U.symbol{ name = m.symbol, size = 9, weight = "bold", color = C.onAccent } } }
-        else U.stack{ key = "mark", w = markW, h = markW, radius = 9, fill = colors.alpha(m.accent, "2e"),
+        else U.stack{ key = "mark", w = markW, h = markW, radius = 9,
+            -- On dark glass the faint tile turns muddy: give it more of the accent.
+            fill = colors.alpha(m.accent, if C.night then "47" else "2e"),
             U.symbol{ name = m.symbol, size = 18, weight = "semibold", color = m.accent } }
     local props = { key = "banner", gap = 12,
         appear = { opacity = 0, dy = -16, scale = 0.96, animate = MOTION },

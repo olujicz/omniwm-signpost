@@ -55,6 +55,10 @@ export type Colors = {
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
     glassBase: string?, -- solid style: the tint under its glass look's veil, so text behind stays blurred out
     rim: string?, -- light edge on glass surfaces (glass style only)
+    edgeWidth: number?, -- width of `edge` (glass style)
+    night: boolean?, -- glass style in dark mode (or the always-dark theme)
+    veil: string?, -- glass style: a faint light layer over the whole piece in dark mode, so it stands
+                   -- off dark windows the way macOS's dark glass does (clear in light mode)
     edge: string?, -- dark hairline around native glass pieces (glass style only)
     alert: string, -- the meeting chip's call dot
     accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
@@ -121,6 +125,14 @@ end
 
 -- Glass style --------------------------------------------------------------------------
 
+colors.CLEAR = "#00000000"
+-- The dark-mode veil: a light wash over the glass and its content (white text stays white).
+colors.NIGHT_VEIL = "#ffffff0a"
+-- Dark mode: how much of the tint is kept, and the glass optics (colors behind kept vivid, and
+-- its own bright rim lit from above, showing through the lighter tint).
+colors.NIGHT_TINT = 0.8
+colors.NIGHT_OPTICS = { saturation = 1.4, rim = 0, light = { x = 0, y = -1 } }
+
 local GLASS_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#1c1c1e",
     bannerBorder = "#ffffff14", shadow = "#00000040", shadowStrong = "#00000059",
@@ -163,9 +175,9 @@ local SOLID_THEMED = {
     panel = "surface/0.95", glassBase = "surface/0.4",
 }
 
--- A set of colors for `theme` ("dark" or nil), `tint` (nil: the style's own) and `style`
--- ("glass" or "solid"; anything else is glass).
-function colors.make(theme: string?, tint: number?, style: string?): Colors
+-- A set of colors for `theme` ("dark" or nil), `tint` (nil: the style's own), `style`
+-- ("glass" or "solid"; anything else is glass) and macOS's `appearance` ("dark" or nil).
+function colors.make(theme: string?, tint: number?, style: string?, appearance: string?): Colors
     local s = STYLES[style or "glass"] or STYLES.glass
     local dark = theme == "dark"
     local surface = if dark then "#121317" else "surface"
@@ -180,6 +192,9 @@ function colors.make(theme: string?, tint: number?, style: string?): Colors
         end
     else
         local t = math.clamp(tint or colors.DEFAULT_TINT, 0, 1)
+        -- macOS's dark glass lets more of what's behind show through (it takes on its color):
+        -- in dark mode the tint covers less.
+        if dark or appearance == "dark" then t *= colors.NIGHT_TINT end
         out = table.clone(if dark then GLASS_DARK else GLASS_THEMED)
         for _, name in SURFACES do
             out[name] = over(surface, t)
@@ -188,8 +203,17 @@ function colors.make(theme: string?, tint: number?, style: string?): Colors
         out.overlay = out.glass
     end
     if s.name == "glass" then
-        out.rim = if dark then "#ffffff14" else "#ffffff1f"
-        out.edge = if dark then "#00000066" else "shadow/0.3"
+        -- On dark windows a dark tint alone reads as a murky slab. In dark mode, as macOS's own
+        -- notifications: a lighter, more see-through tint that keeps the colors behind it, a
+        -- faint light veil, the glass's own top-lit rim, and only a soft hairline around it.
+        local night = dark or appearance == "dark"
+        out.rim = if night then "#ffffff0d" else "#ffffff1f"
+        out.edge = if night then "#00000073" else "shadow/0.3"
+        out.veil = if night then colors.NIGHT_VEIL else colors.CLEAR
+        out.night = night
+        -- The glass's own edge catches the light in a line about a point wide; under the lighter
+        -- dark-mode tint it shows as a glossy rim, so the dark hairline is a full point there.
+        out.edgeWidth = if night then 2 else colors.HAIRLINE
         out.sheetBorder = out.rim
     end
     out.alert = if dark then "#ff453a" else "red"
@@ -200,11 +224,12 @@ end
 
 colors.dark = colors.make("dark")
 colors.themed = colors.make(nil)
+colors.themedDark = colors.make(nil, nil, nil, "dark")
 
 -- The look liquid.luau takes: `fill` and `blur` for the piece, shadow and optics from the style.
 function colors.liquidLook(c: Colors, fill: string, blur: number?)
-    local o = c.style.optics
-    return { fill = "#00000000", cover = fill, edge = c.edge, sheen = c.rim, shadow = c.shadow, blur = blur,
+    local o = if c.night and c.style.optics then colors.NIGHT_OPTICS else c.style.optics
+    return { fill = "#00000000", cover = fill, veil = c.veil, edge = c.edge, edgeWidth = c.edgeWidth, sheen = c.rim, shadow = c.shadow, blur = blur,
         saturation = o and o.saturation, rim = o and o.rim, light = o and o.light }
 end
 
@@ -242,16 +267,20 @@ end
 local cache: { [string]: Colors } = {}
 
 -- The shell var signpost.theme = "dark" (set by setup) keeps the always-dark colors;
--- signpost.tint sets the tint. `style` is the style the widget keeps (nil: glass).
-function colors.pick(vars: { [string]: string }?, style: string?): Colors
+-- signpost.tint sets the tint. `style` is the style the widget keeps (nil: glass);
+-- `appearance` is macOS's ("light" or "dark", ctx.data.appearance).
+function colors.pick(vars: { [string]: string }?, style: string?, appearance: string?): Colors
     local theme = if vars and vars["signpost.theme"] == "dark" then "dark" else nil
     local name = if colors.isStyle(style) then style :: string else "glass"
     local tint = colors.tint(vars, name)
-    if name == "glass" and tint == nil then return if theme then colors.dark else colors.themed end
-    local key = (theme or "themed") .. ":" .. name .. ":" .. tostring(tint)
+    local night = if appearance == "dark" then "dark" else nil
+    if name == "glass" and tint == nil then
+        return if theme then colors.dark elseif night then colors.themedDark else colors.themed
+    end
+    local key = (theme or "themed") .. ":" .. name .. ":" .. tostring(tint) .. ":" .. (night or "light")
     local found = cache[key]
     if not found then
-        found = colors.make(theme, tint, name)
+        found = colors.make(theme, tint, name, night)
         cache[key] = found
     end
     return found

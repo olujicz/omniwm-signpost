@@ -62,7 +62,7 @@ return function(deps)
     function root.render(ctx)
         -- The style the widget keeps ("glass" or "solid"; the `style` trigger sets it).
         local style = context.saved(ctx, omniwm.store, "style")
-        local C = colors.pick(ctx.data.vars, if colors.isStyle(style) then style else nil)
+        local C = colors.pick(ctx.data.vars, if colors.isStyle(style) then style else nil, ctx.data.appearance)
         local island = ctx.data.island
         if not island then
             return ui.box{ w = 0, h = 0 }

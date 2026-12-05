@@ -95,8 +95,17 @@ return function(deps)
 
     -- Meeting chip ---------------------------------------------------------------------------
 
-    -- Room for "Meeting · notices paused" at 12 pt semibold (about 150 pt), with a little to spare.
+    -- Room for "Meeting · notices paused" at 12 pt semibold (about 150 pt), with a little to spare;
+    -- measured when OmniShell can, so the chip's padding is even on both sides.
+    local CHIP_TEXT = "Meeting · notices paused"
     local CHIP_TEXT_W = 156
+    local function chipTextWidth(ctx): number
+        local measure = ctx.format and ctx.format.measure
+        if not measure then return CHIP_TEXT_W end
+        local w = measure(CHIP_TEXT, { size = 12, weight = "semibold" })
+        if type(w) ~= "number" then return CHIP_TEXT_W end
+        return math.min(CHIP_TEXT_W, math.ceil(w) + 2)
+    end
 
     -- A quiet chip under the menu bar on the call's display while meeting mode is on. Decorative:
     -- clicks go to the window under it.
@@ -113,11 +122,12 @@ return function(deps)
             chip[#chip + 1] = ui.icon{ key = "icon", app = m.bundle, w = 16, h = 16, placeholder = "app.dashed",
                 decorative = true }
         end
-        chip[#chip + 1] = ui.text{ key = "text", text = "Meeting · notices paused", size = 12, weight = "semibold",
-            color = C.text, decorative = true, lines = 1, maxWidth = CHIP_TEXT_W }
+        local textW = chipTextWidth(ctx)
+        chip[#chip + 1] = ui.text{ key = "text", text = CHIP_TEXT, size = 12, weight = "semibold",
+            color = C.text, decorative = true, lines = 1, maxWidth = textW }
         if C.style.liquidBlur then
             -- Native glass needs the chip's width: padding, dot, the icon if any, and room for the text.
-            local w = 20 + 8 + 7 + CHIP_TEXT_W + (if type(m.bundle) == "string" then 16 + 7 else 0)
+            local w = 20 + 8 + 7 + textW + (if type(m.bundle) == "string" then 16 + 7 else 0)
             local outer = { key = "chip", align = "top", dy = chip.dy, decorative = true, appear = chip.appear, exit = chip.exit }
             local content = { key = "row", gap = 7, pad = 10, center = true, decorative = true }
             for i = 1, #chip do

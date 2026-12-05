@@ -25,7 +25,7 @@ end
 -- Tint: how much of the surface color covers the material.
 check("default tint on themed surfaces", colors.themed.sheet == "surface/0.75", colors.themed.sheet)
 check("glass takes less tint", colors.themed.glass == "surface/0.525", colors.themed.glass)
-check("dark tint is a hex alpha", colors.dark.sheet == "#121317bf", colors.dark.sheet)
+check("dark tint is a hex alpha, lighter in the dark", colors.dark.sheet == "#12131799", colors.dark.sheet)
 local opaque = colors.pick({ ["signpost.tint"] = "1" })
 check("tint var: opaque surfaces", opaque.pill == "surface/1" and opaque.text == "foreground", opaque.pill)
 check("tint var: same table each render", colors.pick({ ["signpost.tint"] = "1" }) == opaque)
@@ -85,6 +85,22 @@ check("solid ignores macOS glass", colors.pick({ ["signpost.glassTint"] = "0" },
 check("solid takes a tint set by hand", colors.pick({ ["signpost.tint"] = "0.5", ["signpost.glassTint"] = "0" }, "solid").sheet
     == "surface/0.5")
 check("glass tint picks the sheet", colors.pick({ ["signpost.glassTint"] = "0" }).sheet == "surface/0.2")
+
+-- Dark mode: the glass gets a light veil, a brighter rim and a deeper edge; light mode none.
+local night = colors.pick(nil, nil, "dark")
+check("dark mode: own set", night == colors.themedDark and night ~= colors.themed)
+check("dark mode: veil, brighter rim", night.veil == colors.NIGHT_VEIL and night.rim ~= colors.themed.rim
+    and colors.themed.veil == colors.CLEAR and colors.dark.veil == colors.NIGHT_VEIL)
+check("dark mode: veil reaches liquid", colors.liquidLook(night, "surface/0.5", 14).veil == colors.NIGHT_VEIL)
+check("dark mode with a tint: cached", colors.pick({ ["signpost.tint"] = "0.4" }, nil, "dark")
+    == colors.pick({ ["signpost.tint"] = "0.4" }, nil, "dark")
+    and colors.pick({ ["signpost.tint"] = "0.4" }, nil, "dark").veil == colors.NIGHT_VEIL)
+check("solid: no veil", colors.pick(nil, "solid", "dark").veil == nil)
+check("dark mode: wider dark edge over the glass's glossy rim", night.edgeWidth == 2
+    and colors.themed.edgeWidth == colors.HAIRLINE and colors.liquidLook(night, "x", 14).edgeWidth == 2)
+check("dark mode: lighter tint, own optics", night.sheet == "surface/0.6"
+    and colors.liquidLook(night, "x", 14).saturation == colors.NIGHT_OPTICS.saturation
+    and colors.liquidLook(colors.themed, "x", 14).saturation == colors.themed.style.optics.saturation)
 
 check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")
 check("hex alpha keeps hex syntax", colors.alpha("#ffb340", "33") == "#ffb34033")

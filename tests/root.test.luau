@@ -72,6 +72,22 @@ root.trigger(g, { name = "show", value = '{"title":"Deploy finished","look":"gla
     .. '"detail":"See the release notes"}' })
 check("glass: long text keeps its own line", textOf(root.render(g), "second") == "All 14 services healthy, 3 warnings about deprecated config keys were logged", textOf(root.render(g), "second"))
 check("glass: long, detail on a third line", textOf(root.render(g), "detail") == "See the release notes", textOf(root.render(g), "detail"))
+
+-- A short glass notice held at its minimum width sits in the middle: even room on both sides.
+fresh()
+local short = context("1")
+short.format = { measure = function(text: string, _) return #text * 6, 14 end }
+root.trigger(short, { name = "show", value = '{"title":"Hi","look":"glass"}' })
+local st, en = key(root.render(short), "start"), key(root.render(short), "end")
+check("glass: short notice centred", st ~= nil and en ~= nil and st.w == en.w and st.w > 4, st and st.w)
+
+-- The meeting chip is as wide as its measured text, not the spare-room estimate.
+fresh()
+local mc = context("1")
+mc.format = { measure = function(text: string, _) return 120, 14 end }
+root.trigger(mc, { name = "meeting", value = '{"app":"zoom.us"}' })
+local chipText = key(root.render(mc), "text")
+check("meeting: chip text measured", chipText ~= nil and chipText.maxWidth == 122, chipText and chipText.maxWidth)
 check("notice: host events ignored", (function()
     root.trigger(here, { source = "host", name = "show", value = '{"title":"x"}' })
     return here.state.notice == nil
