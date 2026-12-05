@@ -55,6 +55,23 @@ check("notice: not on another", key(root.render(there), "notice") == nil)
 check("notice: focused display without a bar", key(root.render(barless), "notice") ~= nil)
 omniwm.fire()
 check("notice: gone when its timer fires", key(root.render(here), "notice") == nil)
+
+-- Glass notice: text and detail share the second line when they fit; when they don't, the
+-- detail gets a third line of its own instead of being cut off.
+local function textOf(tree: any, k: string): string?
+    local n = key(tree, k)
+    return n and n.text
+end
+fresh()
+local g = context("1")
+root.trigger(g, { name = "show", value = '{"title":"Done","text":"ok","detail":"3 skipped","look":"glass"}' })
+check("glass: short text and detail on one line", textOf(root.render(g), "second") == "ok · 3 skipped", textOf(root.render(g), "second"))
+check("glass: short, no third line", key(root.render(g), "detail") == nil)
+root.trigger(g, { name = "show", value = '{"title":"Deploy finished","look":"glass",'
+    .. '"text":"All 14 services healthy, 3 warnings about deprecated config keys were logged",'
+    .. '"detail":"See the release notes"}' })
+check("glass: long text keeps its own line", textOf(root.render(g), "second") == "All 14 services healthy, 3 warnings about deprecated config keys were logged", textOf(root.render(g), "second"))
+check("glass: long, detail on a third line", textOf(root.render(g), "detail") == "See the release notes", textOf(root.render(g), "detail"))
 check("notice: host events ignored", (function()
     root.trigger(here, { source = "host", name = "show", value = '{"title":"x"}' })
     return here.state.notice == nil
@@ -107,6 +124,8 @@ root.trigger(c, { name = "meeting", value = '{"app":"zoom.us","bundle":"us.zoom.
 root.trigger(c, { name = "show", value = '{"title":"Hello"}' })
 tree = root.render(c)
 check("meeting: chip shows", key(tree, "meeting") ~= nil)
+-- A child's own align places it in its parent: without one the chip would sit mid-screen.
+check("meeting: chip at the top", (key(tree, "chip") or {}).align == "top", (key(tree, "chip") or {}).align)
 local notice = fake.find(key(tree, "notice"), function(n) return n.onClick ~= nil end)
 check("meeting: notice under the chip", notice ~= nil and notice.dy == 24 + 8 + 26 + 6, notice and notice.dy)
 root.trigger(c, { name = "meeting", value = "off" })
@@ -126,6 +145,7 @@ nav.windows = { { id = "a", column = 1 }, { id = "b", column = 2 }, { id = "c", 
 check("map: not for the first snapshot", key(root.render(c), "columnMap") == nil)
 nav.focused = "b"
 check("map: shows when the column changes", key(root.render(c), "columnMap") ~= nil)
+check("map: pill at the bottom", (key(root.render(c), "pill") or {}).align == "bottom", (key(root.render(c), "pill") or {}).align)
 omniwm.fire()
 check("map: hides when its timer fires", key(root.render(c), "columnMap") == nil)
 local other = context("2")

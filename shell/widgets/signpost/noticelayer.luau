@@ -77,7 +77,7 @@ return function(deps)
         -- when the card wouldn't fit there (window mostly off-screen, too short or too narrow).
         local place = notice.window and message.windowPlacement(notice.window, width,
             message.usableBottom(island.usableRect, height), (island.menuBar or 0) + 8,
-            looks.height(look, C), WINDOW_INSET, looks.WIDTH[look])
+            looks.height(look, C, m), WINDOW_INSET, looks.WIDTH[look])
         local ok, build, props = pcall(looks.build, look, m, { ui = if place then DECORATIVE else ui, raw = ui, C = C })
         if not ok then
             omniwm.log("signpost: notice look " .. look .. ": " .. tostring(build))
