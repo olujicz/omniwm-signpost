@@ -11,6 +11,7 @@ local columnmap = require("./columnmap")
 local components = require("./components")
 local frost = require("./frost")
 local liquid = require("./liquid")
+local placement = require("./placement")
 
 local CHIP_H = 26 -- the meeting chip's height
 
@@ -75,21 +76,25 @@ return function(deps)
         end
         local width, height = island.size.w, island.size.h
         -- Above the Dock when usableRect says where it is (display-local); else near the bottom edge.
+        -- Or where shell var signpost.position.columnMap puts it.
         local gap = height - message.usableBottom(island.usableRect, height)
+        local pos = placement.read(ctx.data.vars, "columnMap", "bottom")
+        local dx, dy = placement.offset(pos, (island.menuBar or 0) + 8, gap + 18)
+        local appear = { opacity = 0, dy = if placement.flips(pos, "bottom") then -6 else 6, animate = MOTION }
         if C.style.liquidBlur then
             local w = 18 + 5 * (m.count - 1)
             for i = 1, m.count do
                 w += columnmap.width(m, i)
             end
             return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
-                liquid({ key = "pill", align = "bottom", dy = -(gap + 18), decorative = true,
-                    appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 } },
+                liquid({ key = "pill", align = pos.align, dx = dx, dy = dy, decorative = true,
+                    appear = appear, exit = { opacity = 0, animate = 0.2 } },
                     w, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
         end
         return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
             frost(ui.stack, { key = "pill", pad = 9, radius = 12, material = C.style.overlayMaterial, fill = C.overlay,
-                border = C.rim, borderWidth = colors.HAIRLINE, align = "bottom", dy = -(gap + 18), decorative = true,
-                appear = { opacity = 0, dy = 6, animate = MOTION }, exit = { opacity = 0, animate = 0.2 },
+                border = C.rim, borderWidth = colors.HAIRLINE, align = pos.align, dx = dx, dy = dy, decorative = true,
+                appear = appear, exit = { opacity = 0, animate = 0.2 },
                 ui.row(row) }, C.style.blur, ui.stack) }
     end
 
@@ -107,6 +112,12 @@ return function(deps)
         return math.min(CHIP_TEXT_W, math.ceil(w) + 2)
     end
 
+    -- Where the meeting chip sits: under the menu bar, or where shell var
+    -- signpost.position.meetingChip puts it.
+    function overlays.meetingPosition(ctx): placement.Position
+        return placement.read(ctx.data.vars, "meetingChip", "top")
+    end
+
     -- A quiet chip under the menu bar on the call's display while meeting mode is on. Decorative:
     -- clicks go to the window under it.
     function overlays.meeting(ctx, island, C)
@@ -114,9 +125,14 @@ return function(deps)
         local m = ctx.state.meeting
         if not m then return nil end
         if not context.isTarget(ctx, message, if type(m.display) == "string" then m.display else nil) then return nil end
+        local height = island.size.h
+        local pos = overlays.meetingPosition(ctx)
+        local gap = height - message.usableBottom(island.usableRect, height)
+        local dx, dy = placement.offset(pos, (island.menuBar or 0) + 6, gap + 12)
         local chip = { key = "chip", h = CHIP_H, gap = 7, pad = 10, radius = 13, material = C.style.overlayMaterial, fill = C.overlay,
-            border = C.rim, borderWidth = colors.HAIRLINE, align = "top", dy = (island.menuBar or 0) + 6, decorative = true,
-            appear = { opacity = 0, dy = -8, animate = MOTION }, exit = { opacity = 0, animate = 0.16 },
+            border = C.rim, borderWidth = colors.HAIRLINE, align = pos.align, dx = dx, dy = dy, decorative = true,
+            appear = { opacity = 0, dy = if placement.flips(pos, "top") then 8 else -8, animate = MOTION },
+            exit = { opacity = 0, animate = 0.16 },
             ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
         if type(m.bundle) == "string" then
             chip[#chip + 1] = ui.icon{ key = "icon", app = m.bundle, w = 16, h = 16, placeholder = "app.dashed",
@@ -128,7 +144,8 @@ return function(deps)
         if C.style.liquidBlur then
             -- Native glass needs the chip's width: padding, dot, the icon if any, and room for the text.
             local w = 20 + 8 + 7 + textW + (if type(m.bundle) == "string" then 16 + 7 else 0)
-            local outer = { key = "chip", align = "top", dy = chip.dy, decorative = true, appear = chip.appear, exit = chip.exit }
+            local outer = { key = "chip", align = chip.align, dx = chip.dx, dy = chip.dy, decorative = true,
+                appear = chip.appear, exit = chip.exit }
             local content = { key = "row", gap = 7, pad = 10, center = true, decorative = true }
             for i = 1, #chip do
                 content[i] = chip[i]

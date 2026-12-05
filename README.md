@@ -107,6 +107,7 @@ require("./signpost/setup")({
 | `tint` | macOS | How much of the theme's color covers the glass of notices, the sheet and the chips, from `0` (clear blur) to `1` (solid). Unset, it follows macOS's Liquid Glass setting (System Settings › Appearance, Clear to Tinted) and changes with it. |
 | `bringHere` | `true` | Hyper+G and the palette command that bring the last window that opened elsewhere. |
 | `noticePosition` | `"bottom"` | Where a window notice (Hyper+I and the others) sits on its window: `"bottom"` or `"top"`. |
+| `positions` | see below | Where the notice, the HUD, the column map and the meeting chip sit on the display. |
 | `columnMap` | `true` | The column map at the bottom of niri workspaces. |
 | `meetingMode` | `true` | The "Signpost: Meeting Mode" palette command. |
 | `meetingApps` | Zoom, Teams, Webex, FaceTime | Bundle ids of call apps that meeting mode looks for. |
@@ -121,6 +122,21 @@ require("./signpost/setup")({
 | `keys` | `{ windowState = "I", cheatSheet = "/", bring = "G" }` | The keys Signpost binds after Hyper. Add `meeting = "…"` to give meeting mode a key. |
 | `hyper` | your Hyper modifiers | Defaults to `settings.general.hyperKeyModifiers`. |
 | `settings` | `settings.luau` | The settings table to read. You only need this if `settings.luau` isn't next to the `signpost/` folder. |
+
+### Positions
+
+The defaults are a notice and the meeting chip at the top, under the menu bar, the HUD low in the middle as on older macOS, and the column map at the bottom, above the Dock. Move any of them with `positions`: a spot name, or a table with the spot and a nudge in points (`x` to the right, `y` down).
+
+```lua
+positions = {
+    notice = "topRight",
+    hud = "center",
+    meetingChip = "topLeft",
+    columnMap = { at = "bottom", y = -20 },
+}
+```
+
+Spots: `top`, `bottom`, `center`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight`. A piece slides in from its own edge, and a notice in the same spot as the meeting chip goes past it. Notices on a window keep `noticePosition`: the top or bottom of the window.
 
 If an option has the wrong type, Signpost logs a message and uses the default, so a typo doesn't stop the rest of `init.luau`. If `settings.luau` already binds Hyper+I, Hyper+/ or Hyper+G, your binding wins. Signpost logs the clash and skips its own key, and you can pick another one with `keys`.
 

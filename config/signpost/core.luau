@@ -14,6 +14,12 @@ local READS = { "windows", "details", "columns", "frames", "monitors", "rules", 
 -- The notice looks, one palette command each. The widget (message.luau) keeps its own copy;
 -- tests/message.test.luau checks they match.
 core.LOOKS = { "pill", "glass", "banner", "chip", "hud" }
+
+-- A position as the widget reads it (placement.luau): "<align> <x> <y>", the nudge in whole
+-- points (an integer prints without a decimal point the locale could turn into a comma).
+function core.positionVar(p: { at: string, x: number, y: number }): string
+    return p.at .. " " .. tostring(math.floor(p.x + 0.5)) .. " " .. tostring(math.floor(p.y + 0.5))
+end
 local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars the last publish set
 local MEETING_KEY = "signpost.meeting" -- the meeting in progress ({ id, from?, chip }), kept across reloads
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
@@ -308,6 +314,14 @@ function core.make(wm: any): (options: any?) -> ()
                 wm.dispatch("shell", "set", "signpost.noticePosition", "top")
             else
                 wm.dispatch("shell", "unset", "signpost.noticePosition")
+            end
+            for _, piece in optionsModule.PIECES do
+                local p = opts.positions and opts.positions[piece]
+                if p then
+                    wm.dispatch("shell", "set", "signpost.position." .. piece, core.positionVar(p))
+                else
+                    wm.dispatch("shell", "unset", "signpost.position." .. piece)
+                end
             end
             if opts.followAppearance then
                 wm.dispatch("shell", "unset", "signpost.theme")

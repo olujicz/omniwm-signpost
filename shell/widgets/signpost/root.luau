@@ -81,7 +81,8 @@ return function(deps)
         local chip = overlays.meeting(ctx, island, C)
         if chip then layers[#layers + 1] = chip end
         -- Notices keep drawing above the sheet, and under the meeting chip when it shows.
-        local notice = notices.render(ctx, island, C, if chip then overlays.CHIP_H else nil)
+        local notice = notices.render(ctx, island, C,
+            if chip then { h = overlays.CHIP_H, align = overlays.meetingPosition(ctx).align } else nil)
         if notice then layers[#layers + 1] = notice end
         return ui.stack(layers)
     end

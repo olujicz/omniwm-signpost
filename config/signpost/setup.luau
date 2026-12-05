@@ -16,6 +16,11 @@
 --   tint           how solid notices, the sheet and chips are over the blur: 0 to 1 (default: follows
 --                  macOS's Liquid Glass setting, Clear to Tinted)
 --   noticePosition  where a window notice sits on its window: "bottom" (default) or "top"
+--   positions      where the display's pieces sit: { notice = "topRight", hud = "center",
+--                  columnMap = { at = "bottom", y = -20 }, meetingChip = "topLeft" }; spots top, bottom,
+--                  center, left, right, topLeft, topRight, bottomLeft, bottomRight; x and y nudge in points
+--                  (x right, y down). Defaults: notice and meetingChip top, hud low in the middle (as on
+--                  older macOS), columnMap bottom. Window notices keep noticePosition.
 --   columnMap      a column map at the bottom of niri workspaces when the column changes (default true)
 --   meetingMode    "Signpost: Meeting Mode" palette command (default true)
 --   meetingApps    call apps' bundle ids for meeting mode (default: Zoom, Teams, Webex, FaceTime)

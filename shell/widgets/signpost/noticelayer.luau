@@ -1,12 +1,14 @@
 --!nonstrict
 -- Notices: the `show` and `hide` triggers, and the layer that draws the current one. A notice
 -- with a window (windowX/Y/W/H) sits at the bottom of that window (top with shell var
--- signpost.noticePosition = "top"), else at the top of the display.
+-- signpost.noticePosition = "top"), else at the top of the display, or where shell var
+-- signpost.position.notice puts it (placement.luau).
 -- `deps` = { ui, omniwm, json }: OmniShell's globals in init.luau, fakes in tests.
 
 local message = require("./message")
 local looks = require("./looks")
 local context = require("./context")
+local placement = require("./placement")
 
 local DEFAULT_SYMBOL = "bell.fill"
 local WINDOW_INSET = 28 -- gap between a window notice and the window's edge (top or bottom)
@@ -58,9 +60,9 @@ return function(deps)
         state.notice = notice
     end
 
-    -- The current notice in colors `C`; `chipH`: the meeting chip's height when this display
-    -- shows it, so a notice at the top goes under it.
-    function layer.render(ctx, island, C, chipH: number?)
+    -- The current notice in colors `C`; `chip`: the meeting chip ({ h, align }) when this display
+    -- shows it, so a notice in the same spot goes past it.
+    function layer.render(ctx, island, C, chip: { h: number, align: string }?)
         local width, height = island.size.w, island.size.h
         local notice = ctx.state.notice
         if not notice then return nil end
@@ -99,8 +101,18 @@ return function(deps)
                     build(props) } }
         end
         props.onClick = function(next) layer.hide(next) end
-        props.align = "top"
-        props.dy = message.noticeTop(island.menuBar, chipH)
+        -- The HUD has its own spot, low in the middle as on older macOS; the other looks the top.
+        local hud = look == "hud"
+        local pos = placement.read(ctx.data.vars, if hud then "hud" else "notice", if hud then "bottom" else "top")
+        local gap = height - message.usableBottom(island.usableRect, height)
+        local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar, nil),
+            gap + (if hud then placement.HUD_LIFT else 18))
+        -- In the meeting chip's spot it goes past the chip: below it, or above it at the bottom.
+        if chip and chip.align == pos.align then
+            dy += (if placement.edge(pos.align) == "bottom" then -1 else 1) * (chip.h + 6)
+        end
+        props.align, props.dx, props.dy = pos.align, dx, dy
+        if placement.flips(pos, "top") then message.mirrorMotion(props) end
         return ui.stack{ key = "notice", w = width, h = height, align = "top", build(props) }
     end
 

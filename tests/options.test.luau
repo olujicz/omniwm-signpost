@@ -43,6 +43,18 @@ o, problems = options.normalize({ noticePosition = "top" })
 check("noticePosition kept", o.noticePosition == "top" and #problems == 0)
 o, problems = options.normalize({ noticePosition = "left" })
 check("unknown noticePosition: bottom", o.noticePosition == "bottom" and #problems == 1, problems[1])
+
+-- positions: a spot name or { at, x, y }; plain names map to OmniShell aligns.
+o, problems = options.normalize({ positions = { notice = "topRight", columnMap = { at = "middle", x = 3, y = -8 },
+    meetingChip = "bottomLeading" } })
+check("positions: spots", o.positions ~= nil and o.positions.notice.at == "topTrailing" and o.positions.notice.x == 0
+    and o.positions.columnMap.at == "center" and o.positions.columnMap.y == -8
+    and o.positions.meetingChip.at == "bottomLeading" and #problems == 0, problems[1])
+o, problems = options.normalize({ positions = { sheet = "top", notice = "upperLeft", columnMap = { at = "top", x = "1" } } })
+check("positions: unknown piece, spot and nudge dropped", o.positions ~= nil and next(o.positions) == nil and #problems == 3,
+    problems[1])
+o, problems = options.normalize({ positions = "top" })
+check("positions: not a table", o.positions == nil and #problems == 1)
 o, problems = options.normalize({ style = "neon" })
 check("unknown style: dropped", o.style == nil and #problems == 1, problems[1])
 

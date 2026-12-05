@@ -133,6 +133,31 @@ root.trigger(c, { name = "show", value = '{"title":"Floating","windowX":100,"win
 placed = fake.find(root.render(c), function(n) return n.align == "top" and n.dy == 28 end)
 check("noticePosition top: at the window's top", placed ~= nil and placed.appear.dy < 0)
 
+-- positions: a notice placed at the bottom right, rising from below; past the chip when they share a spot.
+fresh()
+local pc = context("1")
+pc.data.vars["signpost.position.notice"] = "bottomTrailing 0 0"
+root.trigger(pc, { name = "show", value = '{"title":"Corner"}' })
+local corner = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+check("positions: notice at the bottom right", corner ~= nil and corner.align == "bottomTrailing" and corner.dx == -16
+    and corner.dy == -(1080 - (24 + 990) + 18) and corner.appear.dy > 0, corner and corner.dy)
+-- The HUD: low in the middle by default, as on older macOS; it has its own position.
+root.trigger(pc, { name = "show", value = '{"title":"Volume","look":"hud"}' })
+local hudNode = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+check("hud: low in the middle", hudNode ~= nil and hudNode.align == "bottom" and hudNode.dx == 0
+    and hudNode.dy == -(1080 - (24 + 990) + 120), hudNode and hudNode.dy)
+pc.data.vars["signpost.position.hud"] = "center 0 0"
+hudNode = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+check("hud: own position", hudNode ~= nil and hudNode.align == "center" and hudNode.dy == 0)
+root.trigger(pc, { name = "show", value = '{"title":"Corner"}' })
+pc.data.vars["signpost.position.meetingChip"] = "bottomTrailing 0 0"
+root.trigger(pc, { name = "meeting", value = '{"app":"zoom.us"}' })
+local chipNode = key(root.render(pc), "chip")
+corner = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+check("positions: chip moved", chipNode ~= nil and chipNode.align == "bottomTrailing" and chipNode.appear.dy > 0)
+check("positions: notice above the chip in the same spot", corner ~= nil
+    and corner.dy == -(1080 - (24 + 990) + 18) - (26 + 6), corner and corner.dy)
+
 -- The meeting chip: on the call's display; a notice at the top goes under it.
 fresh()
 c = context("1")
@@ -162,6 +187,12 @@ check("map: not for the first snapshot", key(root.render(c), "columnMap") == nil
 nav.focused = "b"
 check("map: shows when the column changes", key(root.render(c), "columnMap") ~= nil)
 check("map: pill at the bottom", (key(root.render(c), "pill") or {}).align == "bottom", (key(root.render(c), "pill") or {}).align)
+
+c.data.vars["signpost.position.columnMap"] = "topTrailing 0 4"
+local movedMap = key(root.render(c), "pill")
+check("map: moved by its position var", movedMap ~= nil and movedMap.align == "topTrailing" and movedMap.dy == 24 + 8 + 4
+    and movedMap.dx == -16 and movedMap.appear.dy < 0, movedMap and movedMap.dy)
+c.data.vars["signpost.position.columnMap"] = nil
 omniwm.fire()
 check("map: hides when its timer fires", key(root.render(c), "columnMap") == nil)
 local other = context("2")

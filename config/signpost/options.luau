@@ -9,6 +9,21 @@ local options = {}
 -- tests/message.test.luau checks they match.
 options.STYLES = { "glass", "solid" }
 
+-- The pieces setup{ positions = … } can move. The widget (placement.luau) keeps its own copy;
+-- tests/placement.test.luau checks they match.
+options.PIECES = { "notice", "hud", "columnMap", "meetingChip" }
+
+-- Spot names for positions, to OmniShell aligns. Plain names first; OmniShell's own work too.
+options.SPOTS = {
+    top = "top", bottom = "bottom", center = "center", middle = "center",
+    left = "leading", right = "trailing",
+    topLeft = "topLeading", topRight = "topTrailing", bottomLeft = "bottomLeading", bottomRight = "bottomTrailing",
+    leading = "leading", trailing = "trailing",
+    topLeading = "topLeading", topTrailing = "topTrailing", bottomLeading = "bottomLeading", bottomTrailing = "bottomTrailing",
+}
+local SPOT_LIST = "top, bottom, center, left, right, topLeft, topRight, bottomLeft or bottomRight"
+
+export type Position = { at: string, x: number, y: number }
 export type Keys = { windowState: string?, cheatSheet: string?, bring: string?, meeting: string? }
 export type Options = {
     notices: boolean,
@@ -23,6 +38,7 @@ export type Options = {
     tint: number?,
     style: string?,
     noticePosition: string,
+    positions: { [string]: Position }?,
     bringHere: boolean,
     meetingMode: boolean,
     meetingApps: { string }?,
@@ -37,7 +53,7 @@ export type Options = {
 
 local KNOWN = {
     notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", meetingMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean",
-    tint = "number", style = "string", noticePosition = "string", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
+    tint = "number", style = "string", noticePosition = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true, meeting = true }
 
@@ -106,6 +122,29 @@ function options.normalize(raw: any): (Options, { string })
         else
             table.insert(problems, "noticePosition must be \"top\" or \"bottom\", got " .. raw.noticePosition)
         end
+    end
+    if ok("positions") then
+        local positions: { [string]: Position } = {}
+        for piece, v in raw.positions do
+            if type(piece) ~= "string" or not table.find(options.PIECES, piece) then
+                table.insert(problems, "unknown position " .. tostring(piece) .. " (" .. table.concat(options.PIECES, ", ") .. ")")
+                continue
+            end
+            -- A spot name, or { at = spot name, x = points right, y = points down }.
+            local at, x, y = v, 0, 0
+            if type(v) == "table" then
+                at, x, y = v.at or "", v.x or 0, v.y or 0
+            end
+            local align = if type(at) == "string" then options.SPOTS[at] else nil
+            if not align then
+                table.insert(problems, "positions." .. piece .. " must be " .. SPOT_LIST .. ", got " .. tostring(at))
+            elseif type(x) ~= "number" or type(y) ~= "number" or x ~= x or y ~= y then
+                table.insert(problems, "positions." .. piece .. ": x and y must be numbers (points)")
+            else
+                positions[piece] = { at = align, x = x, y = y }
+            end
+        end
+        out.positions = positions
     end
     if ok("hyper") then out.hyper = raw.hyper end
     if ok("settings") then out.settings = raw.settings end
