@@ -105,8 +105,9 @@ return function(deps)
         local hud = look == "hud"
         local pos = placement.read(ctx.data.vars, if hud then "hud" else "notice", if hud then "bottom" else "top")
         local gap = height - message.usableBottom(island.usableRect, height)
+        -- Only straight below the middle is the HUD lifted; in the bottom corners it sits low.
         local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar, nil),
-            gap + (if hud then placement.HUD_LIFT else 18))
+            gap + (if hud and pos.align == "bottom" then placement.HUD_LIFT else 18))
         -- In the meeting chip's spot it goes past the chip: below it, or above it at the bottom.
         if chip and chip.align == pos.align then
             dy += (if placement.edge(pos.align) == "bottom" then -1 else 1) * (chip.h + 6)

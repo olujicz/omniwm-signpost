@@ -149,6 +149,9 @@ check("hud: low in the middle", hudNode ~= nil and hudNode.align == "bottom" and
 pc.data.vars["signpost.position.hud"] = "center 0 0"
 hudNode = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
 check("hud: own position", hudNode ~= nil and hudNode.align == "center" and hudNode.dy == 0)
+pc.data.vars["signpost.position.hud"] = "bottomLeading 0 0"
+hudNode = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+check("hud: low in a bottom corner, not lifted", hudNode ~= nil and hudNode.dy == -(1080 - (24 + 990) + 18), hudNode and hudNode.dy)
 root.trigger(pc, { name = "show", value = '{"title":"Corner"}' })
 pc.data.vars["signpost.position.meetingChip"] = "bottomTrailing 0 0"
 root.trigger(pc, { name = "meeting", value = '{"app":"zoom.us"}' })
