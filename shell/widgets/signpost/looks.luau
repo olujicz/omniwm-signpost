@@ -92,22 +92,6 @@ local function textWidth(m, texts, max: number): number
     return math.min(max, math.ceil(w) + 2)
 end
 
--- A frosted look on native glass, so the windows behind are blurred (a frosted material only
--- blurs Signpost's own layers): the piece's own fill, outline and shadow move onto the glass
--- cover. `props` are a frosted look's; w × h is its size. Used by the pill.
-local function onNative(t, build, props, w: number, h: number, align: string?)
-    local C = t.C
-    local look = { fill = "#00000000", cover = props.fill, edge = props.border, edgeWidth = props.borderWidth,
-        blur = C.style.liquidBlur, shadow = props.shadow or "#00000000",
-        shadowRadius = if props.shadowRadius then math.min(props.shadowRadius, 20) else nil,
-        shadowOffset = props.shadowOffset }
-    local radius = props.radius
-    for _, k in { "material", "fill", "border", "borderWidth", "shadow", "shadowRadius", "shadowOffset", "radius" } do
-        props[k] = nil
-    end
-    return onLiquid(t, build, props, w, h, radius, align, look)
-end
-
 -- The sum of `widths` (nil skipped) plus `gap` between them and `pad` on both sides.
 local function rowWidth(pad: number, gap: number, widths: { number? }): number
     local w, n = 2 * pad, 0
@@ -123,27 +107,30 @@ end
 -- Each look returns a constructor and its props; render places it under the menu bar.
 local LOOKS = {}
 
--- Dark capsule with an accent outline.
+-- A one-line Liquid Glass capsule, the glass notice's small sibling: the symbol in the accent (or the app's icon),
+-- the title, then text and detail in the muted color, as macOS's own small status capsules are.
+local PILL_H, PILL_PAD, PILL_GAP = 36, 14, 8
 function LOOKS.pill(t, m)
     local U, C, MOTION = t.ui, t.C, t.C.style.motion
+    local rest = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
+        else if m.text ~= "" then m.text else m.detail
+    local titleW = textWidth(m, { { m.title, 13, "semibold" } }, 200)
+    local restW = if rest ~= "" then textWidth(m, { { rest, 13 } }, 260) else nil
+    -- An app's icon stands in for the symbol; there is no room for both on one line.
+    local markW = if m.bundle then 20 else 18
     local props = push({
-        key = "pill", h = 44, gap = 10, pad = 12, radius = 22,
-        material = "popover", fill = C.pill, border = m.accent, borderWidth = 1.5,
-        shadow = C.shadow, shadowRadius = 18, shadowOffset = { x = 0, y = 6 },
-        appear = { opacity = 0, dy = -14, scale = 0.92, animate = MOTION },
-        exit = { opacity = 0, dy = -10, animate = 0.16 },
-    }, icon(t, m, 26),
-        U.symbol{ key = "symbol", name = m.symbol, size = 15, weight = "semibold", color = m.accent, w = 18 },
-        U.text{ key = "label", text = m.title, size = 14, weight = "bold", color = m.accent, lines = 1, maxWidth = 200 },
-        body(t, m.text, 14, "medium", 200),
-        muted(t, m.detail, 12, 220))
-    local w = rowWidth(12, 10, {
-        if m.bundle then 26 else nil, 18,
-        textWidth(m, { { m.title, 14, "bold" } }, 200),
-        if m.text ~= "" then textWidth(m, { { m.text, 14, "medium" } }, 200) else nil,
-        if m.detail ~= "" then textWidth(m, { { m.detail, 12 } }, 220) else nil,
-    })
-    return onNative(t, U.row, props, w, 44)
+        key = "pill", gap = PILL_GAP,
+        appear = { opacity = 0, dy = -10, scale = 0.94, animate = MOTION },
+        exit = { opacity = 0, dy = -6, animate = 0.16 },
+        -- With the gap, PILL_PAD points from each edge (a row's `pad` would also squeeze the text).
+        U.box{ key = "start", w = PILL_PAD - PILL_GAP, h = 1 },
+    }, icon(t, m, markW) or U.symbol{ key = "symbol", name = m.symbol, size = 14, weight = "semibold", color = m.accent, w = markW },
+        U.text{ key = "label", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1, maxWidth = titleW },
+        if rest ~= "" then U.text{ key = "text", text = rest, size = 13, color = C.muted, lines = 1, maxWidth = restW }
+        else nil,
+        U.box{ key = "end", w = PILL_PAD - PILL_GAP, h = 1 })
+    local w = rowWidth(PILL_PAD, PILL_GAP, { markW, titleW, restW })
+    return onLiquid(t, U.row, props, w, PILL_H, PILL_H / 2)
 end
 
 -- The glass notice hugs its text on native glass (a glass body needs its size up front, so the
@@ -271,25 +258,6 @@ local function hudMark(t, m)
         else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = m.accent }
 end
 
--- Big square HUD, like the macOS volume overlay.
-local function frostedHud(t, m)
-    local U, C, MOTION = t.ui, t.C, t.C.style.motion
-    local mark = hudMark(t, m)
-    -- A stack around the column, so the content sits in the middle of the square, not at its top.
-    return U.stack, {
-        key = "hud", w = 200, h = 150, radius = 22, align = "center",
-        material = "popover", fill = C.hud,
-        shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
-        appear = { opacity = 0, scale = 0.8, animate = MOTION },
-        exit = { opacity = 0, scale = 0.9, animate = 0.18 },
-        U.column(push({
-            key = "body", gap = 6, align = "center",
-            mark,
-            U.text{ key = "label", text = m.title, size = 16, weight = "bold", color = m.accent },
-        }, body(t, m.text, 12, "regular", 166), muted(t, m.detail, 11, 166))),
-    }
-end
-
 -- The solid style's HUD: an opaque card like its banner (even with a tint set by hand: on a card
 -- this big any see-through lets text behind it be read), with the accent as a short bar along the
 -- top (the banner has it down its side) and the title in the accent.
@@ -310,23 +278,28 @@ local function solidHud(t, m)
     }
 end
 
--- The glass style's HUD sits on native Liquid Glass: its size is fixed.
+-- Big square HUD, like the macOS volume overlay, on native Liquid Glass (its size is fixed). As on
+-- the other glass looks the text is plain; the accent is on the mark.
 function LOOKS.hud(t, m)
-    local C = t.C
+    local U, C, MOTION = t.ui, t.C, t.C.style.motion
     if C.style.name == "solid" then return solidHud(t, m) end
-    local build, props = frostedHud(t, m)
-    local w, h, radius = props.w, props.h, props.radius
-    props.material, props.fill, props.radius = nil, nil, nil
-    props.shadow, props.shadowRadius, props.shadowOffset = nil, nil, nil
-    return onLiquid(t, build, props, w, h, radius, "center")
+    -- A stack around the column, so the content sits in the middle of the square, not at its top.
+    return onLiquid(t, U.stack, {
+        key = "hud",
+        appear = { opacity = 0, scale = 0.8, animate = MOTION },
+        exit = { opacity = 0, scale = 0.9, animate = 0.18 },
+        U.column(push({
+            key = "body", gap = 6, align = "center",
+            hudMark(t, m),
+            U.text{ key = "label", text = m.title, size = 16, weight = "semibold", color = C.text, lines = 1, maxWidth = 166 },
+        }, body(t, m.text, 12, "regular", 166), muted(t, m.detail, 11, 166))),
+    }, 200, 150, 28, "center")
 end
-
--- The look and style the widget keeps, read from the store once and then kept in ctx.state
 
 -- Card heights of the looks, to check a window notice fits inside the window, and about how
 -- wide they are at the least, to check the window has room for one across.
-looks.HEIGHT = { pill = 44, glass = NOTICE_H, banner = 64, hud = 150 }
-looks.WIDTH = { pill = 220, glass = NOTICE_MIN, banner = 240, hud = 200 }
+looks.HEIGHT = { pill = PILL_H, glass = NOTICE_H, banner = 64, hud = 150 }
+looks.WIDTH = { pill = 160, glass = NOTICE_MIN, banner = 240, hud = 200 }
 
 -- The look notice `look` is drawn with in style `C`: the solid style has only the banner and
 -- the HUD, so it draws the glass and pill looks as its banner.

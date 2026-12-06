@@ -46,7 +46,8 @@ export type Optics = { saturation: number, rim: number, light: { x: number, y: n
 export type Colors = {
     text: string, muted: string, hyper: string, onAccent: string,
     -- notices
-    pill: string, glass: string, banner: string, bannerBorder: string, hud: string,
+    glass: string?, -- the tint on native glass pieces (glass style only)
+    banner: string, bannerBorder: string,
     shadow: string, shadowStrong: string,
     -- sheet
     sheet: string, sheetBorder: string, sheetShadow: string, cap: string, card: string, cardBorder: string,
@@ -116,7 +117,7 @@ end
 
 -- Surfaces that take the tint; glass (and, in the glass style, the small overlays) take less
 -- of it so they still read as glass.
-local SURFACES = { "pill", "banner", "hud", "sheet", "overlay", "panel" }
+local SURFACES = { "banner", "sheet", "overlay", "panel" }
 local GLASS_SHARE = 0.7
 
 -- The system colors behind the notice accents (message.luau owns the accents).
@@ -159,8 +160,8 @@ local GLASS_THEMED = {
 
 local SOLID_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#ffffff",
-    pill = "#121317d9", glass = "#ffffff10", banner = "#16171bff", bannerBorder = "#ffffff14",
-    hud = "#121317e6", shadow = "#00000066", shadowStrong = "#00000080",
+    banner = "#16171bff", bannerBorder = "#ffffff14",
+    shadow = "#00000066", shadowStrong = "#00000080",
     sheet = "#101114eb", sheetBorder = "#ffffff12", sheetShadow = "#00000099", cap = "#ffffff1f", card = "#ffffff08",
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
     tag = "#ffffff0d",
@@ -169,8 +170,8 @@ local SOLID_DARK = {
 
 local SOLID_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "#ffffff",
-    pill = "surface/0.88", glass = "foreground/0.06", banner = "surface", bannerBorder = "foreground/0.08",
-    hud = "surface/0.92", shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
+    banner = "surface", bannerBorder = "foreground/0.08",
+    shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
     sheet = "surface/0.94", sheetBorder = "foreground/0.08", sheetShadow = "shadow/0.5", cap = "foreground/0.12",
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",

@@ -353,6 +353,28 @@ local label, second = key(tree, "label"), key(tree, "second")
 check("glass look: second line in the text color", label ~= nil and second ~= nil and second.color == label.color
     and second.size == 12, second and second.color)
 
+-- The pill: one line on native glass, plain title, the accent only on the symbol, no outline.
+fresh()
+c = context("1")
+root.trigger(c, { name = "show", value = '{"title":"Pill","text":"one","detail":"two","look":"pill","accent":"green","symbol":"bolt"}' })
+tree = key(root.render(c), "notice")
+local pillLabel, pillText, pillSymbol = key(tree, "label"), key(tree, "text"), key(tree, "symbol")
+check("pill: on native glass", fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
+check("pill: plain title, accent on the symbol", pillLabel ~= nil and pillLabel.color == "foreground"
+    and pillSymbol ~= nil and pillSymbol.color == "green", pillLabel and pillLabel.color)
+check("pill: text and detail on the same line, muted", pillText ~= nil and pillText.text == "one · two"
+    and pillText.color == "secondaryForeground" and pillText.lines == 1, pillText and pillText.text)
+check("pill: no accent outline", fake.find(tree, function(n) return n.border == "green" end) == nil)
+-- With an app, its icon stands in for the symbol.
+root.trigger(c, { name = "show", value = '{"title":"Pill","look":"pill","symbol":"bolt","bundle":"com.example.gone"}' })
+tree = key(root.render(c), "notice")
+check("pill with an app: icon instead of the symbol", key(tree, "icon") ~= nil and key(tree, "symbol") == nil)
+-- The glass HUD: plain title like the other glass looks, the accent on the mark.
+root.trigger(c, { name = "show", value = '{"title":"Hud","look":"hud","accent":"green","symbol":"bolt"}' })
+tree = key(root.render(c), "notice")
+check("glass hud: plain title, accent mark, on glass", (key(tree, "label") or {}).color == "foreground"
+    and (key(tree, "mark") or {}).color == "green" and fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end
