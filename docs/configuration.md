@@ -132,7 +132,7 @@ launcher = {
 },
 ```
 
-Or add it in OmniWM's Launcher with Add › Command. Background runs show their output in Settings › Launcher, and `signpost-update` shows a notice when it's done.
+Or add it in OmniWM's Launcher with Add › Command. Background runs show their output in Settings › Launcher, and `signpost-update` shows a notice when it updated Signpost or couldn't. When there is nothing new it stays quiet.
 
 If you installed into a config folder other than `~/.config/omniwm`, set `OMNIWM_CONFIG_DIR` for `signpost-update` too.
 

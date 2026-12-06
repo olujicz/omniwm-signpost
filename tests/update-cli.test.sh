@@ -30,7 +30,8 @@ old=$(cat "$tmp/src/VERSION")
 up --check
 check "check: up to date" 'grep -q "up to date" "$tmp/out"'
 up
-check "update: nothing to do" 'grep -q "up to date" "$tmp/out" && grep -q "Signpost is up to date" "$tmp/notices"'
+check "update: nothing to do" 'grep -q "up to date" "$tmp/out"'
+check "update: no notice when up to date" '[ ! -f "$tmp/notices" ]'
 
 # A new version on origin.
 for f in VERSION config/signpost/version.luau shell/widgets/signpost/version.luau; do
@@ -54,7 +55,7 @@ echo "10.0.0" > "$tmp/origin/VERSION"
 g -C "$tmp/origin" commit -am "10.0.0"
 if up; then echo "FAIL diverged checkout accepted"; fail=1; fi
 check "diverged: message" 'grep -q "changes of its own" "$tmp/out"'
-check "diverged: notice" 'grep -q "Signpost update failed" "$tmp/notices"'
+check "diverged: gray notice, not a failure" 'grep -q "update Signpost from here" "$tmp/notices" && grep -q "gray" "$tmp/notices" && ! grep -q "red" "$tmp/notices"'
 
 # Without a record of the install: refused.
 rm "$tmp/cfg/.signpost-source"

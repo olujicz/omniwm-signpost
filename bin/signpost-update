@@ -23,23 +23,31 @@ main() {
     notice="$(dirname "$0")/signpost-notice"
     [ -x "$notice" ] || notice=signpost-notice
     notify() { "$notice" "$@" >/dev/null 2>&1 || true; }
-    fail() {
-        echo "signpost-update: $1" >&2
-        [ "$check" = 1 ] || notify "Signpost update failed" --text "$1" --symbol exclamationmark.triangle --accent red --seconds 8
+    # Stops with a message, and a notice unless --check: `stop` for a checkout it can't update
+    # from or a repository it can't reach (gray), `fail` for an update that broke off (red).
+    stop() {
+        echo "signpost-update: $2" >&2
+        [ "$check" = 1 ] || notify "$1" --text "$2" --symbol "$3" --accent gray --seconds 8
         exit 1
     }
+    fail() {
+        echo "signpost-update: $1" >&2
+        [ "$check" = 1 ] || notify "Signpost update failed" --text "$1" --symbol xmark.octagon --accent red --seconds 8
+        exit 1
+    }
+    here() { stop "Can't update Signpost from here" "$1" arrow.triangle.branch; }
 
-    [ -f "$record" ] || fail "no $record; run install.sh from your checkout once"
+    [ -f "$record" ] || here "no $record; run install.sh from your checkout once"
     src=$(sed -n 1p "$record")
     how=$(sed -n 2p "$record")
-    [ -d "$src/.git" ] || fail "$src is not a git checkout"
-    command -v git >/dev/null 2>&1 || fail "needs git"
+    [ -d "$src/.git" ] || here "$src is not a git checkout"
+    command -v git >/dev/null 2>&1 || here "needs git"
 
     old=$(cat "$src/VERSION")
-    git -C "$src" fetch --quiet --tags origin || fail "couldn't reach the repository"
-    branch=$(git -C "$src" symbolic-ref --quiet --short HEAD) || fail "$src is not on a branch"
+    git -C "$src" fetch --quiet --tags origin || stop "Can't check for Signpost updates" "the repository didn't answer" wifi.slash
+    branch=$(git -C "$src" symbolic-ref --quiet --short HEAD) || here "$src is not on a branch"
     upstream=$(git -C "$src" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) \
-        || fail "$branch has no upstream branch"
+        || here "$branch has no upstream branch"
     behind=$(git -C "$src" rev-list --count "HEAD..$upstream")
     new=$(git -C "$src" show "$upstream:VERSION" 2>/dev/null || echo "$old")
 
@@ -48,13 +56,13 @@ main() {
         exit 0
     fi
     if [ "$behind" = 0 ]; then
+        # Nothing to do: said here only, no notice.
         echo "Signpost $old is up to date"
-        notify "Signpost is up to date" --text "Version $old" --symbol checkmark.circle --accent green
         exit 0
     fi
 
     git -C "$src" merge --ff-only --quiet "$upstream" \
-        || fail "couldn't update $src; it has changes of its own (git status there)"
+        || here "$src has changes of its own (git status there)"
     if [ "$how" = link ]; then
         "$src/install.sh" --link "$dir" >/dev/null || fail "install.sh failed"
     else

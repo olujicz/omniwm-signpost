@@ -70,14 +70,14 @@ function updates.mismatchNotice(configVersion: string): message.Notice
         title = "Signpost needs a reinstall",
         text = "Config " .. configVersion .. ", widget " .. VERSION,
         detail = "Run install.sh again, or signpost-update",
-        symbol = "exclamationmark.triangle", accent = "amber", seconds = 8,
+        symbol = "arrow.clockwise.circle", accent = "amber", seconds = 8,
     })) :: message.Notice
 end
 
 -- The cheat sheet's header tag, or nil: { text, symbol, help, accent }.
 function updates.tag(configVersion: string?, latest: string?, checking: boolean): any
     if configVersion and configVersion ~= VERSION then
-        return { text = "Reinstall", symbol = "exclamationmark.triangle", accent = "amber",
+        return { text = "Reinstall", symbol = "arrow.clockwise.circle", accent = "amber",
             help = "Config " .. configVersion .. ", widget " .. VERSION .. ": run install.sh again" }
     end
     if checking and latest and updates.newer(latest, VERSION) then

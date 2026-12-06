@@ -105,7 +105,7 @@ To update, run:
 signpost-update
 ```
 
-It pulls the checkout you installed from and runs the installer again, then shows the result as a notice. `signpost-update --check` only says whether there is a newer version. To run it from the palette, see [Updates](docs/configuration.md#updates).
+It pulls the checkout you installed from and runs the installer again. A notice tells you when it updated Signpost or couldn't; with nothing new it stays quiet. `signpost-update --check` only says whether there is a newer version. To run it from the palette, see [Updates](docs/configuration.md#updates).
 
 If the config half and the widget come from different versions, Signpost shows a "needs a reinstall" notice. [CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 
