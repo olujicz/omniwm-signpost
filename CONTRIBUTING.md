@@ -51,7 +51,7 @@ The cheat sheet in the images shows your keys with made-up workspaces and apps (
 
 ## Releases
 
-The version lives in three files that must agree: `VERSION`, `config/signpost/version.luau` and `shell/widgets/signpost/version.luau`. `tests/version.test.sh` checks them. Tag the release `v<version>`: the widget's update check compares that tag with its own version.
+The version lives in three files that must agree: `VERSION`, `config/signpost/version.luau` and `shell/widgets/signpost/version.luau`. `tests/version.test.sh` checks them. The update check compares `VERSION` on the upstream branch with the installed one, so a push to `main` with a new `VERSION` is what users see as an update. Tag the release `v<version>` as well, for the changelog and GitHub.
 
 ## Pull requests
 

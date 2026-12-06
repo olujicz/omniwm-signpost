@@ -58,6 +58,7 @@ place() { # place SRC REL: install SRC at $dir/REL
 
 place "$here/config/signpost" "signpost"
 place "$here/shell/widgets/signpost" "shell/widgets/signpost"
+place "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
 # The commands get the same care: each one's checksum is kept next to the config (a bin folder
 # is no place for extra files), and a copy changed since is backed up before it is replaced.
 mkdir -p "$bin"

@@ -13,9 +13,10 @@ local stored: { [string]: any }
 local timers: { () -> () }
 local launches: { any } -- Spotlight queries
 local glassReads: { any } -- reads of macOS's glass setting
+local checks: { any } -- signpost-update --check (updatecheck.luau)
 
 local function reset(saved: { [string]: any }?)
-    calls, timers, launches, glassReads = {}, {}, {}, {}
+    calls, timers, launches, glassReads, checks = {}, {}, {}, {}, {}
     stored = saved or {}
 end
 reset()
@@ -31,7 +32,9 @@ local fake = {
     dispatch = function(...) table.insert(calls, table.concat({ ... }, " ")) end,
     timer = function(_opts, fn) table.insert(timers, fn) end,
     launch = function(argv, fn)
-        table.insert(if argv[1] == "/usr/bin/defaults" then glassReads else launches, { argv = argv, fn = fn })
+        local list = if argv[1] == "/usr/bin/defaults" then glassReads
+            elseif string.find(argv[3] or "", "--check", 1, true) then checks else launches
+        table.insert(list, { argv = argv, fn = fn })
     end,
     log = function(...) table.insert(calls, "log " .. table.concat({ ... }, " ")) end,
     store = {
@@ -64,7 +67,7 @@ setup({ settings = settings })
 check("both on: notice hook", has("on window.update_state"))
 check("both on: Hyper+I", has("key Control+Option+Command+I"))
 check("both on: Hyper+/", has("key Control+Option+Command+/"))
-check("both on: timers (elsewhere start-up, switches, glass, publish)", #timers == 4, #timers)
+check("both on: timers (elsewhere start-up, switches, glass, publish, update check: last answer, first check, hourly)", #timers == 7, #timers)
 runTimers()
 check("both on: no app rules, no Spotlight", #launches == 0)
 check("both on: publishes", has("shell set signpost.sheet.count 1"))
@@ -280,11 +283,12 @@ reset()
 fresh()({ settings = settings })
 runTimers()
 check("version: published", has("shell set signpost.configVersion " .. require("../config/signpost/version")))
-check("update check on: var cleared", has("shell unset signpost.updateCheck"))
+check("update check on: nothing newer yet, var cleared", has("shell unset signpost.updateAvailable"))
+check("update check on: asks signpost-update --check", #checks == 1, #checks)
 reset()
 fresh()({ settings = settings, updateCheck = false })
 runTimers()
-check("update check off: var set", has("shell set signpost.updateCheck off"))
+check("update check off: no check, var cleared", #checks == 0 and has("shell unset signpost.updateAvailable"))
 
 -- Column map switch reaches the widget.
 reset()
@@ -338,7 +342,7 @@ reset({ ["signpost.sheetChunks"] = 2 })
 fresh()({ settings = settings, cheatSheet = false })
 check("sheet off: no Hyper+/", not has("key Control+Option+Command+/"))
 check("sheet off: Hyper+I still bound", has("key Control+Option+Command+I"))
-check("sheet off: timers (elsewhere start-up, switches, glass, cleanup)", #timers == 4, #timers)
+check("sheet off: timers (elsewhere start-up, switches, glass, cleanup, update check: last answer, first check, hourly)", #timers == 7, #timers)
 runTimers()
 check("sheet off: chunks unset", has("shell unset signpost.sheet.1") and has("shell unset signpost.sheet.2"))
 check("sheet off: count and version unset", has("shell unset signpost.sheet.count") and has("shell unset signpost.sheet.version"))

@@ -4,7 +4,8 @@
 
 ### New
 
-- Update check: once a day Signpost asks GitHub whether a newer version is out, and shows a notice once for each new version and a tag in the cheat sheet's header. OmniWM asks before the first request; `updateCheck = false` turns it off.
+- Update check: once a day Signpost asks the checkout it was installed from whether its upstream has a newer version, and shows a notice once for each new version and a tag in the cheat sheet's header. `updateCheck = false` turns it off.
+- The `signpost-update` bar widget: an update button that shows only when a newer version is out, and updates in one click.
 - `signpost-update` pulls the checkout you installed from and installs again. A notice says when it updated Signpost or couldn't; with nothing new it stays quiet. `--check` only says whether a newer version is out. "Signpost: Update" in the command palette runs it in the background; clicking the update notice opens the palette there.
 - `signpost-notice --command <name>` (and `command` in the JSON): clicking the notice runs that `init.luau` command, or opens the palette where it is.
 - A "needs a reinstall" notice when the config half and the widget come from different versions.

@@ -14,6 +14,7 @@ run() { "$here/install.sh" "$@" >"$tmp/out" 2>&1; }
 run "$cfg"
 check "copy: config"  '[ -f "$cfg/signpost/setup.luau" ] && [ ! -L "$cfg/signpost" ]'
 check "copy: widget"  '[ -f "$cfg/shell/widgets/signpost/init.luau" ]'
+check "copy: bar button" '[ -f "$cfg/shell/widgets/signpost-update/button.luau" ]'
 check "copy: cli"     '[ -x "$tmp/bin/signpost-notice" ]'
 check "copy: update cli" '[ -x "$tmp/bin/signpost-update" ] && [ ! -L "$tmp/bin/signpost-update" ]'
 check "copy: source recorded" '[ "$(sed -n 1p "$cfg/.signpost-source")" = "$here" ] && [ "$(sed -n 2p "$cfg/.signpost-source")" = copy ]'

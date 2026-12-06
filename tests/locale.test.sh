@@ -38,7 +38,7 @@ hits=$(awk '
     if (strs ~ /%[acdglpsuwxACDGLPSUWX]/ || code ~ /string\.(lower|upper)/ || code ~ /:(lower|upper)[ \t]*\(/)
         print FILENAME ":" FNR ": " $0
 }
-' config/signpost/*.luau shell/widgets/signpost/*.luau shell/widgets/signpost/sheet/*.luau)
+' config/signpost/*.luau shell/widgets/signpost/*.luau shell/widgets/signpost/sheet/*.luau shell/widgets/signpost-update/*.luau)
 if [ -n "$hits" ]; then
     printf '%s\n' "$hits" | sed 's/^/FAIL locale: /'
     exit 1
