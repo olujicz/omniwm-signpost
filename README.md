@@ -2,21 +2,28 @@
 
 Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](https://github.com/OmniNull/OmniWM), the tiling window manager for macOS. It runs as one widget in OmniWM's shell island, so there is no extra app to install or keep running.
 
+<p align="center">
+  <img src="docs/images/dark-glass-notice.png" alt="A glass notice in dark mode: Floating, App rule: Finder" width="215">
+  <img src="docs/images/light-glass-notice.png" alt="The same notice in light mode" width="232">
+</p>
+
 ## What it does
 
 **Notices.** When a window switches between tiled and floating, a short notice appears at that window. If an app rule caused the change, the notice says so. After your own toggle (Hyper+F) it only confirms where the window is.
 
-**Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating, and why: an app rule, your own toggle, or OmniWM's guess.
+**Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating. The notice also says why: an app rule, your own toggle, or OmniWM's guess.
 
-**Opened elsewhere.** When a new window opens on a workspace you can't see, a notice tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 go there · ✦ G bring here".
+**Opened elsewhere.** A new window can open on a workspace you can't see. A notice then tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 go there · ✦ G bring here".
 
 **Bring it here.** Press Hyper+G to bring the window that last opened out of sight next to the one you're working in, and focus it. The palette has it too, as "Signpost: Bring Window Here".
 
-**Column map.** On a niri workspace with two or more columns, a small bar appears at the bottom of the screen for a moment whenever the focused column changes. The long segment is the column you're in, and an outlined segment is a column with tabs. It never takes clicks.
+**Column map.** On a niri workspace with two or more columns, a small bar shows at the bottom of the screen when the focused column changes. It stays for a moment. The long segment is the column you're in, and an outlined segment is a column with tabs. It never takes clicks.
 
-**Meeting mode.** Run "Signpost: Meeting Mode" from the command palette when a call starts. Signpost brings the call's window (Zoom, Teams, Webex or FaceTime, or the focused window for a call in a browser) next to the window you're in, pauses its own notices, and shows a small "Meeting" chip. Run it again afterwards and the call's window goes back to its workspace. Closing the call's window ends meeting mode too. It has no key unless you give it one with `keys = { meeting = "Y" }`.
+**Meeting mode.** Run "Signpost: Meeting Mode" from the command palette when a call starts. Signpost brings the call's window next to the window you're in: Zoom, Teams, Webex or FaceTime, or the focused window for a call in a browser. It pauses its own notices and shows a small "Meeting" chip. Run it again afterwards and the call's window goes back to its workspace. Closing the call's window ends meeting mode too. It has no key unless you give it one with `keys = { meeting = "Y" }`.
 
 **Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. Type to filter. Esc clears the search, and a second Esc closes the panel.
+
+<img src="docs/images/dark-glass-sheet.png" alt="The cheat sheet on glass in dark mode, with cards for navigation, columns, windows, tools, workspaces and Window mode" width="800">
 
 The sheet also runs what it lists. Click a row to run that action, or a workspace to switch to it. Type a few letters and press Return to run the first match, which the sheet marks with ↩. A numbered row such as "Go to workspace 1–9" runs by Return when you type its key, as in `hyper 2`. For example, Hyper+/ then `float` and Return toggles the focused window between tiled and floating.
 
@@ -38,7 +45,15 @@ island = {
 },
 ```
 
-**Follows your theme.** Notices, the cheat sheet, the column map and the meeting chip use the colors of your shell theme (`theme` in `shell.luau`), and switch with macOS between light and dark. The component strip stays black so it blends with the notch.
+**Follows your theme.** Notices, the cheat sheet, the column map and the meeting chip use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark. The component strip stays black so it blends with the notch.
+
+**Glass or solid.** Signpost draws on Liquid Glass by default. If you'd rather not have glass, `style = "solid"` puts everything on opaque cards, with an accent bar on notices. The palette switches between them too: "Signpost Style: Glass" and "Signpost Style: Solid".
+
+| | Glass | Solid |
+|---|---|---|
+| Banner | <img src="docs/images/dark-glass-banner.png" alt="Glass banner: Opened on Chat, Messages, 3 go there, G bring here" width="337"> | <img src="docs/images/dark-solid-banner.png" alt="Solid banner with a blue accent bar and title" width="328"> |
+| HUD | <img src="docs/images/dark-glass-hud.png" alt="Glass HUD: Tiled, Hyper+F to float" width="248"> | <img src="docs/images/dark-solid-hud.png" alt="Solid HUD with a green bar along the top" width="248"> |
+| Light mode | <img src="docs/images/light-glass-banner.png" alt="Glass banner in light mode" width="351"> | <img src="docs/images/light-solid-banner.png" alt="Solid banner in light mode" width="366"> |
 
 Every feature can be turned off. See [Options](#options). The strip shows only when `island.components` lists something.
 
@@ -125,7 +140,7 @@ require("./signpost/setup")({
 
 ### Positions
 
-The defaults are a notice and the meeting chip at the top, under the menu bar, the HUD low in the middle as on older macOS, and the column map at the bottom, above the Dock. Move any of them with `positions`: a spot name, or a table with the spot and a nudge in points (`x` to the right, `y` down).
+By default, a notice and the meeting chip sit at the top, under the menu bar. The HUD sits low in the middle, as on older macOS, and the column map at the bottom, above the Dock. Move any of them with `positions`: a spot name, or a table with the spot and a nudge in points (`x` to the right, `y` down).
 
 ```lua
 positions = {
@@ -209,7 +224,10 @@ log show --last 10m --style compact --predicate 'subsystem == "com.barut.OmniWM"
 ```sh
 ./install.sh --link   # link your config to this checkout; edits take effect when OmniWM reloads
 tests/run.sh          # every test; needs luau and luau-analyze (mise exec luau@0.748) and sh
+tools/screenshots.sh --both   # retake the images in docs/images, in dark and light mode
 ```
+
+Run `tools/screenshots.sh` on an empty workspace: glass shows a blur of whatever is behind it. It needs `jq` and ImageMagick, hides desktop widgets while it runs, and with `--both` switches macOS to light mode and back.
 
 The code is in two parts:
 
