@@ -53,7 +53,6 @@ export type Colors = {
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
     -- column map, meeting chip, component panel
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
-    glassBase: string?, -- solid style: the tint under its glass look's veil, so text behind stays blurred out
     rim: string?, -- light edge on glass surfaces (glass style only)
     edgeWidth: number?, -- width of `edge` (glass style)
     night: boolean?, -- glass style in dark mode (or the always-dark theme)
@@ -161,7 +160,6 @@ local SOLID_DARK = {
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
     tag = "#ffffff0d",
     segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#000000b3", panel = "#121317f2",
-    glassBase = "#12131766",
 }
 
 local SOLID_THEMED = {
@@ -172,7 +170,7 @@ local SOLID_THEMED = {
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface/0.85",
-    panel = "surface/0.95", glassBase = "surface/0.4",
+    panel = "surface/0.95",
 }
 
 -- A set of colors for `theme` ("dark" or nil), `tint` (nil: the style's own), `style`

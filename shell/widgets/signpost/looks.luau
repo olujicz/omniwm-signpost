@@ -96,10 +96,9 @@ end
 -- blurs Signpost's own layers): the piece's own fill, outline and shadow move onto the glass
 -- cover. `props` are a frosted look's; w × h is its size. Used by the solid style's see-through
 -- looks and by the pill in either style.
--- `base`: a tint on the glass itself, under the piece's own fill.
-local function onNative(t, build, props, w: number, h: number, align: string?, base: string?)
+local function onNative(t, build, props, w: number, h: number, align: string?)
     local C = t.C
-    local look = { fill = base or "#00000000", cover = props.fill, edge = props.border, edgeWidth = props.borderWidth,
+    local look = { fill = "#00000000", cover = props.fill, edge = props.border, edgeWidth = props.borderWidth,
         blur = C.style.nativeBlur or C.style.liquidBlur, shadow = props.shadow or "#00000000",
         shadowRadius = if props.shadowRadius then math.min(props.shadowRadius, 20) else nil,
         shadowOffset = props.shadowOffset }
@@ -148,32 +147,6 @@ function LOOKS.pill(t, m)
     return onNative(t, U.row, props, w, 44)
 end
 
--- Solid style's glass: frosted, no outline, coloured glow; the title sits in a tinted badge.
-local function solidGlass(t, m)
-    local U, C, MOTION = t.ui, t.C, t.C.style.motion
-    local props = push({
-        key = "glass", h = 50, gap = 12, pad = 10, radius = 25,
-        material = "glass", fill = C.glass,
-        shadow = colors.alpha(m.accent, "73"), shadowRadius = 26, shadowOffset = { x = 0, y = 4 },
-        appear = { opacity = 0, scale = 0.85, dy = -6, animate = MOTION },
-        exit = { opacity = 0, scale = 0.94, animate = 0.18 },
-    }, icon(t, m, 30),
-        U.row{ key = "badge", h = 28, gap = 6, pad = 10, radius = 14, fill = colors.alpha(m.accent, "33"),
-            U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent, w = 16 },
-            U.text{ text = m.title, size = 13, weight = "bold", color = m.accent, lines = 1, maxWidth = 200 } },
-        body(t, m.text, 15, "semibold", 200),
-        muted(t, m.detail, 12, 200),
-        U.box{ key = "end", w = 2, h = 1 })
-    local w = rowWidth(10, 12, {
-        if m.bundle then 30 else nil,
-        rowWidth(10, 6, { 16, textWidth(m, { { m.title, 13, "bold" } }, 200) }),
-        if m.text ~= "" then textWidth(m, { { m.text, 15, "semibold" } }, 200) else nil,
-        if m.detail ~= "" then textWidth(m, { { m.detail, 12 } }, 200) else nil,
-        2,
-    })
-    return onNative(t, U.row, props, w, 50, nil, C.glassBase)
-end
-
 -- The glass notice hugs its text on native glass (a glass body needs its size up front, so the
 -- text is measured with ctx.format.measure when there is one, else estimated):
 -- title on the first line, text and detail on the second, cut short with "…" past NOTICE_MAX.
@@ -199,7 +172,6 @@ end
 -- With an app, the symbol sits as a badge on its icon, as on the HUD.
 function LOOKS.glass(t, m)
     local U, C, MOTION = t.ui, t.C, t.C.style.motion
-    if C.style.name == "solid" then return solidGlass(t, m) end
     local markW = NOTICE_MARK_W
     local chrome = 2 * NOTICE_PAD + markW + 12
     local second, third = glassLines(m)
@@ -352,16 +324,24 @@ end
 looks.HEIGHT = { pill = 44, glass = NOTICE_H, banner = 64, chip = 28, hud = 150 }
 looks.WIDTH = { pill = 220, glass = NOTICE_MIN, banner = 240, chip = 140, hud = 200 }
 
--- The card height of `look` in style `C` for notice `m`: the solid style's glass look is a little
--- taller, and the glass style's grows when the detail needs its own line.
+-- The look notice `look` is drawn with in style `C`: the solid style has no glass look of its
+-- own, so it draws its default, the pill.
+local function resolve(look: string, C): string
+    if look == "glass" and C.style.name == "solid" then return "pill" end
+    return look
+end
+
+-- The card height of `look` in style `C` for notice `m`: the glass look grows when the detail
+-- needs its own line.
 function looks.height(look: string, C, m): number
-    if look == "glass" and C.style.name == "solid" then return 50 end
+    look = resolve(look, C)
     if look == "glass" and m and select(2, glassLines(m)) ~= "" then return NOTICE_TALL_H end
     return looks.HEIGHT[look] or 64
 end
 
 -- The constructor and props of notice `m` in `look`. Errors if the look can't be built.
 function looks.build(look: string, m, t)
+    look = resolve(look, t.C)
     local make = LOOKS[look]
     if not make then error("unknown look " .. tostring(look)) end
     return make(t, m)

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Removed
+
+- The solid style's own glass look (a frosted capsule with a glowing outline and the title in a badge). In the solid style, the glass look now shows as the pill, the solid style's default. `--look glass` and "Signpost Look: Glass" still work in both styles.
+
 ## 0.5.0 (2026-12-05)
 
 ### Look

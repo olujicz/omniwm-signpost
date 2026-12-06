@@ -320,6 +320,11 @@ root.trigger(c, { name = "style", value = "solid" })
 root.trigger(c, { name = "show", value = '{"title":"Banner","text":"a longer line under the title","look":"banner"}' })
 local lines = key(key(root.render(c), "notice"), "lines")
 check("solid banner: lines start at the left", lines ~= nil and lines.center == false and lines.align == "leading")
+-- The solid style has no glass look of its own: a glass notice is drawn as its pill.
+root.trigger(c, { name = "show", value = '{"title":"Glass","text":"in solid","look":"glass"}' })
+tree = key(root.render(c), "notice")
+check("solid glass: drawn as the pill", key(tree, "symbol") ~= nil and key(tree, "badge") == nil
+    and key(tree, "label").size == 14)
 root.trigger(c, { name = "style", value = "glass" })
 root.trigger(c, { name = "show", value = '{"title":"Glass","text":"second line","look":"glass"}' })
 tree = key(root.render(c), "notice")
