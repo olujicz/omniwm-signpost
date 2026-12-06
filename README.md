@@ -163,7 +163,7 @@ signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle 
 | Flag | Value |
 |---|---|
 | `--text`, `--detail` | Second and third lines |
-| `--bundle` | App bundle id, to show its icon |
+| `--bundle` | App bundle id, to show its icon (the symbol when the app isn't installed) |
 | `--symbol` | SF Symbol name |
 | `--accent` | `blue`, `amber`, `green`, `red`, `purple`, `gray` or `#rrggbb` |
 | `--look` | `glass` (a two-line capsule), `pill` (one line), `banner` or `hud`. In the solid style, `pill` and `glass` show as the banner. |

@@ -142,7 +142,8 @@ return function(deps)
             exit = { opacity = 0, animate = 0.16 },
             ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
         if type(m.bundle) == "string" then
-            chip[#chip + 1] = ui.icon{ key = "icon", app = m.bundle, w = 16, h = 16, placeholder = "app.dashed",
+            -- OmniShell draws the placeholder when the app has no icon (it isn't installed).
+            chip[#chip + 1] = ui.icon{ key = "icon", app = m.bundle, w = 16, h = 16, placeholder = "video.fill",
                 decorative = true }
         end
         local textW = chipTextWidth(ctx)

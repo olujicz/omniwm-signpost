@@ -342,6 +342,8 @@ root.trigger(c, { name = "meeting", value = '{"app":"zoom.us","bundle":"us.zoom.
 local solidChip = key(root.render(c), "chip")
 check("solid chip: opaque card", solidChip ~= nil and solidChip.fill == "surface" and solidChip.material == nil
     and solidChip.border ~= nil and solidChip.shadow ~= nil, solidChip and solidChip.fill)
+-- An app without an icon (not installed): a camera on the chip, not a dashed square.
+check("chip: camera when the app has no icon", (key(solidChip, "icon") or {}).placeholder == "video.fill")
 root.trigger(c, { name = "meeting", value = "off" })
 -- A notice naming a removed look shows in the default look.
 root.trigger(c, { name = "show", value = '{"title":"T","look":"chip"}' })
@@ -365,10 +367,17 @@ check("pill: plain title, accent on the symbol", pillLabel ~= nil and pillLabel.
 check("pill: text and detail on the same line, muted", pillText ~= nil and pillText.text == "one · two"
     and pillText.color == "secondaryForeground" and pillText.lines == 1, pillText and pillText.text)
 check("pill: no accent outline", fake.find(tree, function(n) return n.border == "green" end) == nil)
--- With an app, its icon stands in for the symbol.
+-- With an app, its icon stands in for the symbol; without an icon OmniShell draws the placeholder,
+-- which is the notice's symbol (not a dashed square).
 root.trigger(c, { name = "show", value = '{"title":"Pill","look":"pill","symbol":"bolt","bundle":"com.example.gone"}' })
 tree = key(root.render(c), "notice")
 check("pill with an app: icon instead of the symbol", key(tree, "icon") ~= nil and key(tree, "symbol") == nil)
+for _, look in { "pill", "glass", "banner", "hud" } do
+    root.trigger(c, { name = "show", value = '{"title":"T","look":"' .. look .. '","symbol":"bolt","bundle":"com.example.gone"}' })
+    local shown = key(key(root.render(c), "notice"), "icon")
+    check(look .. ": the symbol when the app has no icon", shown ~= nil and shown.placeholder == "bolt"
+        and shown.color == nil, shown and shown.placeholder)
+end
 -- The glass HUD: plain title like the other glass looks, the accent on the mark.
 root.trigger(c, { name = "show", value = '{"title":"Hud","look":"hud","accent":"green","symbol":"bolt"}' })
 tree = key(root.render(c), "notice")

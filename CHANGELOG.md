@@ -10,6 +10,10 @@
 - The pill is a one-line Liquid Glass capsule: the symbol in the accent (or the app's icon), a plain title, then text and detail in the muted color. The green outline and accent title are gone.
 - The glass HUD's title is plain text, like the other glass looks; the accent stays on its symbol.
 
+### Fixed
+
+- A notice or the meeting chip naming an app that has no icon (it isn't installed) shows the notice's symbol, or a camera on the chip, instead of a dashed square.
+
 ### Removed
 
 - The chip look. A notice or `look` trigger that names it gets the default look, and the log says so; `signpost-notice --look chip` still runs.

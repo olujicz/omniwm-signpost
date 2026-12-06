@@ -25,10 +25,12 @@ function looks.decorative(ui)
     end })
 end
 
+-- The app's icon. OmniShell can't say whether an app is installed; it draws `placeholder` when
+-- it finds no icon. That is the notice's own symbol in its accent, not a dashed square.
 local function icon(t, m, size: number)
     local U = t.ui
     if not m.bundle then return nil end
-    return U.icon{ key = "icon", app = m.bundle, w = size, h = size, placeholder = "app.dashed" }
+    return U.icon{ key = "icon", app = m.bundle, w = size, h = size, placeholder = m.symbol }
 end
 
 local function muted(t, text: string, size: number, maxWidth: number)
