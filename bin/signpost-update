@@ -19,7 +19,8 @@ main() {
         --check) check=1 ;;
         --background)
             # Its own process group (set -m), deaf to hangups: stopping the caller doesn't stop it.
-            set -m
+            # (A shell without a terminal, such as dash, may refuse job control and say so: quiet.)
+            { set -m; } 2>/dev/null || :
             nohup "$0" > "$dir/.signpost-update.log" 2>&1 < /dev/null &
             exit 0 ;;
         "") ;;
