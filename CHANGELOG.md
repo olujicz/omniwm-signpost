@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Look
+
+- The solid style is a smaller, better set: its banner (now the solid default) and a new solid HUD, an opaque card with the accent as a bar along the top, and the solid cheat sheet. Glass and pill notices show as the banner in the solid style.
+- Dark-mode glass has depth: a deeper tint, more blur and the glass's own lit rim, so notices, the HUD, the meeting chip, the column map, the component panel and the cheat sheet stand off dark windows instead of turning flat grey. The light veil over dark glass is gone. Light mode is unchanged.
+- The solid style is solid: its banner, meeting chip, column map and component panel are opaque (the window's buttons and toolbar no longer show through), and the chip and the map get the banner's outline and a soft shadow. A `tint` set by hand still makes them see-through.
+- The pill is a one-line Liquid Glass capsule: the symbol in the accent (or the app's icon), a plain title, then text and detail in the muted color. The green outline and accent title are gone.
+- The glass HUD's title is plain text, like the other glass looks; the accent stays on its symbol.
+
+### Fixed
+
+- A notice or the meeting chip naming an app that has no icon (it isn't installed) shows the notice's symbol, or a camera on the chip, instead of a dashed square.
+
+### Removed
+
+- The chip look. A notice or `look` trigger that names it gets the default look, and the log says so; `signpost-notice --look chip` still runs.
+- The solid style's own glass look (a frosted capsule with a glowing outline and the title in a badge), and its see-through pill and HUD.
+
 ## 0.5.0 (2026-12-05)
 
 ### Look

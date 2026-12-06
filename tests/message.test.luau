@@ -53,6 +53,8 @@ n = parse({ title = "a", look = "hud" })
 check("look hud", n and n.look == "hud")
 n, err = parse({ title = "a", look = "neon" })
 check("look unknown", n == nil and err == "unknown look: neon")
+n = parse({ title = "a", look = "chip" })
+check("look removed: default", n and n.look == nil)
 
 n, err = parse({})
 check("title missing", n == nil and err == "title is required")

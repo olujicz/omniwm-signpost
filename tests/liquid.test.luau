@@ -46,14 +46,6 @@ check("sheen: a hairline all round, inside the edge", sheen.key == "sheen" and s
     and sheen.dx == 0.5 and sheen.border == "s" and sheen.borderWidth == 0.5)
 check("no sheen without one", out[4] == nil)
 
-local veiled = liquid({ key = "v" }, 100, 50, 20, { fill = "#00000000", cover = "surface/0.7", veil = "#ffffff0f",
-    blur = 14 }, kind("row"), {}, k)
-local veil = veiled[4]
-check("veil: over the content, whole piece, decorative", veil ~= nil and veil.key == "veil" and veil.w == 100
-    and veil.h == 50 and veil.radius == 20 and veil.fill == "#ffffff0f" and veil.decorative == true)
-local clear = liquid({ key = "n" }, 100, 50, 20, { fill = "#00000000", veil = "#00000000" }, kind("row"), {}, k)
-check("no veil when clear", clear[4] == nil)
-
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

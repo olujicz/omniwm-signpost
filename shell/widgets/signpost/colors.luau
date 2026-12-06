@@ -31,34 +31,32 @@ export type Style = {
     motion: { response: number, bounce: number },
     blur: number?, -- blur radius of the frosted surfaces (nil: OmniShell's own, 20)
     liquidBlur: number?, -- native Liquid Glass (liquid.luau) on fixed-size pieces, with this blur; nil: none
-    nativeBlur: number?, -- solid style: its see-through notices (pill, glass, chip, HUD) on native glass with this blur
     sheetBlur: number?, -- the sheet on native Liquid Glass, with this blur (a big surface needs more)
     optics: Optics?, -- how native Liquid Glass catches the light
 }
 
 -- Native glass optics (ui.glass): `saturation` of the colors behind (1 is neutral), `rim` its
 -- bright edge (OmniShell's default is 0.1), `light` where it comes from (x −1 left … 1 right,
--- y −1 top … 1 bottom). Signpost covers the glass with its tint (colors.liquidLook), so the rim
--- stays off. As on macOS's own notifications, the edge is two quiet hairlines (half a point): a
--- faint light one inside, all the way round, and a soft dark one outside. No bright top gloss.
+-- y −1 top … 1 bottom). Signpost covers the glass with its tint (colors.liquidLook). In light
+-- mode the rim stays off and the edge is two quiet hairlines (half a point): a faint light one
+-- inside, all the way round, and a soft dark one outside. Dark mode adds the glass's own lit rim
+-- (colors.NIGHT_OPTICS): without it a dark piece on a dark window has no edge to speak of.
 export type Optics = { saturation: number, rim: number, light: { x: number, y: number } }
 
 export type Colors = {
     text: string, muted: string, hyper: string, onAccent: string,
     -- notices
-    pill: string, glass: string, banner: string, bannerBorder: string, chip: string, hud: string,
+    glass: string?, -- the tint on native glass pieces (glass style only)
+    banner: string, bannerBorder: string,
     shadow: string, shadowStrong: string,
     -- sheet
     sheet: string, sheetBorder: string, sheetShadow: string, cap: string, card: string, cardBorder: string,
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
     -- column map, meeting chip, component panel
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
-    glassBase: string?, -- solid style: the tint under its glass look's veil, so text behind stays blurred out
     rim: string?, -- light edge on glass surfaces (glass style only)
     edgeWidth: number?, -- width of `edge` (glass style)
     night: boolean?, -- glass style in dark mode (or the always-dark theme)
-    veil: string?, -- glass style: a faint light layer over the whole piece in dark mode, so it stands
-                   -- off dark windows the way macOS's dark glass does (clear in light mode)
     edge: string?, -- dark hairline around native glass pieces (glass style only)
     alert: string, -- the meeting chip's call dot
     accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
@@ -80,13 +78,12 @@ local STYLES: { [string]: Style } = {
         optics = { saturation = 1.1, rim = 0, light = { x = 0, y = -1 } },
     },
     solid = {
-        name = "solid", defaultLook = "pill",
+        name = "solid", defaultLook = "banner",
         sheetMaterial = "popover", overlayMaterial = nil,
         sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, cardRadius = 14, fieldRadius = 12, activeBorder = 1.5,
         sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
         accentTitles = true, cardOutline = true, returnFill = false,
         motion = { response = 0.34, bounce = 0.18 },
-        nativeBlur = 14,
     },
 }
 -- The style names, sorted. The config half (options.luau) keeps its own copy;
@@ -103,6 +100,12 @@ function colors.alpha(color: string, alpha: string): string
     return color .. "/" .. tostring((tonumber(alpha, 16) or 255) / 255)
 end
 
+-- `color` with no transparency: "#rrggbbaa" at ff, a theme color ("surface/0.95") without its opacity.
+function colors.opaque(color: string): string
+    if string.sub(color, 1, 1) == "#" then return string.sub(color, 1, 7) .. "ff" end
+    return (string.gsub(color, "/[0-9.]+$", ""))
+end
+
 -- `color` at opacity `o` (0–1).
 local function over(color: string, o: number): string
     o = math.clamp(o, 0, 1)
@@ -114,7 +117,7 @@ end
 
 -- Surfaces that take the tint; glass (and, in the glass style, the small overlays) take less
 -- of it so they still read as glass.
-local SURFACES = { "pill", "banner", "chip", "hud", "sheet", "overlay", "panel" }
+local SURFACES = { "banner", "sheet", "overlay", "panel" }
 local GLASS_SHARE = 0.7
 
 -- The system colors behind the notice accents (message.luau owns the accents).
@@ -125,13 +128,12 @@ end
 
 -- Glass style --------------------------------------------------------------------------
 
-colors.CLEAR = "#00000000"
--- The dark-mode veil: a light wash over the glass and its content (white text stays white).
-colors.NIGHT_VEIL = "#ffffff0a"
--- Dark mode: how much of the tint is kept, and the glass optics (colors behind kept vivid, and
--- its own bright rim lit from above, showing through the lighter tint).
-colors.NIGHT_TINT = 0.8
-colors.NIGHT_OPTICS = { saturation = 1.4, rim = 0, light = { x = 0, y = -1 } }
+-- Dark mode, as macOS's own dark notifications and Control Center: a deeper tint than in light
+-- mode (a thin one over dark windows turns flat grey and lets their text through), more blur,
+-- the colors behind kept vivid, and the glass's own rim lit from above for an edge.
+colors.NIGHT_TINT = 1.2
+colors.NIGHT_BLUR = 1.5
+colors.NIGHT_OPTICS = { saturation = 1.6, rim = 0.1, light = { x = 0, y = -1 } }
 
 local GLASS_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#1c1c1e",
@@ -151,28 +153,30 @@ local GLASS_THEMED = {
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55",
 }
 
--- Solid style: the earlier palettes, as they were ----------------------------------------
+-- Solid style ---------------------------------------------------------------------------
+-- The banner, the HUD, the column map, the meeting chip and the component panel are opaque: they
+-- have no blur behind them, so any see-through lets the window's own text and buttons show
+-- between theirs. The sheet keeps a little see-through over its frosted material.
 
 local SOLID_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#ffffff",
-    pill = "#121317d9", glass = "#ffffff10", banner = "#16171bf0", bannerBorder = "#ffffff14", chip = "#000000b3",
-    hud = "#121317e6", shadow = "#00000066", shadowStrong = "#00000080",
+    banner = "#16171bff", bannerBorder = "#ffffff14",
+    shadow = "#00000066", shadowStrong = "#00000080",
     sheet = "#101114eb", sheetBorder = "#ffffff12", sheetShadow = "#00000099", cap = "#ffffff1f", card = "#ffffff08",
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
     tag = "#ffffff0d",
-    segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#000000b3", panel = "#121317f2",
-    glassBase = "#12131766",
+    segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#16171bff", panel = "#16171bff",
 }
 
 local SOLID_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "#ffffff",
-    pill = "surface/0.88", glass = "foreground/0.06", banner = "surface/0.95", bannerBorder = "foreground/0.08",
-    chip = "surface/0.85", hud = "surface/0.92", shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
+    banner = "surface", bannerBorder = "foreground/0.08",
+    shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
     sheet = "surface/0.94", sheetBorder = "foreground/0.08", sheetShadow = "shadow/0.5", cap = "foreground/0.12",
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
-    segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface/0.85",
-    panel = "surface/0.95", glassBase = "surface/0.4",
+    segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface",
+    panel = "surface",
 }
 
 -- A set of colors for `theme` ("dark" or nil), `tint` (nil: the style's own), `style`
@@ -184,7 +188,7 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
     local out: { [string]: any }
     if s.name == "solid" then
         out = table.clone(if dark then SOLID_DARK else SOLID_THEMED)
-        -- Solid keeps its own opacities unless a tint is set.
+        -- Solid keeps its own opacities unless a tint is set by hand.
         if tint ~= nil then
             for _, name in SURFACES do
                 out[name] = over(surface, tint)
@@ -192,8 +196,7 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
         end
     else
         local t = math.clamp(tint or colors.DEFAULT_TINT, 0, 1)
-        -- macOS's dark glass lets more of what's behind show through (it takes on its color):
-        -- in dark mode the tint covers less.
+        -- Dark glass needs more of the tint to keep its depth (see NIGHT_TINT).
         if dark or appearance == "dark" then t *= colors.NIGHT_TINT end
         out = table.clone(if dark then GLASS_DARK else GLASS_THEMED)
         for _, name in SURFACES do
@@ -203,17 +206,13 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
         out.overlay = out.glass
     end
     if s.name == "glass" then
-        -- On dark windows a dark tint alone reads as a murky slab. In dark mode, as macOS's own
-        -- notifications: a lighter, more see-through tint that keeps the colors behind it, a
-        -- faint light veil, the glass's own top-lit rim, and only a soft hairline around it.
+        -- Hairlines: a light one inside (fainter in dark mode, where the glass's own rim is lit)
+        -- and a dark one outside, which in dark mode sets the piece off the window behind.
         local night = dark or appearance == "dark"
-        out.rim = if night then "#ffffff0d" else "#ffffff1f"
+        out.rim = if night then "#ffffff14" else "#ffffff1f"
         out.edge = if night then "#00000073" else "shadow/0.3"
-        out.veil = if night then colors.NIGHT_VEIL else colors.CLEAR
         out.night = night
-        -- The glass's own edge catches the light in a line about a point wide; under the lighter
-        -- dark-mode tint it shows as a glossy rim, so the dark hairline is a full point there.
-        out.edgeWidth = if night then 2 else colors.HAIRLINE
+        out.edgeWidth = colors.HAIRLINE
         out.sheetBorder = out.rim
     end
     out.alert = if dark then "#ff453a" else "red"
@@ -229,7 +228,8 @@ colors.themedDark = colors.make(nil, nil, nil, "dark")
 -- The look liquid.luau takes: `fill` and `blur` for the piece, shadow and optics from the style.
 function colors.liquidLook(c: Colors, fill: string, blur: number?)
     local o = if c.night and c.style.optics then colors.NIGHT_OPTICS else c.style.optics
-    return { fill = "#00000000", cover = fill, veil = c.veil, edge = c.edge, edgeWidth = c.edgeWidth, sheen = c.rim, shadow = c.shadow, blur = blur,
+    if c.night and blur then blur *= colors.NIGHT_BLUR end
+    return { fill = "#00000000", cover = fill, edge = c.edge, edgeWidth = c.edgeWidth, sheen = c.rim, shadow = c.shadow, blur = blur,
         saturation = o and o.saturation, rim = o and o.rim, light = o and o.light }
 end
 

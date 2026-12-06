@@ -235,10 +235,15 @@ check("components: press elsewhere closes", c.state.component == nil)
 -- Look and style triggers: saved, and read from the store only once.
 fresh()
 c = context("1")
-root.trigger(c, { name = "look", value = "chip" })
-check("look: saved", omniwm.stored.look == "chip" and c.state.look == "chip")
+root.trigger(c, { name = "look", value = "hud" })
+check("look: saved", omniwm.stored.look == "hud" and c.state.look == "hud")
 root.trigger(c, { name = "look", value = "nope" })
 check("look: unknown logged", #omniwm.logs == 1)
+-- A removed look: the default look again, and a log line saying so.
+root.trigger(c, { name = "look", value = "chip" })
+check("look: removed one falls back", omniwm.stored.look == "" and c.state.look == "" and #omniwm.logs == 2
+    and string.find(omniwm.logs[2], "removed", 1, true) ~= nil)
+omniwm.logs = {}
 root.trigger(c, { name = "style", value = "solid" })
 check("style: saved", omniwm.stored.style == "solid")
 local reads = 0
@@ -320,12 +325,64 @@ root.trigger(c, { name = "style", value = "solid" })
 root.trigger(c, { name = "show", value = '{"title":"Banner","text":"a longer line under the title","look":"banner"}' })
 local lines = key(key(root.render(c), "notice"), "lines")
 check("solid banner: lines start at the left", lines ~= nil and lines.center == false and lines.align == "leading")
+-- The solid style has only the banner and the HUD: glass and pill notices are drawn as its banner.
+for _, look in { "glass", "pill" } do
+    root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"' .. look .. '"}' })
+    tree = key(root.render(c), "notice")
+    check("solid " .. look .. ": drawn as the banner", key(tree, "bar") ~= nil and key(tree, "lines") ~= nil)
+end
+-- The solid HUD: an opaque card with an accent bar along the top, no glass body.
+root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"hud","accent":"green"}' })
+tree = key(root.render(c), "notice")
+local bar = key(tree, "bar")
+check("solid hud: opaque, accent bar on top", bar ~= nil and bar.align == "top" and bar.w > bar.h
+    and fake.find(tree, function(n) return n.kind == "glass" end) == nil)
+-- The solid meeting chip is an opaque card (no material to blur what's behind it).
+root.trigger(c, { name = "meeting", value = '{"app":"zoom.us","bundle":"us.zoom.xos"}' })
+local solidChip = key(root.render(c), "chip")
+check("solid chip: opaque card", solidChip ~= nil and solidChip.fill == "surface" and solidChip.material == nil
+    and solidChip.border ~= nil and solidChip.shadow ~= nil, solidChip and solidChip.fill)
+-- An app without an icon (not installed): a camera on the chip, not a dashed square.
+check("chip: camera when the app has no icon", (key(solidChip, "icon") or {}).placeholder == "video.fill")
+root.trigger(c, { name = "meeting", value = "off" })
+-- A notice naming a removed look shows in the default look.
+root.trigger(c, { name = "show", value = '{"title":"T","look":"chip"}' })
+check("removed look: shown in the default", key(root.render(c), "notice") ~= nil)
 root.trigger(c, { name = "style", value = "glass" })
 root.trigger(c, { name = "show", value = '{"title":"Glass","text":"second line","look":"glass"}' })
 tree = key(root.render(c), "notice")
 local label, second = key(tree, "label"), key(tree, "second")
 check("glass look: second line in the text color", label ~= nil and second ~= nil and second.color == label.color
     and second.size == 12, second and second.color)
+
+-- The pill: one line on native glass, plain title, the accent only on the symbol, no outline.
+fresh()
+c = context("1")
+root.trigger(c, { name = "show", value = '{"title":"Pill","text":"one","detail":"two","look":"pill","accent":"green","symbol":"bolt"}' })
+tree = key(root.render(c), "notice")
+local pillLabel, pillText, pillSymbol = key(tree, "label"), key(tree, "text"), key(tree, "symbol")
+check("pill: on native glass", fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
+check("pill: plain title, accent on the symbol", pillLabel ~= nil and pillLabel.color == "foreground"
+    and pillSymbol ~= nil and pillSymbol.color == "green", pillLabel and pillLabel.color)
+check("pill: text and detail on the same line, muted", pillText ~= nil and pillText.text == "one · two"
+    and pillText.color == "secondaryForeground" and pillText.lines == 1, pillText and pillText.text)
+check("pill: no accent outline", fake.find(tree, function(n) return n.border == "green" end) == nil)
+-- With an app, its icon stands in for the symbol; without an icon OmniShell draws the placeholder,
+-- which is the notice's symbol (not a dashed square).
+root.trigger(c, { name = "show", value = '{"title":"Pill","look":"pill","symbol":"bolt","bundle":"com.example.gone"}' })
+tree = key(root.render(c), "notice")
+check("pill with an app: icon instead of the symbol", key(tree, "icon") ~= nil and key(tree, "symbol") == nil)
+for _, look in { "pill", "glass", "banner", "hud" } do
+    root.trigger(c, { name = "show", value = '{"title":"T","look":"' .. look .. '","symbol":"bolt","bundle":"com.example.gone"}' })
+    local shown = key(key(root.render(c), "notice"), "icon")
+    check(look .. ": the symbol when the app has no icon", shown ~= nil and shown.placeholder == "bolt"
+        and shown.color == nil, shown and shown.placeholder)
+end
+-- The glass HUD: plain title like the other glass looks, the accent on the mark.
+root.trigger(c, { name = "show", value = '{"title":"Hud","look":"hud","accent":"green","symbol":"bolt"}' })
+tree = key(root.render(c), "notice")
+check("glass hud: plain title, accent mark, on glass", (key(tree, "label") or {}).color == "foreground"
+    and (key(tree, "mark") or {}).color == "green" and fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
 
 if failures > 0 then
     error(failures .. " test(s) failed")

@@ -25,22 +25,30 @@ end
 -- Tint: how much of the surface color covers the material.
 check("default tint on themed surfaces", colors.themed.sheet == "surface/0.75", colors.themed.sheet)
 check("glass takes less tint", colors.themed.glass == "surface/0.525", colors.themed.glass)
-check("dark tint is a hex alpha, lighter in the dark", colors.dark.sheet == "#12131799", colors.dark.sheet)
+check("dark tint is a hex alpha, deeper in the dark", colors.dark.sheet == "#121317e5", colors.dark.sheet)
 local opaque = colors.pick({ ["signpost.tint"] = "1" })
-check("tint var: opaque surfaces", opaque.pill == "surface/1" and opaque.text == "foreground", opaque.pill)
+check("tint var: opaque surfaces", opaque.banner == "surface/1" and opaque.text == "foreground", opaque.banner)
 check("tint var: same table each render", colors.pick({ ["signpost.tint"] = "1" }) == opaque)
-check("tint var with dark theme", colors.pick({ ["signpost.theme"] = "dark", ["signpost.tint"] = "0" }).hud == "#12131700")
+check("tint var with dark theme", colors.pick({ ["signpost.theme"] = "dark", ["signpost.tint"] = "0" }).panel == "#12131700")
 check("tint var clamped", colors.tint({ ["signpost.tint"] = "3" }) == 1)
 check("bad tint var: default", colors.pick({ ["signpost.tint"] = "lots" }) == colors.themed)
 check("Return row text reads on the accent", colors.themed.onAccent == "accentForeground")
 
 -- Styles: glass by default, solid keeps the earlier look.
+check("opaque", colors.opaque("#16171bf0") == "#16171bff" and colors.opaque("surface/0.95") == "surface"
+    and colors.opaque("surface") == "surface")
 check("default style: glass", colors.pick(nil).style.name == "glass")
 check("unknown style: glass", colors.pick(nil, "neon") == colors.themed)
 local solid = colors.pick(nil, "solid")
-check("solid: earlier opacities", solid.sheet == "surface/0.94" and solid.pill == "surface/0.88", solid.sheet)
-check("solid: solid panels, pill notices", solid.style.sheetMaterial == "popover"
-    and solid.style.overlayMaterial == nil and solid.style.defaultLook == "pill")
+check("solid: the sheet's own opacity", solid.sheet == "surface/0.94", solid.sheet)
+-- Solid pieces have no blur behind them, so they are opaque: any see-through shows the window's
+-- own text and buttons between theirs.
+local solidDark = colors.pick({ ["signpost.theme"] = "dark" }, "solid")
+check("solid: opaque banner, chip, map and panel", solid.banner == "surface" and solid.overlay == "surface"
+    and solid.panel == "surface" and solidDark.banner == "#16171bff" and solidDark.overlay == "#16171bff"
+    and solidDark.panel == "#16171bff")
+check("solid: solid panels, banner notices", solid.style.sheetMaterial == "popover"
+    and solid.style.overlayMaterial == nil and solid.style.defaultLook == "banner")
 check("solid: same table each render", colors.pick(nil, "solid") == solid)
 check("solid dark: earlier hex", colors.pick({ ["signpost.theme"] = "dark" }, "solid").sheet == "#101114eb")
 check("solid with tint: tinted", colors.pick({ ["signpost.tint"] = "0.5" }, "solid").sheet == "surface/0.5")
@@ -78,28 +86,29 @@ check("fromGlass: Clear and Tinted ends", colors.fromGlass(0) == 0.2 and colors.
 check("tint follows macOS glass", colors.tint({ ["signpost.glassTint"] = "0.85" }) == colors.fromGlass(0.85))
 check("own tint wins over macOS glass", colors.tint({ ["signpost.tint"] = "0.3", ["signpost.glassTint"] = "1" }) == 0.3)
 check("no tint at all", colors.tint({}) == nil and colors.tint(nil) == nil)
-check("solid: see-through notices on native glass", solid.style.nativeBlur ~= nil and colors.themed.style.nativeBlur == nil
-    and solid.glassBase == "surface/0.4" and colors.pick({ ["signpost.theme"] = "dark" }, "solid").glassBase ~= nil)
 check("solid ignores macOS glass", colors.pick({ ["signpost.glassTint"] = "0" }, "solid").sheet == "surface/0.94"
     and colors.tint({ ["signpost.glassTint"] = "0" }, "solid") == nil)
 check("solid takes a tint set by hand", colors.pick({ ["signpost.tint"] = "0.5", ["signpost.glassTint"] = "0" }, "solid").sheet
     == "surface/0.5")
 check("glass tint picks the sheet", colors.pick({ ["signpost.glassTint"] = "0" }).sheet == "surface/0.2")
 
--- Dark mode: the glass gets a light veil, a brighter rim and a deeper edge; light mode none.
+-- Dark mode: a deeper tint, more blur, the glass's own lit rim and a fainter inner hairline;
+-- light mode keeps the rim off.
 local night = colors.pick(nil, nil, "dark")
 check("dark mode: own set", night == colors.themedDark and night ~= colors.themed)
-check("dark mode: veil, brighter rim", night.veil == colors.NIGHT_VEIL and night.rim ~= colors.themed.rim
-    and colors.themed.veil == colors.CLEAR and colors.dark.veil == colors.NIGHT_VEIL)
-check("dark mode: veil reaches liquid", colors.liquidLook(night, "surface/0.5", 14).veil == colors.NIGHT_VEIL)
+check("dark mode: fainter inner hairline, same width", night.rim ~= colors.themed.rim
+    and night.edgeWidth == colors.HAIRLINE and colors.themed.edgeWidth == colors.HAIRLINE)
 check("dark mode with a tint: cached", colors.pick({ ["signpost.tint"] = "0.4" }, nil, "dark")
-    == colors.pick({ ["signpost.tint"] = "0.4" }, nil, "dark")
-    and colors.pick({ ["signpost.tint"] = "0.4" }, nil, "dark").veil == colors.NIGHT_VEIL)
-check("solid: no veil", colors.pick(nil, "solid", "dark").veil == nil)
-check("dark mode: wider dark edge over the glass's glossy rim", night.edgeWidth == 2
-    and colors.themed.edgeWidth == colors.HAIRLINE and colors.liquidLook(night, "x", 14).edgeWidth == 2)
-check("dark mode: lighter tint, own optics", night.sheet == "surface/0.6"
-    and colors.liquidLook(night, "x", 14).saturation == colors.NIGHT_OPTICS.saturation
+    == colors.pick({ ["signpost.tint"] = "0.4" }, nil, "dark"))
+check("dark mode: deeper tint than light", night.sheet == "surface/0.9" and colors.themed.sheet == "surface/0.75"
+    and night.glass == "surface/0.63" and colors.dark.glass == "#121317a1", night.sheet .. " " .. night.glass .. " " .. colors.dark.glass)
+check("dark mode: a full tint stays a full tint", colors.pick({ ["signpost.tint"] = "1" }, nil, "dark").sheet == "surface/1")
+local nightLook = colors.liquidLook(night, "x", 14)
+check("dark mode: lit rim, more blur, own optics", nightLook.rim == colors.NIGHT_OPTICS.rim and nightLook.rim > 0
+    and nightLook.blur == 14 * colors.NIGHT_BLUR and nightLook.saturation == colors.NIGHT_OPTICS.saturation
+    and colors.liquidLook(colors.dark, "x", 14).rim == colors.NIGHT_OPTICS.rim)
+check("light mode: rim off, blur as given", colors.liquidLook(colors.themed, "x", 14).rim == 0
+    and colors.liquidLook(colors.themed, "x", 14).blur == 14
     and colors.liquidLook(colors.themed, "x", 14).saturation == colors.themed.style.optics.saturation)
 
 check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")
