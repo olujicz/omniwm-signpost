@@ -99,13 +99,7 @@ If you keep your config in git or yadm, add `.backups/` to your ignore list.
 
 Signpost checks once a day whether a newer version is out. When one is, a notice tells you once, and the cheat sheet shows it in its header. The first time, OmniWM asks whether Signpost may reach `api.github.com`.
 
-To update, run:
-
-```sh
-signpost-update
-```
-
-It pulls the checkout you installed from and runs the installer again. A notice tells you when it updated Signpost or couldn't; with nothing new it stays quiet. `signpost-update --check` only says whether there is a newer version. To run it from the palette, see [Updates](docs/configuration.md#updates).
+To update, click the notice and choose "Signpost: Update" in the palette that opens, or run `signpost-update` in a terminal. It pulls the checkout you installed from and runs the installer again. A notice tells you when it updated Signpost or couldn't; with nothing new it stays quiet. `signpost-update --check` only says whether there is a newer version. See [Updates](docs/configuration.md#updates).
 
 If the config half and the widget come from different versions, Signpost shows a "needs a reinstall" notice. [CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 

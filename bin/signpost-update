@@ -1,8 +1,11 @@
 #!/bin/sh
 # Update Signpost: pull the checkout it was installed from, then install again, the same way
 # (copied or linked) into the same config folder. Shows the result as a notice too.
-#   signpost-update [--check]
+#   signpost-update [--check | --background]
 #   --check: only say whether a newer version is out; changes nothing.
+#   --background: start the update apart from the caller and return at once, its output in
+#   <config>/.signpost-update.log ("Signpost: Update" in the palette uses it: the install reloads
+#   OmniWM's config, which stops the programs that config started).
 # install.sh records where it installed from in <config>/.signpost-source.
 set -eu
 # A palette entry may start it with a short PATH: add where Homebrew puts git and omniwmctl.
@@ -11,13 +14,18 @@ PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 # All in one function, read whole before it runs: the install below replaces this file.
 main() {
     check=0
+    dir=${OMNIWM_CONFIG_DIR:-$HOME/.config/omniwm}
     case "${1:-}" in
         --check) check=1 ;;
+        --background)
+            # Its own process group (set -m), deaf to hangups: stopping the caller doesn't stop it.
+            set -m
+            nohup "$0" > "$dir/.signpost-update.log" 2>&1 < /dev/null &
+            exit 0 ;;
         "") ;;
-        *) echo "usage: signpost-update [--check]" >&2; exit 2 ;;
+        *) echo "usage: signpost-update [--check | --background]" >&2; exit 2 ;;
     esac
 
-    dir=${OMNIWM_CONFIG_DIR:-$HOME/.config/omniwm}
     record="$dir/.signpost-source"
     # signpost-notice next to this command, in case its folder isn't on PATH (a palette entry).
     notice="$(dirname "$0")/signpost-notice"

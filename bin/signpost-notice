@@ -1,12 +1,12 @@
 #!/bin/sh
 # Show a Signpost notice in the OmniWM island (shell/widgets/signpost).
 # Usage: signpost-notice [--] <title> [--text s] [--detail s] [--bundle id] [--symbol name]
-#                   [--accent c] [--look l] [--seconds n] [--display name]
+#                   [--accent c] [--look l] [--seconds n] [--display name] [--command name]
 # The widget checks the values; a bad one shows nothing and is logged by OmniWM.
 set -eu
 
 usage() {
-    echo "usage: signpost-notice [--] <title> [--text s] [--detail s] [--bundle id] [--symbol name] [--accent c] [--look l] [--seconds n] [--display name]" >&2
+    echo "usage: signpost-notice [--] <title> [--text s] [--detail s] [--bundle id] [--symbol name] [--accent c] [--look l] [--seconds n] [--display name] [--command name]" >&2
     exit 2
 }
 
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
                 *) echo "signpost-notice: unknown accent: $value (blue, amber, green, red, purple, gray or #rrggbb)" >&2; exit 2 ;;
             esac
             json=$(printf '%s' "$json" | jq -c --arg v "$value" '.accent = $v') ;;
-        text|detail|bundle|symbol|display)
+        text|detail|bundle|symbol|display|command)
             json=$(printf '%s' "$json" | jq -c --arg k "$key" --arg v "$value" '.[$k] = $v') ;;
         seconds)
             case "$value" in

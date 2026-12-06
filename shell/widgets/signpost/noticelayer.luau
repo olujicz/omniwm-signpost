@@ -7,6 +7,7 @@
 
 local message = require("./message")
 local looks = require("./looks")
+local updates = require("./updates")
 local context = require("./context")
 local placement = require("./placement")
 
@@ -105,7 +106,18 @@ return function(deps)
                 ui.stack{ key = "window", w = place.w, h = place.h, dx = place.x, dy = place.y, align = "topLeading",
                     build(props) } }
         end
-        props.onClick = function(next) layer.hide(next) end
+        -- A click hides the notice; with a command, it runs that init.luau command first (or
+        -- opens the palette where it is: updates.invoke).
+        local command = notice.command
+        if command then
+            props.cursor = "pointer"
+            props.onClick = function(next)
+                updates.invoke(omniwm, command)
+                layer.hide(next)
+            end
+        else
+            props.onClick = function(next) layer.hide(next) end
+        end
         -- The HUD has its own spot, low in the middle as on older macOS; the other looks the top.
         local hud = look == "hud"
         local pos = placement.read(ctx.data.vars, if hud then "hud" else "notice", if hud then "bottom" else "top")

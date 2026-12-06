@@ -14,6 +14,9 @@ export type Notice = {
     look: string?,
     seconds: number,
     display: string?,
+    -- A command from init.luau exported with fromWidgets (omniwm.command(name, fn, { fromWidgets =
+    -- true })): clicking the notice runs it.
+    command: string?,
     -- The window to sit at, in the display's top-left points (from init.luau); nil = top of the screen.
     window: { x: number, y: number, w: number, h: number }?,
 }
@@ -70,7 +73,7 @@ function message.check(t: any): (Notice?, string?)
     if type(title) ~= "string" or title == "" then return nil, "title is required" end
 
     local fields: { [string]: string? } = {}
-    for _, key in { "text", "detail", "bundle", "symbol", "display" } do
+    for _, key in { "text", "detail", "bundle", "symbol", "display", "command" } do
         local v, err = optionalString(t, key)
         if err then return nil, err end
         fields[key] = v
@@ -126,6 +129,7 @@ function message.check(t: any): (Notice?, string?)
         look = look,
         seconds = seconds,
         display = fields.display,
+        command = fields.command,
     }, nil
 end
 

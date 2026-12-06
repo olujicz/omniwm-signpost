@@ -82,6 +82,15 @@ check("start: hourly timer next", #omniwm.timers == 1, #omniwm.timers)
 -- A newer version: a notice, once; the time and version are kept.
 omniwm.requests[1].callback({ ok = true, status = 200, json = tags({ "v" .. VERSION, "v" .. NEXT }) })
 check("newer: notice", c.state.notice ~= nil and string.find(c.state.notice.title, NEXT, 1, true) ~= nil)
+local shown = fake.find(root.render(c), function(n) return n.onClick ~= nil and n.cursor == "pointer" end)
+check("newer: notice is clickable", shown ~= nil)
+if shown then
+    shown.onClick(c)
+    check("newer: click runs the update command", omniwm.invoked[1] == updates.COMMAND, omniwm.invoked[1])
+    check("newer: click hides it", c.state.notice == nil)
+    omniwm.invoked = {}
+end
+c.state.notice = updates.updateNotice(NEXT)
 check("newer: kept", omniwm.stored.updateLatest == NEXT and omniwm.stored.updateCheckedAt == clock
     and omniwm.stored.updateNotified == NEXT)
 c.state.notice = nil
@@ -97,7 +106,13 @@ check("daily: same version, no second notice", c.state.notice == nil)
 c.state.sheet = true
 local tree = root.render(c)
 local tag = fake.find(tree, function(n) return n.key == "update" end)
-check("sheet: update tag", tag ~= nil and tag.help ~= nil and string.find(tag.help, "signpost-update", 1, true) ~= nil)
+check("sheet: update tag", tag ~= nil and tag.help ~= nil and string.find(tag.help, "Signpost: Update", 1, true) ~= nil)
+tag.onClick(c)
+check("sheet: tag click runs the update command", omniwm.invoked[1] == updates.COMMAND, omniwm.invoked[1])
+-- Where OmniWM refuses a command from the island (0.9 does), the click opens the palette.
+omniwm.invokeFlexCommand = function() error("omniwm.invokeFlexCommand requires a mouse click on a bar, popout or drawer") end
+tag.onClick(c)
+check("sheet: refused, palette instead", omniwm.ran[#omniwm.ran] == "open-command-palette commands", omniwm.ran[#omniwm.ran])
 c.state.sheet = false
 
 -- A widget that loads later remembers the newer version from the store.

@@ -33,6 +33,12 @@ up
 check "update: nothing to do" 'grep -q "up to date" "$tmp/out"'
 check "update: no notice when up to date" '[ ! -f "$tmp/notices" ]'
 
+# In the background: returns at once, the update's output in the log.
+up --background
+i=0; until grep -q "up to date" "$tmp/cfg/.signpost-update.log" 2>/dev/null || [ $i -ge 50 ]; do sleep 0.2; i=$((i+1)); done
+check "background: ran, output in the log" 'grep -q "up to date" "$tmp/cfg/.signpost-update.log"'
+check "background: nothing on its own output" '[ ! -s "$tmp/out" ]'
+
 # A new version on origin.
 for f in VERSION config/signpost/version.luau shell/widgets/signpost/version.luau; do
     sed -i.bak "s/$old/9.9.9/" "$tmp/origin/$f" && rm "$tmp/origin/$f.bak"

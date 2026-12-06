@@ -142,6 +142,8 @@ function fake.omniwm()
     end
     function o.log(text: string) table.insert(o.logs, text) end
     function o.run(command: string) table.insert(o.ran, command) end
+    o.invoked = {} -- omniwm.invokeFlexCommand names
+    function o.invokeFlexCommand(name: string) table.insert(o.invoked, name) end
     o.store = {
         get = function(k: string) return o.stored[k] end,
         set = function(k: string, v: any) o.stored[k] = v end,

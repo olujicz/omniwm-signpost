@@ -25,6 +25,18 @@ updates.ASKING_TRIES = 5
 -- Keys in omniwm.store.
 local CHECKED, LATEST, NOTIFIED = "updateCheckedAt", "updateLatest", "updateNotified"
 
+-- The init.luau command that runs signpost-update (core.luau registers it, fromWidgets).
+updates.COMMAND = "Signpost: Update"
+
+-- Runs init.luau command `name` from a click. OmniWM 0.9 takes such a click only from a bar,
+-- popout or drawer, not from an island, and raises an error: then the click opens the command
+-- palette's commands instead, where the command is.
+function updates.invoke(omniwm, name: string)
+    if not pcall(omniwm.invokeFlexCommand, name) then
+        omniwm.run("open-command-palette commands")
+    end
+end
+
 -- "1.2.3" or "v1.2.3" to { 1, 2, 3 }; anything else (a pre-release, a stray tag) to nil.
 function updates.parse(v: any): { number }?
     if type(v) ~= "string" then return nil end
@@ -60,8 +72,8 @@ end
 function updates.updateNotice(latest: string): message.Notice
     return (message.check({
         title = "Signpost " .. latest .. " is out",
-        text = "You have " .. VERSION .. " · run signpost-update to install it",
-        symbol = "arrow.down.circle", accent = "blue", seconds = 8,
+        text = "You have " .. VERSION .. " · click, then Signpost: Update",
+        symbol = "arrow.down.circle", accent = "blue", seconds = 10, command = updates.COMMAND,
     })) :: message.Notice
 end
 
@@ -69,12 +81,12 @@ function updates.mismatchNotice(configVersion: string): message.Notice
     return (message.check({
         title = "Signpost needs a reinstall",
         text = "Config " .. configVersion .. ", widget " .. VERSION,
-        detail = "Run install.sh again, or signpost-update",
+        detail = "Run install.sh again from your checkout",
         symbol = "arrow.clockwise.circle", accent = "amber", seconds = 8,
     })) :: message.Notice
 end
 
--- The cheat sheet's header tag, or nil: { text, symbol, help, accent }.
+-- The cheat sheet's header tag, or nil: { text, symbol, help, accent, command? }.
 function updates.tag(configVersion: string?, latest: string?, checking: boolean): any
     if configVersion and configVersion ~= VERSION then
         return { text = "Reinstall", symbol = "arrow.clockwise.circle", accent = "amber",
@@ -82,7 +94,7 @@ function updates.tag(configVersion: string?, latest: string?, checking: boolean)
     end
     if checking and latest and updates.newer(latest, VERSION) then
         return { text = latest .. " is out", symbol = "arrow.down.circle", accent = "blue",
-            help = "You have " .. VERSION .. ": run signpost-update to install it" }
+            help = "You have " .. VERSION .. ". Click, then choose Signpost: Update", command = updates.COMMAND }
     end
     return nil
 end
