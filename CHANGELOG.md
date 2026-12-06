@@ -2,9 +2,14 @@
 
 ## Unreleased
 
+### Look
+
+- The solid style is a smaller, better set: its banner (now the solid default) and a new solid HUD, an opaque card with the accent as a bar along the top, and the solid cheat sheet. Glass and pill notices show as the banner in the solid style.
+
 ### Removed
 
-- The solid style's own glass look (a frosted capsule with a glowing outline and the title in a badge). In the solid style, the glass look now shows as the pill, the solid style's default. `--look glass` and "Signpost Look: Glass" still work in both styles.
+- The chip look. A notice or `look` trigger that names it gets the default look, and the log says so; `signpost-notice --look chip` still runs.
+- The solid style's own glass look (a frosted capsule with a glowing outline and the title in a badge), and its see-through pill and HUD.
 
 ## 0.5.0 (2026-12-05)
 

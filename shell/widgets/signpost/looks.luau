@@ -1,5 +1,5 @@
 --!nonstrict
--- The notice looks (pill, glass, banner, chip, hud). Each builds from `t`, the tree being built:
+-- The notice looks (pill, glass, banner, hud). Each builds from `t`, the tree being built:
 --   t = { ui = the constructors to build with: plain `ui`, or looks.decorative(ui) for a notice
 --         on a window, so it never takes the clicks meant for the window under it;
 --         raw = plain `ui` (native glass bodies are never decorative); C = the colors (colors.luau) }
@@ -94,12 +94,11 @@ end
 
 -- A frosted look on native glass, so the windows behind are blurred (a frosted material only
 -- blurs Signpost's own layers): the piece's own fill, outline and shadow move onto the glass
--- cover. `props` are a frosted look's; w × h is its size. Used by the solid style's see-through
--- looks and by the pill in either style.
+-- cover. `props` are a frosted look's; w × h is its size. Used by the pill.
 local function onNative(t, build, props, w: number, h: number, align: string?)
     local C = t.C
     local look = { fill = "#00000000", cover = props.fill, edge = props.border, edgeWidth = props.borderWidth,
-        blur = C.style.nativeBlur or C.style.liquidBlur, shadow = props.shadow or "#00000000",
+        blur = C.style.liquidBlur, shadow = props.shadow or "#00000000",
         shadowRadius = if props.shadowRadius then math.min(props.shadowRadius, 20) else nil,
         shadowOffset = props.shadowOffset }
     local radius = props.radius
@@ -261,36 +260,21 @@ function LOOKS.banner(t, m)
     }, icon(t, m, 38), U.column(lines))
 end
 
--- Small and quiet: a dot and one line of text.
-function LOOKS.chip(t, m)
-    local U, C, MOTION = t.ui, t.C, t.C.style.motion
-    local line = if m.text ~= "" then m.title .. " · " .. m.text else m.title
-    if m.detail ~= "" then line ..= " · " .. m.detail end
-    local props = {
-        key = "chip", h = 28, gap = 7, pad = 10, radius = 14, fill = C.chip,
-        appear = { opacity = 0, scale = 0.9, animate = MOTION },
-        exit = { opacity = 0, animate = 0.14 },
-        U.box{ key = "dot", w = 8, h = 8, radius = 4, fill = m.accent },
-        U.text{ key = "text", text = line, size = 12, weight = "semibold", color = C.text, maxWidth = 360, lines = 1 },
-    }
-    -- On native glass: padding, dot and gap, then the text, measured.
-    local w = 2 * 10 + 8 + 7 + textWidth(m, { { line, 12, "semibold" } }, 360)
-    if C.style.nativeBlur then return onNative(t, U.row, props, w, 28) end
-    props.fill, props.radius, props.pad = nil, nil, nil
-    table.insert(props, 1, U.box{ key = "start", w = 10 - 7, h = 1 })
-    props[#props + 1] = U.box{ key = "end", w = 10 - 7, h = 1 }
-    return onLiquid(t, U.row, props, w, 28, 14)
-end
-
--- Big square HUD, like the macOS volume overlay.
-local function frostedHud(t, m)
-    local U, C, MOTION = t.ui, t.C, t.C.style.motion
-    local mark = if m.bundle
+-- The HUD's mark: the app's icon with the symbol as a badge, else the symbol, large.
+local function hudMark(t, m)
+    local U, C = t.ui, t.C
+    return if m.bundle
         then U.stack{ key = "mark", w = 52, h = 52,
             icon(t, m, 46),
             U.stack{ w = 22, h = 22, radius = 11, fill = m.accent, align = "bottomTrailing",
                 U.symbol{ name = m.symbol, size = 11, weight = "bold", color = C.onAccent } } }
         else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = m.accent }
+end
+
+-- Big square HUD, like the macOS volume overlay.
+local function frostedHud(t, m)
+    local U, C, MOTION = t.ui, t.C, t.C.style.motion
+    local mark = hudMark(t, m)
     -- A stack around the column, so the content sits in the middle of the square, not at its top.
     return U.stack, {
         key = "hud", w = 200, h = 150, radius = 22, align = "center",
@@ -306,11 +290,31 @@ local function frostedHud(t, m)
     }
 end
 
+-- The solid style's HUD: a card like its banner, but opaque (on a card this big the banner's
+-- slight see-through lets text behind it be read), with the accent as a short bar along the top
+-- (the banner has it down its side) and the title in the accent.
+local function solidHud(t, m)
+    local U, C = t.ui, t.C
+    return U.stack, {
+        key = "hud", w = 200, h = 150, radius = 16, align = "center",
+        fill = colors.opaque(C.banner), border = C.bannerBorder, borderWidth = 1,
+        shadow = C.shadowStrong, shadowRadius = 22, shadowOffset = { x = 0, y = 8 },
+        appear = { opacity = 0, scale = 0.92, animate = SOFT },
+        exit = { opacity = 0, scale = 0.96, animate = 0.18 },
+        U.box{ key = "bar", w = 36, h = 4, radius = 2, fill = m.accent, align = "top", dy = 12 },
+        U.column(push({
+            key = "body", gap = 5, align = "center",
+            hudMark(t, m),
+            U.text{ key = "label", text = m.title, size = 15, weight = "bold", color = m.accent, lines = 1, maxWidth = 176 },
+        }, body(t, m.text, 13, "regular", 176), muted(t, m.detail, 11, 176))),
+    }
+end
+
 -- The glass style's HUD sits on native Liquid Glass: its size is fixed.
 function LOOKS.hud(t, m)
     local C = t.C
+    if C.style.name == "solid" then return solidHud(t, m) end
     local build, props = frostedHud(t, m)
-    if C.style.nativeBlur then return onNative(t, build, props, props.w, props.h, "center") end
     local w, h, radius = props.w, props.h, props.radius
     props.material, props.fill, props.radius = nil, nil, nil
     props.shadow, props.shadowRadius, props.shadowOffset = nil, nil, nil
@@ -321,13 +325,13 @@ end
 
 -- Card heights of the looks, to check a window notice fits inside the window, and about how
 -- wide they are at the least, to check the window has room for one across.
-looks.HEIGHT = { pill = 44, glass = NOTICE_H, banner = 64, chip = 28, hud = 150 }
-looks.WIDTH = { pill = 220, glass = NOTICE_MIN, banner = 240, chip = 140, hud = 200 }
+looks.HEIGHT = { pill = 44, glass = NOTICE_H, banner = 64, hud = 150 }
+looks.WIDTH = { pill = 220, glass = NOTICE_MIN, banner = 240, hud = 200 }
 
--- The look notice `look` is drawn with in style `C`: the solid style has no glass look of its
--- own, so it draws its default, the pill.
+-- The look notice `look` is drawn with in style `C`: the solid style has only the banner and
+-- the HUD, so it draws the glass and pill looks as its banner.
 local function resolve(look: string, C): string
-    if look == "glass" and C.style.name == "solid" then return "pill" end
+    if C.style.name == "solid" and (look == "glass" or look == "pill") then return "banner" end
     return look
 end
 

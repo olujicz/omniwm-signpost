@@ -235,10 +235,15 @@ check("components: press elsewhere closes", c.state.component == nil)
 -- Look and style triggers: saved, and read from the store only once.
 fresh()
 c = context("1")
-root.trigger(c, { name = "look", value = "chip" })
-check("look: saved", omniwm.stored.look == "chip" and c.state.look == "chip")
+root.trigger(c, { name = "look", value = "hud" })
+check("look: saved", omniwm.stored.look == "hud" and c.state.look == "hud")
 root.trigger(c, { name = "look", value = "nope" })
 check("look: unknown logged", #omniwm.logs == 1)
+-- A removed look: the default look again, and a log line saying so.
+root.trigger(c, { name = "look", value = "chip" })
+check("look: removed one falls back", omniwm.stored.look == "" and c.state.look == "" and #omniwm.logs == 2
+    and string.find(omniwm.logs[2], "removed", 1, true) ~= nil)
+omniwm.logs = {}
 root.trigger(c, { name = "style", value = "solid" })
 check("style: saved", omniwm.stored.style == "solid")
 local reads = 0
@@ -320,11 +325,21 @@ root.trigger(c, { name = "style", value = "solid" })
 root.trigger(c, { name = "show", value = '{"title":"Banner","text":"a longer line under the title","look":"banner"}' })
 local lines = key(key(root.render(c), "notice"), "lines")
 check("solid banner: lines start at the left", lines ~= nil and lines.center == false and lines.align == "leading")
--- The solid style has no glass look of its own: a glass notice is drawn as its pill.
-root.trigger(c, { name = "show", value = '{"title":"Glass","text":"in solid","look":"glass"}' })
+-- The solid style has only the banner and the HUD: glass and pill notices are drawn as its banner.
+for _, look in { "glass", "pill" } do
+    root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"' .. look .. '"}' })
+    tree = key(root.render(c), "notice")
+    check("solid " .. look .. ": drawn as the banner", key(tree, "bar") ~= nil and key(tree, "lines") ~= nil)
+end
+-- The solid HUD: an opaque card with an accent bar along the top, no glass body.
+root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"hud","accent":"green"}' })
 tree = key(root.render(c), "notice")
-check("solid glass: drawn as the pill", key(tree, "symbol") ~= nil and key(tree, "badge") == nil
-    and key(tree, "label").size == 14)
+local bar = key(tree, "bar")
+check("solid hud: opaque, accent bar on top", bar ~= nil and bar.align == "top" and bar.w > bar.h
+    and fake.find(tree, function(n) return n.kind == "glass" end) == nil)
+-- A notice naming a removed look shows in the default look.
+root.trigger(c, { name = "show", value = '{"title":"T","look":"chip"}' })
+check("removed look: shown in the default", key(root.render(c), "notice") ~= nil)
 root.trigger(c, { name = "style", value = "glass" })
 root.trigger(c, { name = "show", value = '{"title":"Glass","text":"second line","look":"glass"}' })
 tree = key(root.render(c), "notice")

@@ -39,7 +39,10 @@ message.ACCENTS = ACCENTS
 
 -- The notice looks. The config half (core.luau) and bin/signpost-notice keep their own copies;
 -- tests/message.test.luau and tests/notice-cli.test.sh check them against this one.
-message.LOOKS = { "pill", "glass", "banner", "chip", "hud" }
+message.LOOKS = { "pill", "glass", "banner", "hud" }
+
+-- Looks that were removed: a notice or `look` trigger naming one gets the default look.
+message.RETIRED = { chip = true }
 
 function message.isLook(name: string): boolean
     return table.find(message.LOOKS, name) ~= nil
@@ -85,8 +88,13 @@ function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice
     local look: string? = nil
     if t.look ~= nil then
         local l = tostring(t.look)
-        if not message.isLook(l) then return nil, "unknown look: " .. l end
-        look = l
+        if message.RETIRED[l] then
+            look = nil
+        elseif not message.isLook(l) then
+            return nil, "unknown look: " .. l
+        else
+            look = l
+        end
     end
 
     local seconds = DEFAULT_SECONDS

@@ -26,6 +26,10 @@ return function(deps)
             if message.isLook(look) then
                 omniwm.store.set("look", look)
                 ctx.state.look = look
+            elseif message.RETIRED[look] then
+                omniwm.store.set("look", "")
+                ctx.state.look = ""
+                omniwm.log("signpost: the " .. look .. " look was removed; notices use the default look")
             else
                 omniwm.log("signpost: unknown look: " .. look)
             end

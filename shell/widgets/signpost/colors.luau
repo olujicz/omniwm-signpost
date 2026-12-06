@@ -31,7 +31,6 @@ export type Style = {
     motion: { response: number, bounce: number },
     blur: number?, -- blur radius of the frosted surfaces (nil: OmniShell's own, 20)
     liquidBlur: number?, -- native Liquid Glass (liquid.luau) on fixed-size pieces, with this blur; nil: none
-    nativeBlur: number?, -- solid style: its see-through notices (pill, glass, chip, HUD) on native glass with this blur
     sheetBlur: number?, -- the sheet on native Liquid Glass, with this blur (a big surface needs more)
     optics: Optics?, -- how native Liquid Glass catches the light
 }
@@ -46,7 +45,7 @@ export type Optics = { saturation: number, rim: number, light: { x: number, y: n
 export type Colors = {
     text: string, muted: string, hyper: string, onAccent: string,
     -- notices
-    pill: string, glass: string, banner: string, bannerBorder: string, chip: string, hud: string,
+    pill: string, glass: string, banner: string, bannerBorder: string, hud: string,
     shadow: string, shadowStrong: string,
     -- sheet
     sheet: string, sheetBorder: string, sheetShadow: string, cap: string, card: string, cardBorder: string,
@@ -79,13 +78,12 @@ local STYLES: { [string]: Style } = {
         optics = { saturation = 1.1, rim = 0, light = { x = 0, y = -1 } },
     },
     solid = {
-        name = "solid", defaultLook = "pill",
+        name = "solid", defaultLook = "banner",
         sheetMaterial = "popover", overlayMaterial = nil,
         sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, cardRadius = 14, fieldRadius = 12, activeBorder = 1.5,
         sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
         accentTitles = true, cardOutline = true, returnFill = false,
         motion = { response = 0.34, bounce = 0.18 },
-        nativeBlur = 14,
     },
 }
 -- The style names, sorted. The config half (options.luau) keeps its own copy;
@@ -102,6 +100,12 @@ function colors.alpha(color: string, alpha: string): string
     return color .. "/" .. tostring((tonumber(alpha, 16) or 255) / 255)
 end
 
+-- `color` with no transparency: "#rrggbbaa" at ff, a theme color ("surface/0.95") without its opacity.
+function colors.opaque(color: string): string
+    if string.sub(color, 1, 1) == "#" then return string.sub(color, 1, 7) .. "ff" end
+    return (string.gsub(color, "/[0-9.]+$", ""))
+end
+
 -- `color` at opacity `o` (0–1).
 local function over(color: string, o: number): string
     o = math.clamp(o, 0, 1)
@@ -113,7 +117,7 @@ end
 
 -- Surfaces that take the tint; glass (and, in the glass style, the small overlays) take less
 -- of it so they still read as glass.
-local SURFACES = { "pill", "banner", "chip", "hud", "sheet", "overlay", "panel" }
+local SURFACES = { "pill", "banner", "hud", "sheet", "overlay", "panel" }
 local GLASS_SHARE = 0.7
 
 -- The system colors behind the notice accents (message.luau owns the accents).
@@ -154,7 +158,7 @@ local GLASS_THEMED = {
 
 local SOLID_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#ffffff",
-    pill = "#121317d9", glass = "#ffffff10", banner = "#16171bf0", bannerBorder = "#ffffff14", chip = "#000000b3",
+    pill = "#121317d9", glass = "#ffffff10", banner = "#16171bf0", bannerBorder = "#ffffff14",
     hud = "#121317e6", shadow = "#00000066", shadowStrong = "#00000080",
     sheet = "#101114eb", sheetBorder = "#ffffff12", sheetShadow = "#00000099", cap = "#ffffff1f", card = "#ffffff08",
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
@@ -165,7 +169,7 @@ local SOLID_DARK = {
 local SOLID_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "#ffffff",
     pill = "surface/0.88", glass = "foreground/0.06", banner = "surface/0.95", bannerBorder = "foreground/0.08",
-    chip = "surface/0.85", hud = "surface/0.92", shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
+    hud = "surface/0.92", shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
     sheet = "surface/0.94", sheetBorder = "foreground/0.08", sheetShadow = "shadow/0.5", cap = "foreground/0.12",
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",

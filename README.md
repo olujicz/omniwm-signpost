@@ -103,7 +103,7 @@ require("./signpost/setup")({
 | `noticeOwnToggles` | `true` | A notice after your own float or tile toggle. `false` keeps only the ones caused by rules. |
 | `noticeOpenedElsewhere` | `true` | The "Opened on …" notice for windows that open out of sight. |
 | `followAppearance` | `true` | Signpost uses your shell theme's colors and follows macOS light and dark mode. `false` keeps the original always-dark look. |
-| `style` | `"glass"` | `"glass"` puts notices, the sheet and the chips on Liquid Glass. `"solid"` keeps Signpost's earlier solid look, with the pill notice. The palette switches it too: "Signpost Style: Glass" or "Signpost Style: Solid". |
+| `style` | `"glass"` | `"glass"` puts notices, the sheet and the chips on Liquid Glass. `"solid"` puts them on solid cards instead, for anyone who prefers that to glass: notices show as a banner with an accent bar, or as a solid HUD. The palette switches it too: "Signpost Style: Glass" or "Signpost Style: Solid". |
 | `tint` | macOS | How much of the theme's color covers the glass of notices, the sheet and the chips, from `0` (clear blur) to `1` (solid). Unset, it follows macOS's Liquid Glass setting (System Settings › Appearance, Clear to Tinted) and changes with it. |
 | `bringHere` | `true` | Hyper+G and the palette command that bring the last window that opened elsewhere. |
 | `noticePosition` | `"bottom"` | Where a window notice (Hyper+I and the others) sits on its window: `"bottom"` or `"top"`. |
@@ -166,7 +166,7 @@ signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle 
 | `--bundle` | App bundle id, to show its icon |
 | `--symbol` | SF Symbol name |
 | `--accent` | `blue`, `amber`, `green`, `red`, `purple`, `gray` or `#rrggbb` |
-| `--look` | `pill`, `glass`, `banner`, `chip` or `hud` |
+| `--look` | `pill`, `glass`, `banner` or `hud`. In the solid style, `pill` and `glass` show as the banner. |
 | `--seconds` | How long it stays, from 0.5 to 10 |
 | `--display` | A display id such as `display:2` |
 
@@ -183,7 +183,7 @@ omniwmctl shell trigger signpost sheet toggle      # also: open, close
 omniwmctl shell trigger signpost sheet open display:2
 ```
 
-Get display ids from `omniwmctl query displays`. The command palette also has "Signpost Look" commands for trying the five looks.
+Get display ids from `omniwmctl query displays`. The command palette also has "Signpost Look" commands for trying the four looks.
 
 ## Troubleshooting
 

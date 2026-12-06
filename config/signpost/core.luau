@@ -13,7 +13,7 @@ local WIDGET = "signpost"
 local READS = { "windows", "details", "columns", "frames", "monitors", "rules", "workspaces" }
 -- The notice looks, one palette command each. The widget (message.luau) keeps its own copy;
 -- tests/message.test.luau checks they match.
-core.LOOKS = { "pill", "glass", "banner", "chip", "hud" }
+core.LOOKS = { "pill", "glass", "banner", "hud" }
 
 -- A position as the widget reads it (placement.luau): "<align> <x> <y>", the nudge in whole
 -- points (an integer prints without a decimal point the locale could turn into a comma).
