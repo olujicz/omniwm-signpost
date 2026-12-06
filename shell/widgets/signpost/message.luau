@@ -23,7 +23,7 @@ export type Notice = {
 
 local MAX_BYTES = 4096
 local DEFAULT_SECONDS = 1.8
-local MIN_SECONDS, MAX_SECONDS = 0.5, 10
+local MIN_SECONDS, MAX_SECONDS = 0.5, 30
 
 local message = {}
 

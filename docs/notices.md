@@ -20,7 +20,7 @@ The title comes first. Every flag after it takes one value:
 | `--bundle` | An app's bundle id, to show its icon. When the app isn't installed, the symbol shows instead. |
 | `--accent` | `blue` (the default), `amber`, `green`, `red`, `purple`, `gray` or `#rrggbb` |
 | `--look` | `glass` (a two-line capsule), `pill` (one line), `banner` or `hud`. In the solid style, `pill` and `glass` show as the banner. |
-| `--seconds` | How long it stays, from 0.5 to 10. The default is 1.8. |
+| `--seconds` | How long it stays, from 0.5 to 30. The default is 1.8. |
 | `--display` | Which display shows it: an id such as `display:2`, or a display's name |
 | `--command` | A command from your `init.luau` to run when the notice is clicked (see below) |
 
@@ -33,6 +33,10 @@ signpost-notice -- "-3 tests failed"
 ```
 
 The command checks the look, the accent and the seconds before it sends anything. The widget checks the rest. A notice it can't show is dropped, and the reason goes to the log (see [Troubleshooting](troubleshooting.md#a-notice-from-a-script-doesnt-show)).
+
+## Hover, dismiss and click
+
+A notice at the top of the display (or wherever `positions` puts it) stays up while the pointer is on it, and a small close button shows on its top left corner, as on macOS. Once the pointer leaves, the notice goes after 4 seconds, or sooner if its own time is shorter. A click on the notice hides it too. A notice at a window doesn't take the pointer: clicks there go to the window.
 
 ## Clickable notices
 
@@ -103,7 +107,7 @@ The `show` trigger takes a JSON object of at most 4 KB. Only `title` is required
 | `bundle` | string | An app's bundle id, for its icon |
 | `accent` | string | `blue`, `amber`, `green`, `red`, `purple`, `gray` or `#rrggbb` |
 | `look` | string | `pill`, `glass`, `banner` or `hud` |
-| `seconds` | number | From 0.5 to 10, default 1.8 |
+| `seconds` | number | From 0.5 to 30, default 1.8 |
 | `display` | string | A display id or name |
 | `command` | string | An `init.luau` command to run on a click |
 

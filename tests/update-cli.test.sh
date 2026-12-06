@@ -54,6 +54,14 @@ check "update: widget half" 'grep -q "9.9.9" "$tmp/cfg/shell/widgets/signpost/ve
 check "update: still a copy" '[ ! -L "$tmp/cfg/signpost" ]'
 check "update: notice" 'grep -q "Signpost updated to 9.9.9" "$tmp/notices"'
 
+# An install that fails, in the background: a red notice that says where the log is.
+printf '#!/bin/sh\nexit 1\n' > "$tmp/origin/install.sh"
+echo "9.9.10" > "$tmp/origin/VERSION"
+g -C "$tmp/origin" commit -am "broken install"
+if SIGNPOST_UPDATE_LOG="$HOME/.signpost-update.log" up; then echo "FAIL broken install accepted"; fail=1; fi
+check "failed: red notice with the log" 'grep -q "update failed" "$tmp/notices" && grep -q "red" "$tmp/notices" && grep -q "Log: ~/.signpost-update.log" "$tmp/notices"'
+rm -f "$tmp/notices"
+
 # Local changes in the checkout that clash: refused, with a notice, nothing installed.
 echo "mine" > "$tmp/src/VERSION"
 g -C "$tmp/src" commit -am mine

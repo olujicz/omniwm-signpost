@@ -58,7 +58,7 @@ function updates.updateNotice(latest: string): message.Notice
     return (message.check({
         title = "Signpost " .. latest .. " is out",
         text = "You have " .. VERSION .. " · click, then Signpost: Update",
-        symbol = "arrow.down.circle", accent = "blue", seconds = 10, command = updates.COMMAND,
+        symbol = "arrow.down.circle", accent = "blue", seconds = 15, command = updates.COMMAND,
     })) :: message.Notice
 end
 
@@ -67,7 +67,7 @@ function updates.mismatchNotice(configVersion: string): message.Notice
         title = "Signpost needs a reinstall",
         text = "Config " .. configVersion .. ", widget " .. VERSION,
         detail = "Run install.sh again from your checkout",
-        symbol = "arrow.clockwise.circle", accent = "amber", seconds = 8,
+        symbol = "arrow.clockwise.circle", accent = "amber", seconds = 12,
     })) :: message.Notice
 end
 

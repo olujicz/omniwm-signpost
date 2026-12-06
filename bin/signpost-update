@@ -21,7 +21,9 @@ main() {
             # Its own process group (set -m), deaf to hangups: stopping the caller doesn't stop it.
             # (A shell without a terminal, such as dash, may refuse job control and say so: quiet.)
             { set -m; } 2>/dev/null || :
-            nohup "$0" > "$dir/.signpost-update.log" 2>&1 < /dev/null &
+            SIGNPOST_UPDATE_LOG="$dir/.signpost-update.log"
+            export SIGNPOST_UPDATE_LOG
+            nohup "$0" > "$SIGNPOST_UPDATE_LOG" 2>&1 < /dev/null &
             exit 0 ;;
         "") ;;
         *) echo "usage: signpost-update [--check | --background]" >&2; exit 2 ;;
@@ -39,9 +41,13 @@ main() {
         [ "$check" = 1 ] || notify "$1" --text "$2" --symbol "$3" --accent gray --seconds 8
         exit 1
     }
+    # A run in the background (--background) says where its log is.
+    log=${SIGNPOST_UPDATE_LOG:-}
+    case "$log" in "$HOME"/*) log="~${log#"$HOME"}" ;; esac
     fail() {
         echo "signpost-update: $1" >&2
-        [ "$check" = 1 ] || notify "Signpost update failed" --text "$1" --symbol xmark.octagon --accent red --seconds 8
+        [ "$check" = 1 ] || notify "Signpost update failed" --text "$1" ${log:+--detail "Log: $log"} \
+            --symbol xmark.octagon --accent red --seconds 12
         exit 1
     }
     here() { stop "Can't update Signpost from here" "$1" arrow.triangle.branch; }

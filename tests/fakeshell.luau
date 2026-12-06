@@ -116,9 +116,9 @@ fake.json = { decode = decode }
 -- `refuseTimers = true` makes omniwm.after refuse, as OmniShell does past 32 pending timers.
 function fake.omniwm()
     local o = { timers = {}, logs = {}, ran = {}, stored = {}, refuseTimers = false }
-    function o.after(_seconds: number, fn)
+    function o.after(seconds: number, fn)
         if o.refuseTimers then return nil, "too many timers" end
-        local timer = { fn = fn, cancelled = false }
+        local timer = { fn = fn, cancelled = false, seconds = seconds }
         function timer.cancel(self) self.cancelled = true end
         table.insert(o.timers, timer)
         return timer
