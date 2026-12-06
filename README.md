@@ -1,5 +1,9 @@
 # Signpost
 
+[![test](https://github.com/olujicz/omniwm-signpost/actions/workflows/test.yml/badge.svg)](https://github.com/olujicz/omniwm-signpost/actions/workflows/test.yml)
+[![version](https://img.shields.io/github/v/tag/olujicz/omniwm-signpost?label=version)](CHANGELOG.md)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](https://github.com/OmniNull/OmniWM), the tiling window manager for macOS. It runs as one widget in OmniWM's shell island, so there is no extra app to install or keep running.
 
 <p align="center">
@@ -33,17 +37,7 @@ The cheat sheet adapts to what you are doing:
 - Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
 - Apps that aren't installed are left off the Workspaces card.
 
-**Island components.** Signpost takes over OmniWM's island, so it also hosts the island's components: small packages such as a clock or a timer. List them under `island.components` in `shell.luau` and they show in a strip on the menu bar, split around the notch if your display has one. Click one to open its larger view below the strip. OmniWM's Default profile ships no components, so you add the packages to `shell/widgets/` yourself. See OmniWM's [component reference](https://github.com/OmniNull/OmniWM/blob/main/website/src/content/docs/omnishell/reference/components-configuration.mdx).
-
-```lua
-island = {
-    root = "signpost",
-    -- ...
-    components = {
-        { id = "tokyo", widget = "world-clock", zone = "Asia/Tokyo", label = "Tokyo" },
-    },
-},
-```
+**Island components.** Signpost takes over OmniWM's island, so it also hosts the island's components: small packages such as a clock or a timer. They show in a strip on the menu bar, split around the notch if your display has one. See [Island components](docs/configuration.md#island-components).
 
 **Follows your theme.** Notices, the cheat sheet, the column map and the meeting chip use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark. The component strip stays black so it blends with the notch.
 
@@ -55,7 +49,7 @@ island = {
 | HUD | <img src="docs/images/dark-glass-hud.png" alt="Glass HUD: Tiled, Hyper+F to float" width="248"> | <img src="docs/images/dark-solid-hud.png" alt="Solid HUD with a green bar along the top" width="248"> |
 | Light mode | <img src="docs/images/light-glass-banner.png" alt="Glass banner in light mode" width="351"> | <img src="docs/images/light-solid-banner.png" alt="Solid banner in light mode" width="366"> |
 
-Every feature can be turned off. See [Options](#options). The strip shows only when `island.components` lists something.
+Every feature can be turned off. See [Configuration](docs/configuration.md).
 
 ## Requirements
 
@@ -76,8 +70,10 @@ Every feature can be turned off. See [Options](#options). The strip shows only w
 2. Add this line to `init.luau`, once:
 
    ```lua
-   require("./signpost/setup")({ notices = true, cheatSheet = true })
+   require("./signpost/setup")()
    ```
+
+   Options go in the parentheses later; see [Configure](#configure).
 
 3. Point your shell profile's island at Signpost in `shell/shell.luau`:
 
@@ -87,7 +83,7 @@ Every feature can be turned off. See [Options](#options). The strip shows only w
 
    OmniWM has one island root per profile, so this replaces the island you have now. If your profile already has an `island = { ... }` entry, change that one instead of adding a second. If you don't have a `shell/shell.luau` yet, the installer prints a complete one to start from.
 
-4. OmniWM reloads on its own when config files change. If Signpost doesn't show, restart OmniWM.
+4. OmniWM reloads on its own when config files change. Press Hyper+/ to check: the cheat sheet should open. If nothing shows, restart OmniWM, then see [Troubleshooting](docs/troubleshooting.md).
 
 The island covers the whole display so a notice can appear next to any window. Clicks pass through it.
 
@@ -97,63 +93,30 @@ The island covers the whole display so a notice can appear next to any window. C
 - If you edited an installed copy since the last install, it moves that copy to `.backups/` first. An untouched copy is simply replaced.
 - It never edits `init.luau`, `shell.luau` or any other file of yours. It prints what to add instead.
 
-It is safe to run again, for example after `git pull`. If you keep your config in git or yadm, add `.backups/` to your ignore list.
+If you keep your config in git or yadm, add `.backups/` to your ignore list.
 
-## Options
+### Update
 
-Pass options to `setup()` in `init.luau`. All are optional, and every switch is on by default.
+```sh
+cd ~/Projects/omniwm-signpost && git pull && ./install.sh
+```
+
+The installer is safe to run again. [CHANGELOG.md](CHANGELOG.md) says what changed.
+
+## Configure
+
+Pass options to `setup()` in `init.luau`. Every option is optional:
 
 ```lua
 require("./signpost/setup")({
-    notices = true,
-    cheatSheet = true,
-    hide = { "switchWorkspace" },
-    labels = { toggleOverview = "Overview" },
+    style = "solid",                 -- opaque cards instead of Liquid Glass
+    noticeOwnToggles = false,        -- notices only when an app rule moves a window
+    keys = { meeting = "Y" },        -- Hyper+Y toggles meeting mode
+    hide = { "switchWorkspace" },    -- leave rows off the cheat sheet
 })
 ```
 
-| Option | Default | What it does |
-|---|---|---|
-| `notices` | `true` | Window notices and Hyper+I. `false` turns them off; Signpost still answers its own keys (Hyper+G says "Nothing to bring" when there is nothing). |
-| `noticeOwnToggles` | `true` | A notice after your own float or tile toggle. `false` keeps only the ones caused by rules. |
-| `noticeOpenedElsewhere` | `true` | The "Opened on …" notice for windows that open out of sight. |
-| `followAppearance` | `true` | Signpost uses your shell theme's colors and follows macOS light and dark mode. `false` keeps the original always-dark look. |
-| `style` | `"glass"` | `"glass"` puts notices, the sheet and the chips on Liquid Glass. `"solid"` puts them on solid cards instead, for anyone who prefers that to glass: notices show as a banner with an accent bar, or as a solid HUD. The palette switches it too: "Signpost Style: Glass" or "Signpost Style: Solid". |
-| `tint` | macOS | How much of the theme's color covers the glass of notices, the sheet and the chips, from `0` (clear blur) to `1` (solid). Unset, it follows macOS's Liquid Glass setting (System Settings › Appearance, Clear to Tinted) and changes with it. |
-| `bringHere` | `true` | Hyper+G and the palette command that bring the last window that opened elsewhere. |
-| `noticePosition` | `"bottom"` | Where a window notice (Hyper+I and the others) sits on its window: `"bottom"` or `"top"`. |
-| `positions` | see below | Where the notice, the HUD, the column map and the meeting chip sit on the display. |
-| `columnMap` | `true` | The column map at the bottom of niri workspaces. |
-| `meetingMode` | `true` | The "Signpost: Meeting Mode" palette command. |
-| `meetingApps` | Zoom, Teams, Webex, FaceTime | Bundle ids of call apps that meeting mode looks for. |
-| `cheatSheet` | `true` | The Hyper+/ cheat sheet. |
-| `sheetFollowsMode` | `true` | In Window mode, the sheet opens with the Window mode card first. |
-| `sheetFollowsLayout` | `true` | Dims keys that only work in the other layout. |
-| `sheetRunsActions` | `true` | Click a row, or type and press Return, to run it. `false` makes the sheet read-only. |
-| `showWorkspaces` | `true` | The Workspaces card on the sheet. |
-| `showFloating` | `true` | The "Always floating" apps on the sheet. |
-| `hide` | none | Action ids, or the first part of an id, to leave off the sheet, such as `"switchWorkspace"`. |
-| `labels` | none | New names for rows on the sheet, keyed by action id. |
-| `keys` | `{ windowState = "I", cheatSheet = "/", bring = "G" }` | The keys Signpost binds after Hyper. Add `meeting = "…"` to give meeting mode a key. |
-| `hyper` | your Hyper modifiers | Defaults to `settings.general.hyperKeyModifiers`. |
-| `settings` | `settings.luau` | The settings table to read. You only need this if `settings.luau` isn't next to the `signpost/` folder. |
-
-### Positions
-
-By default, a notice and the meeting chip sit at the top, under the menu bar. The HUD sits low in the middle, as on older macOS, and the column map at the bottom, above the Dock. Move any of them with `positions`: a spot name, or a table with the spot and a nudge in points (`x` to the right, `y` down).
-
-```lua
-positions = {
-    notice = "topRight",
-    hud = "center",
-    meetingChip = "topLeft",
-    columnMap = { at = "bottom", y = -20 },
-}
-```
-
-Spots: `top`, `bottom`, `center`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight`. A piece slides in from its own edge, and a notice in the same spot as the meeting chip goes past it. Notices on a window keep `noticePosition`: the top or bottom of the window.
-
-If an option has the wrong type, Signpost logs a message and uses the default, so a typo doesn't stop the rest of `init.luau`. If `settings.luau` already binds Hyper+I, Hyper+/ or Hyper+G, your binding wins. Signpost logs the clash and skips its own key, and you can pick another one with `keys`.
+[docs/configuration.md](docs/configuration.md) lists every option, the positions you can move things to, and the island components.
 
 ## Shortcuts
 
@@ -165,52 +128,29 @@ If an option has the wrong type, Signpost logs a message and uses the default, s
 | Return | In the cheat sheet: run the row marked ↩ |
 | Esc | In the cheat sheet: clear the search, then close |
 
-Hyper means the modifiers in your OmniWM settings, Control+Option+Command by default.
+Hyper means the modifiers in your OmniWM settings, Control+Option+Command by default. The command palette has the rest: "Signpost: Meeting Mode", "Signpost: Bring Window Here", "Signpost Style: …" and "Signpost Look: …".
 
 ## Show your own notices
 
-Any script can post a notice. The `signpost-notice` command is the easy way:
+Any script can post a notice:
 
 ```sh
-signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle --seconds 4
+signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle --accent green
 ```
 
-| Flag | Value |
-|---|---|
-| `--text`, `--detail` | Second and third lines |
-| `--bundle` | App bundle id, to show its icon (the symbol when the app isn't installed) |
-| `--symbol` | SF Symbol name |
-| `--accent` | `blue`, `amber`, `green`, `red`, `purple`, `gray` or `#rrggbb` |
-| `--look` | `glass` (a two-line capsule), `pill` (one line), `banner` or `hud`. In the solid style, `pill` and `glass` show as the banner. |
-| `--seconds` | How long it stays, from 0.5 to 10 |
-| `--display` | A display id such as `display:2` |
+[docs/notices.md](docs/notices.md) covers every flag, the JSON the widget takes, and a few recipes.
 
-If the title starts with a dash, put `--` before it: `signpost-notice -- "-3 tests failed"`.
+## Documentation
 
-The widget also takes triggers straight from `omniwmctl`:
+- [Configuration](docs/configuration.md): every option, positions, keys, island components
+- [Your own notices](docs/notices.md): `signpost-notice`, `omniwmctl` triggers, recipes
+- [Troubleshooting](docs/troubleshooting.md): when something doesn't show or a key doesn't work
+- [Contributing](CONTRIBUTING.md): tests, screenshots, how the code is laid out
+- [Changelog](CHANGELOG.md)
 
-```sh
-omniwmctl shell trigger signpost show '{"title":"Hello","accent":"green"}'
-omniwmctl shell trigger signpost look glass        # default look, kept across restarts
-omniwmctl shell trigger signpost style solid     # glass or solid, kept across restarts
-omniwmctl shell trigger signpost hide
-omniwmctl shell trigger signpost sheet toggle      # also: open, close
-omniwmctl shell trigger signpost sheet open display:2
-```
+## Help and feedback
 
-Get display ids from `omniwmctl query displays`. The command palette also has "Signpost Look" commands for trying the four looks.
-
-## Troubleshooting
-
-**Nothing happens after installing.** Check that `init.luau` has the `setup` line and that the island root in `shell/shell.luau` is `"signpost"`. Then restart OmniWM.
-
-**A key doesn't work, or an option seems ignored.** Signpost writes its messages to the macOS log with a `signpost:` prefix:
-
-```sh
-log show --last 10m --style compact --predicate 'subsystem == "com.barut.OmniWM"' | grep signpost
-```
-
-**An app is missing from the Workspaces card.** Signpost asks Spotlight which apps are installed when OmniWM loads your config. Save `init.luau` again (or restart OmniWM) after installing a new app, so the config loads again. If Spotlight doesn't answer, Signpost shows every app instead.
+Found a bug or have an idea? [Open an issue](https://github.com/olujicz/omniwm-signpost/issues). For a bug, include the `signpost:` lines from the log; [Troubleshooting](docs/troubleshooting.md#reading-signposts-log) shows how to get them.
 
 ## Uninstall
 
@@ -218,25 +158,6 @@ log show --last 10m --style compact --predicate 'subsystem == "com.barut.OmniWM"
 2. Set your island root in `shell/shell.luau` back to what it was.
 3. Delete `signpost/` and `shell/widgets/signpost/` from your config folder, and `~/.local/bin/signpost-notice`.
 4. OmniWM reloads on its own; restart it if the island still shows Signpost.
-
-## Development
-
-```sh
-./install.sh --link   # link your config to this checkout; edits take effect when OmniWM reloads
-tests/run.sh          # every test; needs luau and luau-analyze (mise exec luau@0.748) and sh
-tools/screenshots.sh --both   # retake the images in docs/images, in dark and light mode
-```
-
-Run `tools/screenshots.sh` on an empty workspace: glass shows a blur of whatever is behind it. It needs `jq`, `luau` and ImageMagick. While it runs it hides desktop widgets, and with `--both` it switches macOS to light mode. It puts both back when it ends, even after Ctrl-C.
-
-The cheat sheet in the images shows your keys with made-up workspaces and apps. Your own sheet comes back at the end: the script adds a comment line to `init.luau` so OmniWM reloads, then puts the file back as it was. The script can't tell which style you use, so it leaves Signpost in the glass style; pass `--style solid` to end in solid.
-
-The code is in two parts:
-
-- `config/signpost/` runs in OmniWM's config. It binds the keys, listens for window events and publishes the cheat-sheet data.
-- `shell/widgets/signpost/` is the island widget that draws the notices and the sheet. Its `init.luau` only hands OmniShell's globals (`ui`, `omniwm`, `json`) to `root.luau`, which builds the layers (`noticelayer`, `overlays`, `sheetlayer`), so `tests/root.test.luau` runs the whole widget with fakes (`tests/fakeshell.luau`).
-
-The config side sends the cheat-sheet data to the widget as JSON in shell variables (`signpost.sheet.*`). The widget reads it only when the version stamp matches.
 
 ## License
 
