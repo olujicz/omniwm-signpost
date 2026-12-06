@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- A notice stays up while the pointer is on it and shows a close button on its top left corner, as macOS's notifications do. After the pointer leaves, it goes within 4 seconds.
+- Notices can stay up to 30 seconds (was 10).
+- The update notices stay longer: "is out" 15 seconds, "needs a reinstall" and "update failed" 12. A failed update in the background says where its log is.
+
 ## 0.7.0 (2026-12-06)
 
 Updating from 0.6.0 or earlier takes one manual step, since those versions have no updater: in your checkout, run `git pull && ./install.sh`. From 0.7.0 on, Signpost tells you about new versions and updates itself from a click.

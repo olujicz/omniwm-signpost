@@ -56,6 +56,28 @@ check("notice: focused display without a bar", key(root.render(barless), "notice
 omniwm.fire()
 check("notice: gone when its timer fires", key(root.render(here), "notice") == nil)
 
+-- The pointer on a notice keeps it up and shows a close button; off it, the notice goes soon.
+local function piece(c) return fake.find(root.render(c), function(n) return n.onHover ~= nil end) end
+local function close(c) return fake.find(root.render(c), function(n) return n.key == "close" end) end
+root.trigger(here, { name = "show", value = '{"title":"Hello","seconds":20}' })
+check("hover: no close button before", close(here) == nil)
+piece(here).onHover(here, { phase = "began" })
+check("hover: close button", close(here) ~= nil and close(here).help == "Dismiss")
+omniwm.fire()
+check("hover: stays up past its time", key(root.render(here), "notice") ~= nil)
+piece(here).onHover(here, { phase = "ended" })
+check("hover: goes soon after", #omniwm.timers == 1 and omniwm.timers[1].seconds == 4, omniwm.timers[1] and omniwm.timers[1].seconds)
+check("hover: no close button after", close(here) == nil)
+piece(here).onHover(here, { phase = "began" })
+close(here).onClick(here)
+check("hover: close button dismisses", here.state.notice == nil and key(root.render(here), "notice") == nil)
+omniwm.fire()
+root.trigger(here, { name = "show", value = '{"title":"Quick","seconds":2}' })
+piece(here).onHover(here, { phase = "began" })
+piece(here).onHover(here, { phase = "ended" })
+check("hover: a short notice keeps its own time", omniwm.timers[#omniwm.timers].seconds == 2)
+omniwm.fire()
+
 -- Glass notice: text and detail share the second line when they fit; when they don't, the
 -- detail gets a third line of its own instead of being cut off.
 local function textOf(tree: any, k: string): string?
@@ -138,25 +160,25 @@ fresh()
 local pc = context("1")
 pc.data.vars["signpost.position.notice"] = "bottomTrailing 0 0"
 root.trigger(pc, { name = "show", value = '{"title":"Corner"}' })
-local corner = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+local corner = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
 check("positions: notice at the bottom right", corner ~= nil and corner.align == "bottomTrailing" and corner.dx == -16
     and corner.dy == -(1080 - (24 + 990) + 18) and corner.appear.dy > 0, corner and corner.dy)
 -- The HUD: low in the middle by default, as on older macOS; it has its own position.
 root.trigger(pc, { name = "show", value = '{"title":"Volume","look":"hud"}' })
-local hudNode = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+local hudNode = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
 check("hud: low in the middle", hudNode ~= nil and hudNode.align == "bottom" and hudNode.dx == 0
     and hudNode.dy == -(1080 - (24 + 990) + 120), hudNode and hudNode.dy)
 pc.data.vars["signpost.position.hud"] = "center 0 0"
-hudNode = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+hudNode = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
 check("hud: own position", hudNode ~= nil and hudNode.align == "center" and hudNode.dy == 0)
 pc.data.vars["signpost.position.hud"] = "bottomLeading 0 0"
-hudNode = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+hudNode = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
 check("hud: low in a bottom corner, not lifted", hudNode ~= nil and hudNode.dy == -(1080 - (24 + 990) + 18), hudNode and hudNode.dy)
 root.trigger(pc, { name = "show", value = '{"title":"Corner"}' })
 pc.data.vars["signpost.position.meetingChip"] = "bottomTrailing 0 0"
 root.trigger(pc, { name = "meeting", value = '{"app":"zoom.us"}' })
 local chipNode = key(root.render(pc), "chip")
-corner = fake.find(root.render(pc), function(n) return n.onClick ~= nil end)
+corner = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
 check("positions: chip moved", chipNode ~= nil and chipNode.align == "bottomTrailing" and chipNode.appear.dy > 0)
 check("positions: notice above the chip in the same spot", corner ~= nil
     and corner.dy == -(1080 - (24 + 990) + 18) - (26 + 6), corner and corner.dy)
@@ -170,11 +192,11 @@ tree = root.render(c)
 check("meeting: chip shows", key(tree, "meeting") ~= nil)
 -- A child's own align places it in its parent: without one the chip would sit mid-screen.
 check("meeting: chip at the top", (key(tree, "chip") or {}).align == "top", (key(tree, "chip") or {}).align)
-local notice = fake.find(key(tree, "notice"), function(n) return n.onClick ~= nil end)
+local notice = fake.find(key(tree, "notice"), function(n) return n.onHover ~= nil end)
 check("meeting: notice under the chip", notice ~= nil and notice.dy == 24 + 8 + 26 + 6, notice and notice.dy)
 root.trigger(c, { name = "meeting", value = "off" })
 tree = root.render(c)
-notice = fake.find(key(tree, "notice"), function(n) return n.onClick ~= nil end)
+notice = fake.find(key(tree, "notice"), function(n) return n.onHover ~= nil end)
 check("meeting off: chip gone, notice back up", key(tree, "meeting") == nil and notice.dy == 32)
 root.trigger(c, { name = "meeting", value = "{bad" })
 check("meeting: bad JSON logged", #omniwm.logs == 1)

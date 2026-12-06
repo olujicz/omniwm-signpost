@@ -13,19 +13,61 @@ local placement = require("./placement")
 
 local DEFAULT_SYMBOL = "bell.fill"
 local WINDOW_INSET = 28 -- gap between a window notice and the window's edge (top or bottom)
+-- The pointer on a notice keeps it up; once it leaves, the notice stays this long at most.
+local RESUME = 4
+local HOVER_GRACE = 0.3 -- seconds off the notice before it counts as left
+local CLOSE = 20 -- the close button's size, over the card's top left corner as on macOS
 
 return function(deps)
     local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
     local DECORATIVE = looks.decorative(ui)
     local layer = {}
 
-    function layer.hide(ctx)
-        local state = ctx.state
+    local function stopTimer(state)
         if state.timer then
             state.timer:cancel()
             state.timer = nil
         end
+    end
+
+    function layer.hide(ctx)
+        local state = ctx.state
+        stopTimer(state)
         state.notice = nil
+        state.hovered = nil
+    end
+
+    -- Takes the current notice down in `seconds`. False (and logged) when OmniShell refuses the timer.
+    local function arm(state, seconds: number): boolean
+        stopTimer(state)
+        state.armed = (state.armed or 0) + 1
+        local armed = state.armed
+        local timer, timerErr = omniwm.after(seconds, function()
+            if state.armed == armed then
+                state.timer = nil
+                state.notice = nil
+                state.hovered = nil
+            end
+        end)
+        if not timer then
+            omniwm.log("signpost: notice timer: " .. tostring(timerErr))
+            return false
+        end
+        state.timer = timer
+        return true
+    end
+
+    -- The pointer came onto the notice (`on`) or left it: the notice waits while it is there,
+    -- and goes RESUME seconds (or its own, if shorter) after it leaves.
+    function layer.hover(ctx, on: boolean)
+        local state = ctx.state
+        if not state.notice then return end
+        state.hovered = on or nil
+        if on then
+            stopTimer(state)
+        elseif not arm(state, math.min(state.notice.seconds, RESUME)) then
+            layer.hide(ctx)
+        end
     end
 
     -- The look notices take when they name none: the saved one, else the style's.
@@ -50,20 +92,20 @@ return function(deps)
         local state = ctx.state
         layer.hide(ctx)
         state.seq = (state.seq or 0) + 1
-        local seq = state.seq
-        local timer, timerErr = omniwm.after(notice.seconds, function()
-            if state.seq == seq then
-                state.timer = nil
-                state.notice = nil
-            end
-        end)
         -- No timer, no way to take the notice down: skip it rather than leave it up.
-        if not timer then
-            omniwm.log("signpost: notice timer: " .. tostring(timerErr))
-            return
-        end
-        state.timer = timer
+        if not arm(state, notice.seconds) then return end
         state.notice = notice
+    end
+
+    -- The close button, shown while the pointer is on the notice: a small round button on the
+    -- card's top left corner, as on macOS's notifications.
+    local function closeButton(C)
+        return ui.stack{ key = "close", w = CLOSE, h = CLOSE, radius = CLOSE / 2, align = "topLeading",
+            dx = -3, dy = -3, material = "thin", fill = C.banner, border = C.bannerBorder, borderWidth = 0.5,
+            shadow = C.shadow, shadowRadius = 4, hover = C.hover, help = "Dismiss",
+            appear = { opacity = 0, scale = 0.6, animate = 0.15 }, exit = { opacity = 0, animate = 0.12 },
+            onClick = function(next) layer.hide(next) end,
+            ui.symbol{ name = "xmark", size = 9, weight = "bold", color = C.muted } }
     end
 
     -- The current notice in colors `C`; `chip`: the meeting chip ({ h, align }) when this display
@@ -131,7 +173,14 @@ return function(deps)
         end
         props.align, props.dx, props.dy = pos.align, dx, dy
         if placement.flips(pos, "top") then message.mirrorMotion(props) end
-        return ui.stack{ key = "notice", w = width, h = height, align = "top", build(props) }
+        -- The card and its close button in one piece: the pointer on it keeps the notice up.
+        local piece = { key = props.key, align = props.align, dx = props.dx, dy = props.dy,
+            appear = props.appear, exit = props.exit, hoverGrace = HOVER_GRACE,
+            onHover = function(next, event) layer.hover(next, event.phase == "began") end }
+        props.key, props.align, props.dx, props.dy, props.appear, props.exit = "card", nil, nil, nil, nil, nil
+        piece[1] = build(props)
+        if ctx.state.hovered then piece[2] = closeButton(C) end
+        return ui.stack{ key = "notice", w = width, h = height, align = "top", ui.stack(piece) }
     end
 
     return layer

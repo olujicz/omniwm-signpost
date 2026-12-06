@@ -45,7 +45,7 @@ check("accent unknown", n == nil and err == "unknown accent: pink")
 n = parse({ title = "a", seconds = 0.1 })
 check("seconds low clamp", n and n.seconds == 0.5)
 n = parse({ title = "a", seconds = 99 })
-check("seconds high clamp", n and n.seconds == 10)
+check("seconds high clamp", n and n.seconds == 30)
 n, err = parse({ title = "a", seconds = "abc" })
 check("seconds not a number", n == nil and err ~= nil)
 
