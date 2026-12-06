@@ -1,5 +1,5 @@
 -- Run: tests/run.sh (or: luau tests/sheet-entries.test.luau)
--- Ported from ~/Projects/tilecue/Tests/TileCueCoreTests/SheetEntryTests.swift.
+-- Ported from TileCue's SheetEntryTests.swift.
 local entries = require("../shell/widgets/signpost/sheet/entries")
 
 local failures = 0

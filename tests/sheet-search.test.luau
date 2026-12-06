@@ -1,5 +1,5 @@
 -- Run: tests/run.sh (or: luau tests/sheet-search.test.luau)
--- Ported from ~/Projects/tilecue/Tests/TileCueCoreTests/SheetModelTests.swift. Apps are bundle ids here
+-- Ported from TileCue's SheetModelTests.swift. Apps are bundle ids here
 -- (the payload carries ids; the sheet shows icons), so the app names below stand in for ids.
 local search = require("../shell/widgets/signpost/sheet/search")
 
