@@ -101,6 +101,12 @@ Signpost checks once a day whether a newer version is out. When one is, a notice
 
 To update, click the notice and choose "Signpost: Update" in the palette that opens, or run `signpost-update` in a terminal. It pulls the checkout you installed from and runs the installer again. A notice tells you when it updated Signpost or couldn't; with nothing new it stays quiet. `signpost-update --check` only says whether there is a newer version. See [Updates](docs/configuration.md#updates).
 
+Coming from 0.6.0 or earlier, which have no updater, update once by hand:
+
+```sh
+cd ~/Projects/omniwm-signpost && git pull && ./install.sh
+```
+
 If the config half and the widget come from different versions, Signpost shows a "needs a reinstall" notice. [CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 
 ## Configure
