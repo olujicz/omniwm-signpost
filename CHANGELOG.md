@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-06)
+
+Updating from 0.6.0 or earlier takes one manual step, since those versions have no updater: in your checkout, run `git pull && ./install.sh`. From 0.7.0 on, Signpost tells you about new versions and updates itself from a click.
 
 ### New
 
