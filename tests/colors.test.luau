@@ -40,7 +40,13 @@ check("opaque", colors.opaque("#16171bf0") == "#16171bff" and colors.opaque("sur
 check("default style: glass", colors.pick(nil).style.name == "glass")
 check("unknown style: glass", colors.pick(nil, "neon") == colors.themed)
 local solid = colors.pick(nil, "solid")
-check("solid: earlier opacities", solid.sheet == "surface/0.94" and solid.pill == "surface/0.88", solid.sheet)
+check("solid: the sheet's own opacity", solid.sheet == "surface/0.94", solid.sheet)
+-- Solid pieces have no blur behind them, so they are opaque: any see-through shows the window's
+-- own text and buttons between theirs.
+local solidDark = colors.pick({ ["signpost.theme"] = "dark" }, "solid")
+check("solid: opaque banner, chip, map and panel", solid.banner == "surface" and solid.overlay == "surface"
+    and solid.panel == "surface" and solidDark.banner == "#16171bff" and solidDark.overlay == "#16171bff"
+    and solidDark.panel == "#16171bff")
 check("solid: solid panels, banner notices", solid.style.sheetMaterial == "popover"
     and solid.style.overlayMaterial == nil and solid.style.defaultLook == "banner")
 check("solid: same table each render", colors.pick(nil, "solid") == solid)

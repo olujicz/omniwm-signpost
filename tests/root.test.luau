@@ -337,6 +337,12 @@ tree = key(root.render(c), "notice")
 local bar = key(tree, "bar")
 check("solid hud: opaque, accent bar on top", bar ~= nil and bar.align == "top" and bar.w > bar.h
     and fake.find(tree, function(n) return n.kind == "glass" end) == nil)
+-- The solid meeting chip is an opaque card (no material to blur what's behind it).
+root.trigger(c, { name = "meeting", value = '{"app":"zoom.us","bundle":"us.zoom.xos"}' })
+local solidChip = key(root.render(c), "chip")
+check("solid chip: opaque card", solidChip ~= nil and solidChip.fill == "surface" and solidChip.material == nil
+    and solidChip.border ~= nil and solidChip.shadow ~= nil, solidChip and solidChip.fill)
+root.trigger(c, { name = "meeting", value = "off" })
 -- A notice naming a removed look shows in the default look.
 root.trigger(c, { name = "show", value = '{"title":"T","look":"chip"}' })
 check("removed look: shown in the default", key(root.render(c), "notice") ~= nil)

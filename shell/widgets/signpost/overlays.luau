@@ -91,11 +91,14 @@ return function(deps)
                     appear = appear, exit = { opacity = 0, animate = 0.2 } },
                     w, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
         end
+        -- The solid style: an opaque card with the banner's outline and a soft shadow.
         return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
-            frost(ui.stack, { key = "pill", pad = 9, radius = 12, material = C.style.overlayMaterial, fill = C.overlay,
-                border = C.rim, borderWidth = colors.HAIRLINE, align = pos.align, dx = dx, dy = dy, decorative = true,
+            ui.stack{ key = "pill", pad = 9, radius = 12, fill = C.overlay,
+                border = C.bannerBorder, borderWidth = 1,
+                shadow = C.shadow, shadowRadius = 10, shadowOffset = { x = 0, y = 3 },
+                align = pos.align, dx = dx, dy = dy, decorative = true,
                 appear = appear, exit = { opacity = 0, animate = 0.2 },
-                ui.row(row) }, C.style.blur, ui.stack) }
+                ui.row(row) } }
     end
 
     -- Meeting chip ---------------------------------------------------------------------------
@@ -129,8 +132,12 @@ return function(deps)
         local pos = overlays.meetingPosition(ctx)
         local gap = height - message.usableBottom(island.usableRect, height)
         local dx, dy = placement.offset(pos, (island.menuBar or 0) + 6, gap + 12)
-        local chip = { key = "chip", h = CHIP_H, gap = 7, pad = 10, radius = 13, material = C.style.overlayMaterial, fill = C.overlay,
-            border = C.rim, borderWidth = colors.HAIRLINE, align = pos.align, dx = dx, dy = dy, decorative = true,
+        -- The solid style's chip: an opaque card with the banner's outline and a soft shadow (the
+        -- glass style moves the content onto native glass below).
+        local chip = { key = "chip", h = CHIP_H, gap = 7, pad = 10, radius = 13, fill = C.overlay,
+            border = C.bannerBorder, borderWidth = 1,
+            shadow = C.shadow, shadowRadius = 10, shadowOffset = { x = 0, y = 3 },
+            align = pos.align, dx = dx, dy = dy, decorative = true,
             appear = { opacity = 0, dy = if placement.flips(pos, "top") then 8 else -8, animate = MOTION },
             exit = { opacity = 0, animate = 0.16 },
             ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
@@ -153,7 +160,7 @@ return function(deps)
             return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top",
                 liquid(outer, w, CHIP_H, CHIP_H / 2, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.row, content, ui) }
         end
-        return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top", frost(ui.row, chip, C.style.blur, ui.stack) }
+        return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top", ui.row(chip) }
     end
 
     -- Island components ---------------------------------------------------------------------
@@ -217,7 +224,7 @@ return function(deps)
             layer[#layer + 1] = ui.stack{ key = "panel", w = width, h = height, align = "top",
                 frost(ui.component, { key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
                     align = "top", dy = h + 8, pad = 14, radius = 20, material = C.style.overlayMaterial, fill = C.panel,
-                    border = C.rim, borderWidth = colors.HAIRLINE,
+                    border = C.rim or C.bannerBorder, borderWidth = if C.rim then colors.HAIRLINE else 1,
                     shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
                     appear = { opacity = 0, dy = -12, scale = 0.95, animate = MOTION },
                     exit = { opacity = 0, dy = -8, animate = 0.16 },

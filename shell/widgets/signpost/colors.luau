@@ -152,27 +152,30 @@ local GLASS_THEMED = {
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55",
 }
 
--- Solid style: the earlier palettes, as they were ----------------------------------------
+-- Solid style ---------------------------------------------------------------------------
+-- The banner, the HUD, the column map, the meeting chip and the component panel are opaque: they
+-- have no blur behind them, so any see-through lets the window's own text and buttons show
+-- between theirs. The sheet keeps a little see-through over its frosted material.
 
 local SOLID_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#ffffff",
-    pill = "#121317d9", glass = "#ffffff10", banner = "#16171bf0", bannerBorder = "#ffffff14",
+    pill = "#121317d9", glass = "#ffffff10", banner = "#16171bff", bannerBorder = "#ffffff14",
     hud = "#121317e6", shadow = "#00000066", shadowStrong = "#00000080",
     sheet = "#101114eb", sheetBorder = "#ffffff12", sheetShadow = "#00000099", cap = "#ffffff1f", card = "#ffffff08",
     cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff10", fieldBorder = "#ffffff1f", esc = "#ffffff14",
     tag = "#ffffff0d",
-    segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#000000b3", panel = "#121317f2",
+    segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c", overlay = "#16171bff", panel = "#16171bff",
 }
 
 local SOLID_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "#ffffff",
-    pill = "surface/0.88", glass = "foreground/0.06", banner = "surface/0.95", bannerBorder = "foreground/0.08",
+    pill = "surface/0.88", glass = "foreground/0.06", banner = "surface", bannerBorder = "foreground/0.08",
     hud = "surface/0.92", shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
     sheet = "surface/0.94", sheetBorder = "foreground/0.08", sheetShadow = "shadow/0.5", cap = "foreground/0.12",
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
-    segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface/0.85",
-    panel = "surface/0.95",
+    segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface",
+    panel = "surface",
 }
 
 -- A set of colors for `theme` ("dark" or nil), `tint` (nil: the style's own), `style`
@@ -184,7 +187,7 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
     local out: { [string]: any }
     if s.name == "solid" then
         out = table.clone(if dark then SOLID_DARK else SOLID_THEMED)
-        -- Solid keeps its own opacities unless a tint is set.
+        -- Solid keeps its own opacities unless a tint is set by hand.
         if tint ~= nil then
             for _, name in SURFACES do
                 out[name] = over(surface, tint)
