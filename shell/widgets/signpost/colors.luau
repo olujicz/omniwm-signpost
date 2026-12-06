@@ -37,9 +37,10 @@ export type Style = {
 
 -- Native glass optics (ui.glass): `saturation` of the colors behind (1 is neutral), `rim` its
 -- bright edge (OmniShell's default is 0.1), `light` where it comes from (x −1 left … 1 right,
--- y −1 top … 1 bottom). Signpost covers the glass with its tint (colors.liquidLook), so the rim
--- stays off. As on macOS's own notifications, the edge is two quiet hairlines (half a point): a
--- faint light one inside, all the way round, and a soft dark one outside. No bright top gloss.
+-- y −1 top … 1 bottom). Signpost covers the glass with its tint (colors.liquidLook). In light
+-- mode the rim stays off and the edge is two quiet hairlines (half a point): a faint light one
+-- inside, all the way round, and a soft dark one outside. Dark mode adds the glass's own lit rim
+-- (colors.NIGHT_OPTICS): without it a dark piece on a dark window has no edge to speak of.
 export type Optics = { saturation: number, rim: number, light: { x: number, y: number } }
 
 export type Colors = {
@@ -55,8 +56,6 @@ export type Colors = {
     rim: string?, -- light edge on glass surfaces (glass style only)
     edgeWidth: number?, -- width of `edge` (glass style)
     night: boolean?, -- glass style in dark mode (or the always-dark theme)
-    veil: string?, -- glass style: a faint light layer over the whole piece in dark mode, so it stands
-                   -- off dark windows the way macOS's dark glass does (clear in light mode)
     edge: string?, -- dark hairline around native glass pieces (glass style only)
     alert: string, -- the meeting chip's call dot
     accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
@@ -128,13 +127,12 @@ end
 
 -- Glass style --------------------------------------------------------------------------
 
-colors.CLEAR = "#00000000"
--- The dark-mode veil: a light wash over the glass and its content (white text stays white).
-colors.NIGHT_VEIL = "#ffffff0a"
--- Dark mode: how much of the tint is kept, and the glass optics (colors behind kept vivid, and
--- its own bright rim lit from above, showing through the lighter tint).
-colors.NIGHT_TINT = 0.8
-colors.NIGHT_OPTICS = { saturation = 1.4, rim = 0, light = { x = 0, y = -1 } }
+-- Dark mode, as macOS's own dark notifications and Control Center: a deeper tint than in light
+-- mode (a thin one over dark windows turns flat grey and lets their text through), more blur,
+-- the colors behind kept vivid, and the glass's own rim lit from above for an edge.
+colors.NIGHT_TINT = 1.2
+colors.NIGHT_BLUR = 1.5
+colors.NIGHT_OPTICS = { saturation = 1.6, rim = 0.1, light = { x = 0, y = -1 } }
 
 local GLASS_DARK = {
     text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#1c1c1e",
@@ -194,8 +192,7 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
         end
     else
         local t = math.clamp(tint or colors.DEFAULT_TINT, 0, 1)
-        -- macOS's dark glass lets more of what's behind show through (it takes on its color):
-        -- in dark mode the tint covers less.
+        -- Dark glass needs more of the tint to keep its depth (see NIGHT_TINT).
         if dark or appearance == "dark" then t *= colors.NIGHT_TINT end
         out = table.clone(if dark then GLASS_DARK else GLASS_THEMED)
         for _, name in SURFACES do
@@ -205,17 +202,13 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
         out.overlay = out.glass
     end
     if s.name == "glass" then
-        -- On dark windows a dark tint alone reads as a murky slab. In dark mode, as macOS's own
-        -- notifications: a lighter, more see-through tint that keeps the colors behind it, a
-        -- faint light veil, the glass's own top-lit rim, and only a soft hairline around it.
+        -- Hairlines: a light one inside (fainter in dark mode, where the glass's own rim is lit)
+        -- and a dark one outside, which in dark mode sets the piece off the window behind.
         local night = dark or appearance == "dark"
-        out.rim = if night then "#ffffff0d" else "#ffffff1f"
+        out.rim = if night then "#ffffff14" else "#ffffff1f"
         out.edge = if night then "#00000073" else "shadow/0.3"
-        out.veil = if night then colors.NIGHT_VEIL else colors.CLEAR
         out.night = night
-        -- The glass's own edge catches the light in a line about a point wide; under the lighter
-        -- dark-mode tint it shows as a glossy rim, so the dark hairline is a full point there.
-        out.edgeWidth = if night then 2 else colors.HAIRLINE
+        out.edgeWidth = colors.HAIRLINE
         out.sheetBorder = out.rim
     end
     out.alert = if dark then "#ff453a" else "red"
@@ -231,7 +224,8 @@ colors.themedDark = colors.make(nil, nil, nil, "dark")
 -- The look liquid.luau takes: `fill` and `blur` for the piece, shadow and optics from the style.
 function colors.liquidLook(c: Colors, fill: string, blur: number?)
     local o = if c.night and c.style.optics then colors.NIGHT_OPTICS else c.style.optics
-    return { fill = "#00000000", cover = fill, veil = c.veil, edge = c.edge, edgeWidth = c.edgeWidth, sheen = c.rim, shadow = c.shadow, blur = blur,
+    if c.night and blur then blur *= colors.NIGHT_BLUR end
+    return { fill = "#00000000", cover = fill, edge = c.edge, edgeWidth = c.edgeWidth, sheen = c.rim, shadow = c.shadow, blur = blur,
         saturation = o and o.saturation, rim = o and o.rim, light = o and o.light }
 end
 

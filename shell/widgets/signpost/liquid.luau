@@ -12,7 +12,7 @@
 --
 -- `outer`: the placing stack's props (key, align, dx, dy, appear, exit, onClick, decorative…);
 -- w, h, radius: the surface; look: { fill, shadow, blur, saturation?, rim?, light?, shadowRadius?,
--- shadowOffset?, cover?, edge?, edgeWidth?, sheen?, veil? }; build and props: the content's
+-- shadowOffset?, cover?, edge?, edgeWidth?, sheen? }; build and props: the content's
 -- constructor and props; `k`: the ui constructors (tests pass their own).
 
 local MARGIN = 24
@@ -38,12 +38,6 @@ return function(outer, w: number, h: number, radius: number, look, build, props,
         props.border, props.borderWidth = look.edge, if look.edge then look.edgeWidth or HAIRLINE else nil
     end
     outer[#outer + 1] = build(props)
-    -- A veil washes the whole piece with a faint light color (dark mode), over the content so the
-    -- content's own cover can't hide it; decorative, so clicks still reach the content.
-    if look.veil and look.veil ~= "#00000000" then
-        outer[#outer + 1] = u.box{ key = "veil", w = w, h = h, radius = radius, align = "topLeading",
-            fill = look.veil, decorative = true }
-    end
     if look.sheen then
         -- Even all round, not a gloss on the top edge: macOS's notifications have none.
         local inset = look.edgeWidth or HAIRLINE
