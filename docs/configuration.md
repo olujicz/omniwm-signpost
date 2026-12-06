@@ -119,7 +119,7 @@ meetingApps = {
 
 The check runs `signpost-update --check`, which fetches the checkout you installed from and compares its upstream version with yours. It is the same source the update itself uses, so Signpost says a version is out exactly when an update would install one. It sends nothing about your setup, and it needs no network permission in OmniWM, since `init.luau` starts it.
 
-When a newer version is out, Signpost shows a notice once for that version. The cheat sheet's header shows it too, until you update; clicking it does the same as clicking the notice.
+When a newer version is out, Signpost shows a notice once for that version, for 15 seconds. It stays up while your pointer is on it, and its close button dismisses it (see [Hover, dismiss and click](notices.md#hover-dismiss-and-click)). The cheat sheet's header shows it too, until you update; clicking it does the same as clicking the notice.
 
 To update, click the notice: the command palette opens on its commands, and you choose "Signpost: Update". The palette has that command at any time. It runs `signpost-update` in the background, and a notice says when Signpost is updated or why it couldn't be. With nothing new it stays quiet. The update's output goes to `.signpost-update.log` in your config folder.
 

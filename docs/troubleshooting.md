@@ -66,6 +66,12 @@ Glass shows a blur of whatever is behind it, so a busy wallpaper or window shows
 
 The config half (`signpost/`) and the widget (`shell/widgets/signpost/`) come from different versions. That happens when only one of them was copied, or a copy was restored from a backup. Run `signpost-update`, or `install.sh` from your checkout, to put both back in step.
 
+## An update failed
+
+A red "Signpost update failed" notice means the installer stopped partway. An update started from the palette or the bar writes its output to `~/.config/omniwm/.signpost-update.log`, and the notice names that file. Read the log, fix what it reports, then run `signpost-update` again, or `git pull && ./install.sh` in your checkout.
+
+A gray notice is not a failure: Signpost couldn't reach the repository, or your checkout has changes of its own or isn't on a branch. The notice says which.
+
 ## Something looks wrong after an update
 
 Run the installer again after `git pull`. It updates both halves, `signpost/` and `shell/widgets/signpost/`, and they must come from the same version.
