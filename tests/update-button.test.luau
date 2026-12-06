@@ -32,8 +32,9 @@ local look = {
     barGlyph = function(_ctx, props) used.glyph = props; return fake.ui.symbol(props) end,
     bar = function(_ctx, props) used.bar = props; return fake.ui.box(props) end,
 }
-local styled = button.render({ data = { vars = { ["signpost.updateAvailable"] = "0.7.0" }, bar = { style = {} } } }, fake.ui, omniwm, look)
+local styled = button.render({ data = { vars = { ["signpost.updateAvailable"] = "0.7.0" }, bar = { style = { height = 40 } } } }, fake.ui, omniwm, look)
 check("look: the style's bar item", used.bar ~= nil and used.glyph.name == "arrow.down.circle" and styled.onClick ~= nil)
+check("look: a centered square", styled.w == 32 and styled.h == 32 and styled[1].align == "center" and styled[1].w == 32, styled.w)
 check("same command as the config half", button.COMMAND == require("../config/signpost/core").UPDATE_COMMAND)
 
 if failures > 0 then error(failures .. " test(s) failed") end

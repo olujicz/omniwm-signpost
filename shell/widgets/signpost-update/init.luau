@@ -10,9 +10,11 @@
 -- The look and the click are in button.luau, so tests can build them with fakes.
 
 local button = require("@self/button")
--- The style's library, as the bundled bar widgets use it; a style without one gets a plain button.
-local ok, look = pcall(require, "../lib/look")
+-- The style's library, as the bundled bar widgets use it. A plain require: OmniShell resolves it
+-- only as a statement of its own (inside pcall it refuses with "require is only available to
+-- widgets in the shell folder").
+local look = require("../lib/look")
 
 function render(ctx)
-    return button.render(ctx, ui, omniwm, if ok then look else nil)
+    return button.render(ctx, ui, omniwm, look)
 end

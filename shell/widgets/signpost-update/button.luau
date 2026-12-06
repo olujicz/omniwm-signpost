@@ -31,7 +31,13 @@ function button.render(ctx, ui, omniwm, look: any?)
     }
     if look and look.bar and look.barGlyph and ctx.data.bar then
         local scale = if look.scale then look.scale(ctx) else 1
-        props[1] = look.barGlyph(ctx, { name = button.SYMBOL, size = 14 * scale, weight = "medium", color = "accent" })
+        -- The symbol in a square stack of its own, so it sits in the middle whatever container
+        -- the style's bar item is (a column on a vertical bar aligns its children to the edge).
+        local height = ctx.data.bar.style and ctx.data.bar.style.height
+        local side = if type(height) == "number" then math.max(20, height - 8) else button.SIZE
+        props.w, props.h, props.pad = side, side, 0
+        props[1] = ui.stack{ key = "middle", w = side, h = side, align = "center",
+            look.barGlyph(ctx, { name = button.SYMBOL, size = 14 * scale, weight = "medium", color = "accent" }) }
         return look.bar(ctx, props)
     end
     props.w, props.h, props.radius, props.center = button.SIZE, button.SIZE, 8, true
