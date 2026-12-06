@@ -6,6 +6,8 @@
 --   ui: the constructors to build with (OmniShell's `ui` when not given; tests pass their own).
 --   focus: title of the card for the keyboard mode that is on; it goes first, highlighted.
 --   layout: the focused workspace's layout when keys for the other one are dimmed (header tag).
+--   tag: { text, symbol, help, accent, command? } from the update check (updates.tag), or nil: a
+--   header tag; onTag runs its command when clicked.
 --   runs: rows with a command (run.luau) are clickable; returnID marks the row Return runs, and
 --   returnCommand is what it runs (a series row has no command of its own: Return picks a member).
 
@@ -14,6 +16,7 @@ local layout = require("./layout")
 local run = require("./run")
 local frost = require("../frost")
 local liquid = require("../liquid")
+local message = require("../message")
 
 local view = {}
 
@@ -313,7 +316,19 @@ function view.render(model, env)
         U.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",
             size = 13, color = C.muted },
         U.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
-    local header = U.row{ key = "header", gap = 10, w = inner, search, layoutTag, hyper }
+    -- A newer version, or halves from different versions (updates.luau); its help says what to run.
+    local updateTag = nil
+    if env.tag then
+        -- The notice accent: its system color in light mode (C.accents), its dark hex otherwise.
+        local accent = message.ACCENTS[env.tag.accent]
+        local color = (C.accents and C.accents[env.tag.accent]) or (accent and accent.hex) or C.hyper
+        updateTag = U.row{ key = "update", h = 40, gap = 6, pad = 12, radius = S.fieldRadius,
+            fill = colors.alpha(color, "1f"), help = env.tag.help,
+            onClick = env.onTag, cursor = if env.onTag then "pointer" else nil,
+            U.symbol{ key = "symbol", name = env.tag.symbol, size = 13, weight = "medium", color = color },
+            U.text{ key = "text", text = env.tag.text, size = 13, weight = "semibold", color = color } }
+    end
+    local header = U.row{ key = "header", gap = 10, w = inner, search, updateTag, layoutTag, hyper }
 
     local scrollH = panelH - 2 * S.sheetPad - 40 - S.sheetGap
     local appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = S.sheetBounce } }

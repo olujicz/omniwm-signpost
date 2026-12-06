@@ -58,30 +58,34 @@ place() { # place SRC REL: install SRC at $dir/REL
 
 place "$here/config/signpost" "signpost"
 place "$here/shell/widgets/signpost" "shell/widgets/signpost"
-# The command gets the same care: its checksum is kept next to the config (a bin folder is
-# no place for extra files), and a copy changed since is backed up before it is replaced.
-cli="$bin/signpost-notice"
-cli_sum="$dir/.signpost-notice.installed"
+# The commands get the same care: each one's checksum is kept next to the config (a bin folder
+# is no place for extra files), and a copy changed since is backed up before it is replaced.
 mkdir -p "$bin"
-if [ -L "$cli" ]; then
-    rm "$cli"
-elif [ -e "$cli" ]; then
-    if cmp -s "$here/bin/signpost-notice" "$cli" ||
-        { [ -f "$cli_sum" ] && [ "$(cksum < "$cli")" = "$(cat "$cli_sum")" ]; }; then
-        rm -f "$cli"
-    else
-        mkdir -p "$backup/bin"
-        mv "$cli" "$backup/bin/signpost-notice"
+for name in signpost-notice signpost-update; do
+    cli="$bin/$name"
+    cli_sum="$dir/.$name.installed"
+    if [ -L "$cli" ]; then
+        rm "$cli"
+    elif [ -e "$cli" ]; then
+        if cmp -s "$here/bin/$name" "$cli" ||
+            { [ -f "$cli_sum" ] && [ "$(cksum < "$cli")" = "$(cat "$cli_sum")" ]; }; then
+            rm -f "$cli"
+        else
+            mkdir -p "$backup/bin"
+            mv "$cli" "$backup/bin/$name"
+        fi
     fi
-fi
-if [ "$link" = 1 ]; then
-    ln -s "$here/bin/signpost-notice" "$cli"
-    rm -f "$cli_sum"
-else
-    cp "$here/bin/signpost-notice" "$cli"
-    chmod +x "$cli"
-    cksum < "$cli" > "$cli_sum"
-fi
+    if [ "$link" = 1 ]; then
+        ln -s "$here/bin/$name" "$cli"
+        rm -f "$cli_sum"
+    else
+        cp "$here/bin/$name" "$cli"
+        chmod +x "$cli"
+        cksum < "$cli" > "$cli_sum"
+    fi
+done
+# Where this install came from, for signpost-update: the checkout, then "link" or "copy".
+printf '%s\n%s\n' "$here" "$([ "$link" = 1 ] && echo link || echo copy)" > "$dir/.signpost-source"
 
 how=installed; [ "$link" = 1 ] && how="linked from $here"
 echo "signpost $(cat "$here/VERSION") $how into $dir"
@@ -90,13 +94,13 @@ if [ -d "$backup" ]; then
 fi
 case ":$PATH:" in
     *":$bin:"*) ;;
-    *) echo "  note: $bin is not on your PATH, so signpost-notice won't be found by name" ;;
+    *) echo "  note: $bin is not on your PATH, so signpost-notice and signpost-update won't be found by name" ;;
 esac
 
 grep -q 'signpost/setup' "$dir/init.luau" 2>/dev/null || cat <<'MSG'
 
 Add to init.luau (once):
-  require("./signpost/setup")({ notices = true, cheatSheet = true })
+  require("./signpost/setup")()
 MSG
 if [ ! -f "$dir/shell/shell.luau" ]; then
     cat <<'MSG'

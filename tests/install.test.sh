@@ -15,6 +15,8 @@ run "$cfg"
 check "copy: config"  '[ -f "$cfg/signpost/setup.luau" ] && [ ! -L "$cfg/signpost" ]'
 check "copy: widget"  '[ -f "$cfg/shell/widgets/signpost/init.luau" ]'
 check "copy: cli"     '[ -x "$tmp/bin/signpost-notice" ]'
+check "copy: update cli" '[ -x "$tmp/bin/signpost-update" ] && [ ! -L "$tmp/bin/signpost-update" ]'
+check "copy: source recorded" '[ "$(sed -n 1p "$cfg/.signpost-source")" = "$here" ] && [ "$(sed -n 2p "$cfg/.signpost-source")" = copy ]'
 check "copy: no backup when nothing was there" '[ ! -d "$cfg/.backups" ]'
 check "says: init line"   'grep -q "signpost/setup" "$tmp/out"'
 check "says: create shell.luau" 'grep -q "Create shell/shell.luau" "$tmp/out"'
@@ -57,6 +59,7 @@ check "upgrade: new copy" '! grep -q "older version" "$cfg/signpost/setup.luau"'
 
 run "$cfg" --link
 check "--link after DIR" '[ -L "$cfg/signpost" ] && [ -L "$cfg/shell/widgets/signpost" ] && [ -L "$tmp/bin/signpost-notice" ]'
+check "--link: update cli linked, source says link" '[ -L "$tmp/bin/signpost-update" ] && [ "$(sed -n 2p "$cfg/.signpost-source")" = link ]'
 run --link "$cfg"
 check "--link again" '[ -L "$cfg/signpost" ]'
 run "$cfg"

@@ -111,6 +111,22 @@ meetingApps = {
 },
 ```
 
+## Updates
+
+| Option | Default | What it does |
+|---|---|---|
+| `updateCheck` | `true` | Once a day, ask GitHub whether a newer Signpost is out. `false` stops the requests. |
+
+The check reads the version tags of the Signpost repository from `api.github.com`. It sends nothing about your setup; GitHub sees it like any other web request. Before the first request, OmniWM asks whether Signpost may reach that host. Change the answer later in OmniWM's Settings › Network & Permissions.
+
+When a newer version is out, Signpost shows a notice once for that version. The cheat sheet's header shows it too, until you update; clicking it does the same as clicking the notice.
+
+To update, click the notice: the command palette opens on its commands, and you choose "Signpost: Update". The palette has that command at any time. It runs `signpost-update` in the background, and a notice says when Signpost is updated or why it couldn't be. With nothing new it stays quiet. The update's output goes to `.signpost-update.log` in your config folder.
+
+`signpost-update` pulls the checkout you installed from, then runs `install.sh` again, copied or linked as before. It refuses when the checkout has commits of its own that clash. You can also run it in a terminal.
+
+If you installed into a config folder other than `~/.config/omniwm`, set `OMNIWM_CONFIG_DIR` for `signpost-update` too.
+
 ## Settings file
 
 | Option | Default | What it does |

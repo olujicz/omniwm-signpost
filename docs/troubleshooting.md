@@ -54,6 +54,18 @@ Glass shows a blur of whatever is behind it, so a busy wallpaper or window shows
 - Raise `tint`, for example `tint = 0.8`, to cover more of the glass with the theme's color. Or set System Settings › Appearance › Liquid Glass to Tinted, which Signpost follows when `tint` is unset.
 - Switch to the solid style with "Signpost Style: Solid" in the palette, or `style = "solid"` in `setup()`.
 
+## The update check doesn't run
+
+- Check OmniWM's Settings › Network & Permissions. If `api.github.com` is denied for Signpost, the check can't run.
+- Look in the log for `signpost: update check:` followed by the reason, such as `network_denied`.
+- `updateCheck = false` in `setup()` turns the check off.
+
+`signpost-update --check` asks the repository directly, without the widget.
+
+## "Signpost needs a reinstall"
+
+The config half (`signpost/`) and the widget (`shell/widgets/signpost/`) come from different versions. That happens when only one of them was copied, or a copy was restored from a backup. Run `signpost-update`, or `install.sh` from your checkout, to put both back in step.
+
 ## Something looks wrong after an update
 
 Run the installer again after `git pull`. It updates both halves, `signpost/` and `shell/widgets/signpost/`, and they must come from the same version.

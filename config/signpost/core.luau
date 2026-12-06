@@ -6,6 +6,7 @@ local cheatsheet = require("./cheatsheet")
 local optionsModule = require("./options")
 local bring = require("./bring")
 local meeting = require("./meeting")
+local VERSION = require("./version")
 
 local core = {}
 
@@ -25,6 +26,11 @@ local MEETING_KEY = "signpost.meeting" -- the meeting in progress ({ id, from?, 
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
 local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
 local SETTINGS_APP = "com.apple.systempreferences"
+-- "Signpost: Update" runs signpost-update in the background. It detaches itself: installing
+-- reloads this config, which stops the programs it started.
+core.UPDATE_COMMAND = "Signpost: Update"
+core.UPDATE_ARGV = { "/bin/sh", "-c",
+    'p="$HOME/.local/bin/signpost-update"; [ -x "$p" ] || p=signpost-update; exec "$p" --background' }
 
 -- The shell var value for the macOS glass setting from a `defaults read` result: the amount
 -- (0 Clear … 1 Tinted), "0" when the key isn't there (never changed: Clear), nil when unreadable.
@@ -226,6 +232,19 @@ function core.make(wm: any): (options: any?) -> ()
             end)
         end
 
+        -- The update, from the palette or a click on the widget's update notice (fromWidgets).
+        -- signpost-update shows its own notices; only a launch that fails is told here.
+        wm.command(core.UPDATE_COMMAND, function()
+            wm.launch(core.UPDATE_ARGV, function(result: any)
+                if result.status ~= "exited" or result.code ~= 0 then
+                    wm.log("signpost: couldn't start signpost-update: " .. tostring(result.error or result.code))
+                    wm.dispatch("shell", "trigger", WIDGET, "show", notices.encode({
+                        title = "Can't update Signpost", text = "signpost-update didn't start; run install.sh again",
+                        symbol = "arrow.triangle.branch", accent = "gray", seconds = 8 }))
+                end
+            end)
+        end, { fromWidgets = true })
+
         local actions: { [string]: (ctx: any) -> () } = {}
         if opts.notices then
             actions["signpost.windowState"] = function(ctx: any)
@@ -330,6 +349,13 @@ function core.make(wm: any): (options: any?) -> ()
             end
             if opts.style then
                 wm.dispatch("shell", "trigger", WIDGET, "style", opts.style)
+            end
+            -- This half's version, which the widget compares with its own (a reinstall warning).
+            wm.dispatch("shell", "set", "signpost.configVersion", VERSION)
+            if opts.updateCheck then
+                wm.dispatch("shell", "unset", "signpost.updateCheck")
+            else
+                wm.dispatch("shell", "set", "signpost.updateCheck", "off")
             end
             if opts.tint then
                 wm.dispatch("shell", "set", "signpost.tint", tostring(opts.tint))

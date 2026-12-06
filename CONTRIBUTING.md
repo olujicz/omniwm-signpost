@@ -49,6 +49,10 @@ While it runs it hides desktop widgets, and with `--both` it switches macOS to t
 
 The cheat sheet in the images shows your keys with made-up workspaces and apps (`tools/demo-sheet.luau`). Your own sheet comes back at the end. The script adds a comment line to `init.luau` so OmniWM reloads, then puts the file back as it was. The script can't tell which style you use, so it leaves Signpost in the glass style; pass `--style solid` to end in solid.
 
+## Releases
+
+The version lives in three files that must agree: `VERSION`, `config/signpost/version.luau` and `shell/widgets/signpost/version.luau`. `tests/version.test.sh` checks them. Tag the release `v<version>`: the widget's update check compares that tag with its own version.
+
 ## Pull requests
 
 - Keep a change to one topic, with tests for new behavior.

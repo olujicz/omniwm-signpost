@@ -61,7 +61,7 @@ local function liquidLook(t)
 end
 
 -- Props that place a piece (they go on liquid.luau's outer stack, not on its content).
-local PLACING = { "key", "align", "dx", "dy", "appear", "exit", "onClick", "decorative" }
+local PLACING = { "key", "align", "dx", "dy", "appear", "exit", "onClick", "cursor", "decorative" }
 
 -- A notice look on native Liquid Glass (liquid.luau): `build` and `props` make the content of a
 -- w × h piece; noticeLayer adds the placing props, which go on the outer stack.

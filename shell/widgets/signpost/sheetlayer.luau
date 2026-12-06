@@ -11,6 +11,7 @@ local search = require("./sheet/search")
 local view = require("./sheet/view")
 local sheetData = require("./sheet/data")
 local run = require("./sheet/run")
+local updates = require("./updates")
 
 return function(deps)
     local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
@@ -128,8 +129,10 @@ return function(deps)
     -- The sheet tree is rebuilt only when what it shows changes (model, query, size, field), not on
     -- every render while it is open: a big config is ~1000 nodes and render has an 8 ms budget.
     -- The handlers are module-level, so a cached tree never holds stale ones.
-    function sheet.render(ctx, w: number, h: number, C)
+    -- `tag`: the update check's header tag (updates.tag), or nil.
+    function sheet.render(ctx, w: number, h: number, C, tag: any?)
         local state = ctx.state
+        local tagKey = if tag then tag.text .. "\n" .. tag.help else ""
         local base = sheetModel(ctx)
         local model = base
         local query = state.query or ""
@@ -139,7 +142,7 @@ return function(deps)
         local runs = state.runs ~= false
         local c = state.viewCache
         if c and c.model == base and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey
-            and c.focus == focus and c.layout == layout and c.runs == runs and c.colors == C then
+            and c.focus == focus and c.layout == layout and c.runs == runs and c.colors == C and c.tag == tagKey then
             return c.tree
         end
         if layout then
@@ -155,13 +158,14 @@ return function(deps)
         end
         state.returnCommand = returnCommand
         local tree = view.render(model, {
-            w = w, h = h, query = query, inputKey = inputKey, focus = focus, layout = layout,
+            w = w, h = h, query = query, inputKey = inputKey, focus = focus, layout = layout, tag = tag,
+            onTag = if tag and tag.command then function() updates.invoke(omniwm, tag.command) end else nil,
             runs = runs, returnID = returnID, returnCommand = returnCommand, colors = C, ui = ui,
             onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
             onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside, onRun = SHEET_ENV.onRun,
         })
         state.viewCache = { model = base, query = query, w = w, h = h, inputKey = inputKey, focus = focus,
-            layout = layout, runs = runs, colors = C, tree = tree }
+            layout = layout, runs = runs, colors = C, tag = tagKey, tree = tree }
         return tree
     end
 

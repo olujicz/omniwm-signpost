@@ -247,7 +247,7 @@ omniwm.logs = {}
 root.trigger(c, { name = "style", value = "solid" })
 check("style: saved", omniwm.stored.style == "solid")
 local reads = 0
-omniwm.store.get = function(k: string) reads += 1; return omniwm.stored[k] end
+omniwm.store.get = function(k: string) if k == "style" then reads += 1 end; return omniwm.stored[k] end
 local c2 = context("1")
 root.render(c2); root.render(c2); root.render(c2)
 check("style: read from the store once", reads == 1, reads)

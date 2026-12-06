@@ -22,6 +22,7 @@ The title comes first. Every flag after it takes one value:
 | `--look` | `glass` (a two-line capsule), `pill` (one line), `banner` or `hud`. In the solid style, `pill` and `glass` show as the banner. |
 | `--seconds` | How long it stays, from 0.5 to 10. The default is 1.8. |
 | `--display` | Which display shows it: an id such as `display:2`, or a display's name |
+| `--command` | A command from your `init.luau` to run when the notice is clicked (see below) |
 
 Without `--look`, the notice takes the default look you picked in the palette ("Signpost Look: …"). Without `--display`, it shows on the display you're working on.
 
@@ -32,6 +33,22 @@ signpost-notice -- "-3 tests failed"
 ```
 
 The command checks the look, the accent and the seconds before it sends anything. The widget checks the rest. A notice it can't show is dropped, and the reason goes to the log (see [Troubleshooting](troubleshooting.md#a-notice-from-a-script-doesnt-show)).
+
+## Clickable notices
+
+With `--command`, a click on the notice runs a command from your `init.luau`. Export the command for widgets with `fromWidgets`:
+
+```lua
+omniwm.command("Open Build Log", function()
+    omniwm.launch({ "/usr/bin/open", "/tmp/build.log" })
+end, { fromWidgets = true })
+```
+
+```sh
+signpost-notice "Build failed" --accent red --symbol xmark.octagon --command "Open Build Log"
+```
+
+OmniWM 0.9 runs such commands only from clicks in a bar, popout or drawer, not from the island where notices show. Until it does, the click opens the command palette's commands, where you choose the command yourself. Signpost tries the direct way first, so a later OmniWM that allows it needs no change.
 
 ## Recipes
 
@@ -88,6 +105,7 @@ The `show` trigger takes a JSON object of at most 4 KB. Only `title` is required
 | `look` | string | `pill`, `glass`, `banner` or `hud` |
 | `seconds` | number | From 0.5 to 10, default 1.8 |
 | `display` | string | A display id or name |
+| `command` | string | An `init.luau` command to run on a click |
 
 The other triggers:
 

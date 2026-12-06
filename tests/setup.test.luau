@@ -181,7 +181,31 @@ check("clash in any modifier order: logged", has("log signpost: Hyper+G is alrea
 
 -- Meeting mode: palette toggle; the call comes here, notices pause, then it goes back.
 local commands = {}
-fake.command = function(name: string, fn) table.insert(calls, "command " .. name); commands[name] = fn end
+local commandOpts = {}
+fake.command = function(name: string, fn, opts) table.insert(calls, "command " .. name); commands[name] = fn; commandOpts[name] = opts end
+
+-- "Signpost: Update": in the palette and for the widget's notice, runs signpost-update in the
+-- background; a launch that fails is told in a notice.
+reset()
+fresh()({ settings = settings, updateCheck = false })
+local updateCmd = commands["Signpost: Update"]
+check("update: palette command, even with the check off", updateCmd ~= nil)
+check("update: callable from the widget", commandOpts["Signpost: Update"] ~= nil and commandOpts["Signpost: Update"].fromWidgets == true)
+updateCmd({})
+local launched = launches[#launches]
+check("update: runs signpost-update --background", launched ~= nil and string.find(launched.argv[3], "signpost-update", 1, true) ~= nil
+    and string.find(launched.argv[3], "--background", 1, true) ~= nil)
+launched.fn({ status = "exited", code = 0 })
+local function said(text: string): boolean
+    for _, c in calls do
+        if string.find(c, text, 1, true) then return true end
+    end
+    return false
+end
+check("update: started, quiet", not said("Can't update Signpost"))
+launched.fn({ status = "exited", code = 127 })
+check("update: didn't start, notice", said("Can't update Signpost") and has("log signpost: couldn't start signpost-update"))
+
 reset()
 fresh()({ settings = settings })
 runTimers()
@@ -250,6 +274,17 @@ fresh()({ settings = settings })
 runTimers()
 check("no style option: widget keeps its own", not has("shell trigger signpost style"))
 check("no tint option: var cleared", has("shell unset signpost.tint"))
+
+-- The config half's version, and the update check switch, reach the widget.
+reset()
+fresh()({ settings = settings })
+runTimers()
+check("version: published", has("shell set signpost.configVersion " .. require("../config/signpost/version")))
+check("update check on: var cleared", has("shell unset signpost.updateCheck"))
+reset()
+fresh()({ settings = settings, updateCheck = false })
+runTimers()
+check("update check off: var set", has("shell set signpost.updateCheck off"))
 
 -- Column map switch reaches the widget.
 reset()

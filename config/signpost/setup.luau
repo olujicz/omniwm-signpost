@@ -1,6 +1,6 @@
 -- Signpost for OmniWM: window notices and a keyboard cheat sheet, in one shell widget.
 -- In init.luau, once:
---   require("./signpost/setup")({ notices = true, cheatSheet = true })
+--   require("./signpost/setup")()
 --
 -- Options (all optional; a wrong type is logged and its default used):
 --   notices        window notices: tiled <-> floating, Hyper+I for the focused window (default true)
@@ -31,5 +31,7 @@
 --   labels         id -> what the sheet calls it, e.g. { ["toggleOverview"] = "Overview" }
 --   showWorkspaces show the Workspaces card (default true)
 --   showFloating   show the "Always floating" apps (default true)
+--   updateCheck    once a day, ask GitHub whether a newer Signpost is out; the widget shows a
+--                  notice once for each new version (default true; OmniWM asks you first)
 
 return require("./core").make(omniwm)
