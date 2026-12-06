@@ -111,8 +111,8 @@ local function decode(text: string): any
 end
 fake.json = { decode = decode }
 
--- A fresh omniwm: `timers` waiting (fire them with fire()), `logs`, `ran` commands, the store,
--- and HTTP `requests`.
+-- A fresh omniwm: `timers` waiting (fire them with fire()), `logs`, `ran` commands, `invoked`
+-- init.luau commands, and the store.
 -- `refuseTimers = true` makes omniwm.after refuse, as OmniShell does past 32 pending timers.
 function fake.omniwm()
     local o = { timers = {}, logs = {}, ran = {}, stored = {}, refuseTimers = false }
@@ -129,16 +129,6 @@ function fake.omniwm()
         for _, t in waiting do
             if not t.cancelled then t.fn() end
         end
-    end
-    -- omniwm.http: recorded in `requests` ({ request, callback, cancelled }); answer one with
-    -- req.callback(result). `refuseHttp = "reason"` makes it refuse.
-    o.requests = {}
-    function o.http(request, callback)
-        if o.refuseHttp then return nil, o.refuseHttp end
-        local handle = { request = request, callback = callback, cancelled = false }
-        function handle.cancel(self) self.cancelled = true end
-        table.insert(o.requests, handle)
-        return handle
     end
     function o.log(text: string) table.insert(o.logs, text) end
     function o.run(command: string) table.insert(o.ran, command) end

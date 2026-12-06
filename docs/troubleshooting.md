@@ -56,8 +56,8 @@ Glass shows a blur of whatever is behind it, so a busy wallpaper or window shows
 
 ## The update check doesn't run
 
-- Check OmniWM's Settings › Network & Permissions. If `api.github.com` is denied for Signpost, the check can't run.
-- Look in the log for `signpost: update check:` followed by the reason, such as `network_denied`.
+- Look in the log for `signpost: update check:` followed by the reason, such as `main has no upstream branch` or a git error.
+- The check needs `git` and the checkout you installed from (`.signpost-source` in your config folder names it).
 - `updateCheck = false` in `setup()` turns the check off.
 
 `signpost-update --check` asks the repository directly, without the widget.

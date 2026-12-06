@@ -1,7 +1,7 @@
 --!nonstrict
 -- The Signpost island: puts its layers together (render) and takes its triggers (trigger).
 -- init.luau hands it OmniShell's globals; tests hand it fakes (tests/root.test.luau).
---   deps = { ui, omniwm, json, now? }  (now: Unix seconds for the update check; os.time when not given)
+--   deps = { ui, omniwm, json }
 
 local message = require("./message")
 local colors = require("./colors")

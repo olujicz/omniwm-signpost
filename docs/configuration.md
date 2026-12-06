@@ -115,15 +115,26 @@ meetingApps = {
 
 | Option | Default | What it does |
 |---|---|---|
-| `updateCheck` | `true` | Once a day, ask GitHub whether a newer Signpost is out. `false` stops the requests. |
+| `updateCheck` | `true` | Once a day, check whether a newer Signpost is out. `false` turns the check off. |
 
-The check reads the version tags of the Signpost repository from `api.github.com`. It sends nothing about your setup; GitHub sees it like any other web request. Before the first request, OmniWM asks whether Signpost may reach that host. Change the answer later in OmniWM's Settings › Network & Permissions.
+The check runs `signpost-update --check`, which fetches the checkout you installed from and compares its upstream version with yours. It is the same source the update itself uses, so Signpost says a version is out exactly when an update would install one. It sends nothing about your setup, and it needs no network permission in OmniWM, since `init.luau` starts it.
 
 When a newer version is out, Signpost shows a notice once for that version. The cheat sheet's header shows it too, until you update; clicking it does the same as clicking the notice.
 
 To update, click the notice: the command palette opens on its commands, and you choose "Signpost: Update". The palette has that command at any time. It runs `signpost-update` in the background, and a notice says when Signpost is updated or why it couldn't be. With nothing new it stays quiet. The update's output goes to `.signpost-update.log` in your config folder.
 
 `signpost-update` pulls the checkout you installed from, then runs `install.sh` again, copied or linked as before. It refuses when the checkout has commits of its own that clash. You can also run it in a terminal.
+
+### Update button in the bar
+
+If you use OmniWM's workspace bar, add the `signpost-update` widget to it. It stays out of sight while Signpost is up to date. When a newer version is out it shows an arrow, and one click on it updates: OmniWM lets a click in the bar run the update directly, which it doesn't allow from the notices.
+
+```lua
+-- In shell/shell.luau, in your profile:
+trailing = { "media", "signpost-update" },
+```
+
+Or add it with Add Widget… in Settings › Styles & Widgets › Bar. It uses your style's look for bar items.
 
 If you installed into a config folder other than `~/.config/omniwm`, set `OMNIWM_CONFIG_DIR` for `signpost-update` too.
 

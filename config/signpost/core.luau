@@ -7,6 +7,7 @@ local optionsModule = require("./options")
 local bring = require("./bring")
 local meeting = require("./meeting")
 local VERSION = require("./version")
+local updatecheck = require("./updatecheck")
 
 local core = {}
 
@@ -232,6 +233,13 @@ function core.make(wm: any): (options: any?) -> ()
             end)
         end
 
+        -- Once a day: is a newer version out? (signpost-update --check; updatecheck.luau)
+        if opts.updateCheck then
+            updatecheck.start(wm, VERSION)
+        else
+            wm.timer({ afterSeconds = 1 }, function() updatecheck.off(wm) end)
+        end
+
         -- The update, from the palette or a click on the widget's update notice (fromWidgets).
         -- signpost-update shows its own notices; only a launch that fails is told here.
         wm.command(core.UPDATE_COMMAND, function()
@@ -352,11 +360,6 @@ function core.make(wm: any): (options: any?) -> ()
             end
             -- This half's version, which the widget compares with its own (a reinstall warning).
             wm.dispatch("shell", "set", "signpost.configVersion", VERSION)
-            if opts.updateCheck then
-                wm.dispatch("shell", "unset", "signpost.updateCheck")
-            else
-                wm.dispatch("shell", "set", "signpost.updateCheck", "off")
-            end
             if opts.tint then
                 wm.dispatch("shell", "set", "signpost.tint", tostring(opts.tint))
             else

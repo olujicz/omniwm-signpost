@@ -31,7 +31,7 @@
 --   labels         id -> what the sheet calls it, e.g. { ["toggleOverview"] = "Overview" }
 --   showWorkspaces show the Workspaces card (default true)
 --   showFloating   show the "Always floating" apps (default true)
---   updateCheck    once a day, ask GitHub whether a newer Signpost is out; the widget shows a
---                  notice once for each new version (default true; OmniWM asks you first)
+--   updateCheck    once a day, ask the checkout Signpost came from whether a newer version is
+--                  out (git fetch); a notice once for each, and the signpost-update bar button (default true)
 
 return require("./core").make(omniwm)

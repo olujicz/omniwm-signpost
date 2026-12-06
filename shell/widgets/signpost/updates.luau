@@ -1,11 +1,11 @@
 --!nonstrict
--- Update check and version match. Once a day the widget reads the repository's version tags
--- from GitHub (settings.luau declares the host; OmniWM asks you first) and shows a notice once
--- for each newer version. It also warns when the config half (signpost/, which publishes
+-- A newer version, and the version match. The config half checks for updates (updatecheck.luau,
+-- with `signpost-update --check`) and publishes a newer version in the shell var
+-- signpost.updateAvailable; this widget shows a notice once for each such version, and the
+-- signpost-update bar widget shows a button. It also warns when the config half (which publishes
 -- signpost.configVersion) and this widget come from different versions.
 -- The cheat sheet shows either as a tag in its header (`checker.render` returns it).
--- setup{ updateCheck = false } sets signpost.updateCheck = "off": no requests at all.
--- Pure helpers on the module; `updates.checker(deps, present)` holds the timers and requests.
+-- Pure helpers on the module; `updates.checker(deps, present)` keeps what was shown.
 
 local message = require("./message")
 local VERSION = require("./version")
@@ -13,20 +13,12 @@ local VERSION = require("./version")
 local updates = {}
 
 updates.VERSION = VERSION
-updates.URL = "https://api.github.com/repos/olujicz/omniwm-signpost/tags?per_page=100"
-updates.DAY = 24 * 60 * 60
-updates.HOUR = 60 * 60
-updates.STARTUP = 60 -- quiet for a minute after OmniWM loads
--- While OmniWM asks you to allow the request (network_not_approved), try again sooner, a few
--- times, so the check runs soon after you allow it.
-updates.ASKING = 2 * 60
-updates.ASKING_TRIES = 5
-
--- Keys in omniwm.store.
-local CHECKED, LATEST, NOTIFIED = "updateCheckedAt", "updateLatest", "updateNotified"
 
 -- The init.luau command that runs signpost-update (core.luau registers it, fromWidgets).
 updates.COMMAND = "Signpost: Update"
+
+-- Key in omniwm.store: the newer version a notice was shown for.
+local NOTIFIED = "updateNotified"
 
 -- Runs init.luau command `name` from a click. OmniWM 0.9 takes such a click only from a bar,
 -- popout or drawer, not from an island, and raises an error: then the click opens the command
@@ -55,18 +47,11 @@ function updates.newer(a: any, b: any): boolean
     return false
 end
 
--- The newest version among GitHub's tags ({ { name = "v0.6.0" }, … }), without the "v".
-function updates.newest(tags: any): string?
-    if type(tags) ~= "table" then return nil end
-    local best: string? = nil
-    for _, tag in tags do
-        local name = type(tag) == "table" and tag.name
-        local p = updates.parse(name)
-        if p and (best == nil or updates.newer(name, best)) then
-            best = string.format("%d.%d.%d", p[1], p[2], p[3])
-        end
-    end
-    return best
+-- The newer version the config half published, or nil.
+function updates.available(vars: any): string?
+    local v = vars and vars["signpost.updateAvailable"]
+    if updates.newer(v, VERSION) then return v end
+    return nil
 end
 
 function updates.updateNotice(latest: string): message.Notice
@@ -87,32 +72,26 @@ function updates.mismatchNotice(configVersion: string): message.Notice
 end
 
 -- The cheat sheet's header tag, or nil: { text, symbol, help, accent, command? }.
-function updates.tag(configVersion: string?, latest: string?, checking: boolean): any
+function updates.tag(configVersion: string?, latest: string?): any
     if configVersion and configVersion ~= VERSION then
         return { text = "Reinstall", symbol = "arrow.clockwise.circle", accent = "amber",
             help = "Config " .. configVersion .. ", widget " .. VERSION .. ": run install.sh again" }
     end
-    if checking and latest and updates.newer(latest, VERSION) then
+    if latest then
         return { text = latest .. " is out", symbol = "arrow.down.circle", accent = "blue",
             help = "You have " .. VERSION .. ". Click, then choose Signpost: Update", command = updates.COMMAND }
     end
     return nil
 end
 
--- `deps` = { omniwm, now? }: `now` gives Unix seconds (os.time when not given). `present(ctx,
--- notice)` shows a notice on that display if it is for it (noticelayer.present).
+-- `deps` = { omniwm }. `present(ctx, notice)` shows a notice on that display if it is for it
+-- (noticelayer.present).
 function updates.checker(deps, present)
     local omniwm = deps.omniwm
-    local now = deps.now or os.time
     local s = {
         ctxs = {}, -- the latest ctx of each display, to show a notice from a timer
-        off = false,
-        timer = nil,
-        request = nil,
-        latest = nil,
         mismatch = nil, -- the config version already warned about
-        failed = false, -- a failed request was logged this session
-        asking = updates.ASKING_TRIES, -- quick retries left while OmniWM asks
+        announced = nil, -- the newer version already looked at this session
     }
     local checker = {}
 
@@ -122,79 +101,25 @@ function updates.checker(deps, present)
         end
     end
 
-    local tick
-
-    local function fetch(started: number)
-        local request, err = omniwm.http({
-            url = updates.URL,
-            headers = { Accept = "application/vnd.github+json" },
-            response = "json", maxBytes = 262144, timeout = 30,
-        }, function(result)
-            s.request = nil
-            if not result.ok then
-                -- Denied, offline: try again in an hour, and log it once. Not approved yet
-                -- (OmniWM is asking you): try again in a couple of minutes.
-                if not s.failed then
-                    s.failed = true
-                    omniwm.log("signpost: update check: " .. tostring(result.error or result.status))
-                end
-                if result.error == "network_not_approved" and s.asking > 0 and not s.off then
-                    s.asking -= 1
-                    if s.timer then s.timer:cancel() end
-                    s.timer = omniwm.after(updates.ASKING, tick)
-                end
-                return
-            end
-            omniwm.store.set(CHECKED, started)
-            local latest = updates.newest(result.json)
-            if not latest then return end
-            s.latest = latest
-            omniwm.store.set(LATEST, latest)
-            if updates.newer(latest, VERSION) and omniwm.store.get(NOTIFIED) ~= latest then
-                omniwm.store.set(NOTIFIED, latest)
-                showAll(updates.updateNotice(latest))
-            end
-        end)
-        if request then
-            s.request = request
-        elseif not s.failed then
-            s.failed = true
-            omniwm.log("signpost: update check: " .. tostring(err))
-        end
+    -- Not from inside render: a moment later, on whichever display it is for.
+    local function later(notice)
+        omniwm.after(1, function() showAll(notice) end)
     end
 
-    function tick()
-        s.timer = nil
-        if s.off then return end
-        local t = now()
-        local last = tonumber(omniwm.store.get(CHECKED)) or 0
-        if not s.request and t - last >= updates.DAY then fetch(t) end
-        s.timer = omniwm.after(updates.HOUR, tick)
-    end
-
-    -- Called on every render: remembers the display, starts or stops the checks, warns once about
-    -- a version mismatch, and returns the sheet's tag (or nil).
+    -- Called on every render: remembers the display, shows a notice once for a newer version and
+    -- for a version mismatch, and returns the sheet's tag (or nil).
     function checker.render(ctx): any
         local vars = ctx.data.vars or {}
         local island = ctx.data.island
         if island then s.ctxs[tostring(island.display)] = ctx end
 
-        s.off = vars["signpost.updateCheck"] == "off"
-        if s.off then
-            if s.timer then
-                s.timer:cancel()
-                s.timer = nil
+        local latest = updates.available(vars)
+        if latest and s.announced ~= latest then
+            s.announced = latest
+            if omniwm.store.get(NOTIFIED) ~= latest then
+                omniwm.store.set(NOTIFIED, latest)
+                later(updates.updateNotice(latest))
             end
-            if s.request then
-                s.request:cancel()
-                s.request = nil
-            end
-        elseif not s.timer and not s.request then
-            s.timer = omniwm.after(updates.STARTUP, tick)
-        end
-        if s.latest == nil then
-            local saved = omniwm.store.get(LATEST)
-            s.latest = if type(saved) == "string" then saved else false
         end
 
         local configVersion = vars["signpost.configVersion"]
@@ -203,12 +128,9 @@ function updates.checker(deps, present)
             s.mismatch = configVersion
             omniwm.log("signpost: config " .. configVersion .. " and widget " .. VERSION
                 .. " differ; run install.sh again")
-            -- Not from inside render: a moment later, on whichever display it is for.
-            omniwm.after(1, function()
-                showAll(updates.mismatchNotice(configVersion))
-            end)
+            later(updates.mismatchNotice(configVersion))
         end
-        return updates.tag(configVersion, s.latest or nil, not s.off)
+        return updates.tag(configVersion, latest)
     end
 
     return checker
