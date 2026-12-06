@@ -227,7 +227,9 @@ tests/run.sh          # every test; needs luau and luau-analyze (mise exec luau@
 tools/screenshots.sh --both   # retake the images in docs/images, in dark and light mode
 ```
 
-Run `tools/screenshots.sh` on an empty workspace: glass shows a blur of whatever is behind it. It needs `jq` and ImageMagick, hides desktop widgets while it runs, and with `--both` switches macOS to light mode and back.
+Run `tools/screenshots.sh` on an empty workspace: glass shows a blur of whatever is behind it. It needs `jq`, `luau` and ImageMagick. While it runs it hides desktop widgets, and with `--both` it switches macOS to light mode. It puts both back when it ends, even after Ctrl-C.
+
+The cheat sheet in the images shows your keys with made-up workspaces and apps. Your own sheet comes back at the end: the script adds a comment line to `init.luau` so OmniWM reloads, then puts the file back as it was. The script can't tell which style you use, so it leaves Signpost in the glass style; pass `--style solid` to end in solid.
 
 The code is in two parts:
 

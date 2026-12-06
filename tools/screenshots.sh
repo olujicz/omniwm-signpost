@@ -2,17 +2,30 @@
 # Takes the README's screenshots from the running widget: each look in both styles, and the
 # cheat sheet. Run it on an empty workspace, since glass shows a blur of whatever is behind it.
 #
-#   tools/screenshots.sh [--both] [out-dir]
+#   tools/screenshots.sh [--both] [--style glass|solid] [out-dir]
 #
 # Files are named for the macOS appearance they were taken in (dark-… or light-…). --both also
 # switches macOS to the other appearance, takes them again, and switches it back.
-# out-dir defaults to docs/images. Needs omniwmctl, jq and ImageMagick (brew install imagemagick);
-# pngquant, if installed, makes the files smaller.
-# Leaves Signpost in the glass style when done.
+# The script can't read which style you use: it leaves Signpost in --style's (default glass).
+# The cheat sheet shows your own keys with made-up workspaces and apps (tools/demo-sheet.luau);
+# your own sheet comes back at the end: the script adds a comment line to init.luau, so OmniWM
+# reloads (a bare touch doesn't), then puts the file back byte for byte.
+# out-dir defaults to docs/images. Needs omniwmctl, jq, luau (or mise) and ImageMagick
+# (brew install imagemagick); pngquant, if installed, makes the files smaller.
+# OMNIWM_CONFIG names your OmniWM config folder if it isn't ~/.config/omniwm.
 set -eu
 
-both=0
-if [ "${1:-}" = "--both" ]; then both=1; shift; fi
+both=0 finalStyle=glass
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --both) both=1; shift ;;
+        --style) [ $# -ge 2 ] || { echo "screenshots: --style needs glass or solid" >&2; exit 2; }
+            finalStyle=$2; shift 2 ;;
+        *) break ;;
+    esac
+done
+case "$finalStyle" in glass|solid) ;; *) echo "screenshots: unknown style: $finalStyle" >&2; exit 2 ;; esac
+config=${OMNIWM_CONFIG:-"$HOME/.config/omniwm"}
 here=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-"$here/docs/images"}
 mkdir -p "$out"
@@ -20,6 +33,9 @@ mkdir -p "$out"
 for tool in omniwmctl jq magick screencapture; do
     command -v "$tool" >/dev/null 2>&1 || { echo "screenshots: needs $tool" >&2; exit 1; }
 done
+[ -f "$config/settings.luau" ] && [ -f "$config/init.luau" ] \
+    || { echo "screenshots: no settings.luau and init.luau in $config (set OMNIWM_CONFIG)" >&2; exit 1; }
+luau_run() { if command -v mise >/dev/null 2>&1; then mise exec luau@0.748 -- luau "$@"; else luau "$@"; fi; }
 
 # The main display: its id for the notices (screencapture's display 1), and its menu bar's height
 # in points, kept out of the comparison since its clock and meters change between shots.
@@ -28,14 +44,44 @@ display=$(echo "$main" | jq -r .id)
 points=$(echo "$main" | jq -r .frame.width)
 menubar=$(echo "$main" | jq -r '.menuBarHeight // 0')
 tmp=$(mktemp -d)
-# Desktop widgets (weather with your town, photos) would show behind the glass: hide them while
-# this runs, and put the setting back after.
-widgets=$(defaults read com.apple.WindowManager StandardHideWidgets 2>/dev/null || echo 0)
-defaults write com.apple.WindowManager StandardHideWidgets -bool true
-trap 'rm -rf "$tmp"; omniwmctl shell trigger signpost hide >/dev/null 2>&1 || true
-    defaults write com.apple.WindowManager StandardHideWidgets -bool "$([ "$widgets" = 1 ] && echo true || echo false)"' EXIT
 
+appearance() { if defaults read -g AppleInterfaceStyle >/dev/null 2>&1; then echo dark; else echo light; fi; }
+setDark() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1" >/dev/null; }
 trigger() { omniwmctl shell trigger signpost "$@" >/dev/null; }
+
+# Whatever this changes goes back on any exit, Ctrl-C and errors included: the appearance, the
+# desktop widgets (weather with your town, photos would show behind the glass), the sheet's data
+# (a reload makes OmniWM publish yours again) and the style.
+was=$(appearance)
+widgets=$(defaults read com.apple.WindowManager StandardHideWidgets 2>/dev/null || echo 0)
+restore() {
+    trigger hide 2>/dev/null || true
+    trigger sheet close 2>/dev/null || true
+    if [ "$(appearance)" != "$was" ]; then
+        if [ "$was" = dark ]; then setDark true; else setDark false; fi
+    fi
+    defaults write com.apple.WindowManager StandardHideWidgets -bool "$([ "$widgets" = 1 ] && echo true || echo false)"
+    if [ -f "$tmp/init.luau" ]; then
+        printf '\n-- signpost screenshots: reload\n' >> "$config/init.luau"
+        sleep 3
+        cp -p "$tmp/init.luau" "$config/init.luau"
+    fi
+    trigger style "$finalStyle" 2>/dev/null || true
+    rm -rf "$tmp"
+}
+cp -p "$config/init.luau" "$tmp/init.luau"
+trap restore EXIT
+trap 'exit 130' INT TERM
+defaults write com.apple.WindowManager StandardHideWidgets -bool true
+
+# Made-up workspaces and apps on the sheet, with your keys.
+mkdir "$tmp/demo"
+cp "$config/settings.luau" "$here/config/signpost/cheatsheet.luau" "$here/config/signpost/json.luau" \
+    "$here/tools/demo-sheet.luau" "$tmp/demo/"
+(cd "$tmp/demo" && luau_run demo-sheet.luau) > "$tmp/sheet.vars"
+while IFS="$(printf '\t')" read -r name value; do
+    omniwmctl shell set "$name" "$value" >/dev/null
+done < "$tmp/sheet.vars"
 
 # The empty screen, taken just before each shot so little else changes in between.
 empty() { screencapture -x -D1 "$tmp/empty.png"; }
@@ -55,10 +101,10 @@ crop() {
     x=$(( $3 - pad )); y=$(( $4 - pad ))
     [ "$x" -lt 0 ] && x=0
     [ "$y" -lt "$bar" ] && y=$bar
-    magick "$shot" -crop "$(($1 + $3 - x + pad))x$(($2 + $4 - y + pad))+$x+$y" +repage -resize "${width}x>" "$out/$name.png"
+    magick "$shot" -crop "$(($1 + $3 - x + pad))x$(($2 + $4 - y + pad))+$x+$y" +repage -strip -resize "${width}x>" "$out/$name.png"
     # Smaller files for the repository, when pngquant is there (brew install pngquant).
     if command -v pngquant >/dev/null 2>&1; then
-        pngquant --force --skip-if-larger --quality 80-95 --output "$out/$name.png" "$out/$name.png" || true
+        pngquant --force --skip-if-larger --strip --quality 80-95 --output "$out/$name.png" "$out/$name.png" || true
     fi
     echo "  $out/$name.png"
 }
@@ -102,16 +148,10 @@ take() {
     done
 }
 
-appearance() { if defaults read -g AppleInterfaceStyle >/dev/null 2>&1; then echo dark; else echo light; fi; }
-setDark() { osascript -e "tell application \"System Events\" to tell appearance preferences to set dark mode to $1"; }
-
 echo "signpost screenshots into $out"
-was=$(appearance)
 take "$was"
 if [ "$both" = 1 ]; then
     if [ "$was" = dark ]; then setDark false; else setDark true; fi
     sleep 3
     take "$(appearance)"
-    if [ "$was" = dark ]; then setDark true; else setDark false; fi
 fi
-trigger style glass

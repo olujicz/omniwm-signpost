@@ -1,5 +1,5 @@
 -- Run: tests/run.sh (or: luau tests/sheet-groups.test.luau)
--- Ported from ~/Projects/tilecue/Tests/TileCueCoreTests/GroupBuilderTests.swift and BindingTests.swift.
+-- Ported from TileCue's GroupBuilderTests.swift and BindingTests.swift.
 local groups = require("../shell/widgets/signpost/sheet/groups")
 
 local failures = 0

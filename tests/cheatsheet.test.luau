@@ -1,5 +1,5 @@
 -- Run: tests/run.sh (or: luau tests/cheatsheet.test.luau)
--- Ported from ~/Projects/tilecue/Tests/TileCueCoreTests/OmniWMSettingsTests.swift (Luau tables
+-- Ported from TileCue's OmniWMSettingsTests.swift (Luau tables
 -- instead of TOML; apps are bundle ids, since the sheet shows their icons).
 local cheatsheet = require("../config/signpost/cheatsheet")
 
