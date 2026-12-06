@@ -6,6 +6,7 @@ local cheatsheet = require("./cheatsheet")
 local optionsModule = require("./options")
 local bring = require("./bring")
 local meeting = require("./meeting")
+local VERSION = require("./version")
 
 local core = {}
 
@@ -330,6 +331,13 @@ function core.make(wm: any): (options: any?) -> ()
             end
             if opts.style then
                 wm.dispatch("shell", "trigger", WIDGET, "style", opts.style)
+            end
+            -- This half's version, which the widget compares with its own (a reinstall warning).
+            wm.dispatch("shell", "set", "signpost.configVersion", VERSION)
+            if opts.updateCheck then
+                wm.dispatch("shell", "unset", "signpost.updateCheck")
+            else
+                wm.dispatch("shell", "set", "signpost.updateCheck", "off")
             end
             if opts.tint then
                 wm.dispatch("shell", "set", "signpost.tint", tostring(opts.tint))

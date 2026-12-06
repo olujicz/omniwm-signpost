@@ -1,0 +1,68 @@
+#!/bin/sh
+# Update Signpost: pull the checkout it was installed from, then install again, the same way
+# (copied or linked) into the same config folder. Shows the result as a notice too.
+#   signpost-update [--check]
+#   --check: only say whether a newer version is out; changes nothing.
+# install.sh records where it installed from in <config>/.signpost-source.
+set -eu
+# A palette entry may start it with a short PATH: add where Homebrew puts git and omniwmctl.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+
+# All in one function, read whole before it runs: the install below replaces this file.
+main() {
+    check=0
+    case "${1:-}" in
+        --check) check=1 ;;
+        "") ;;
+        *) echo "usage: signpost-update [--check]" >&2; exit 2 ;;
+    esac
+
+    dir=${OMNIWM_CONFIG_DIR:-$HOME/.config/omniwm}
+    record="$dir/.signpost-source"
+    # signpost-notice next to this command, in case its folder isn't on PATH (a palette entry).
+    notice="$(dirname "$0")/signpost-notice"
+    [ -x "$notice" ] || notice=signpost-notice
+    notify() { "$notice" "$@" >/dev/null 2>&1 || true; }
+    fail() {
+        echo "signpost-update: $1" >&2
+        [ "$check" = 1 ] || notify "Signpost update failed" --text "$1" --symbol exclamationmark.triangle --accent red --seconds 8
+        exit 1
+    }
+
+    [ -f "$record" ] || fail "no $record; run install.sh from your checkout once"
+    src=$(sed -n 1p "$record")
+    how=$(sed -n 2p "$record")
+    [ -d "$src/.git" ] || fail "$src is not a git checkout"
+    command -v git >/dev/null 2>&1 || fail "needs git"
+
+    old=$(cat "$src/VERSION")
+    git -C "$src" fetch --quiet --tags origin || fail "couldn't reach the repository"
+    branch=$(git -C "$src" symbolic-ref --quiet --short HEAD) || fail "$src is not on a branch"
+    upstream=$(git -C "$src" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) \
+        || fail "$branch has no upstream branch"
+    behind=$(git -C "$src" rev-list --count "HEAD..$upstream")
+    new=$(git -C "$src" show "$upstream:VERSION" 2>/dev/null || echo "$old")
+
+    if [ "$check" = 1 ]; then
+        if [ "$behind" = 0 ]; then echo "Signpost $old is up to date"; else echo "Signpost $new is out (you have $old)"; fi
+        exit 0
+    fi
+    if [ "$behind" = 0 ]; then
+        echo "Signpost $old is up to date"
+        notify "Signpost is up to date" --text "Version $old" --symbol checkmark.circle --accent green
+        exit 0
+    fi
+
+    git -C "$src" merge --ff-only --quiet "$upstream" \
+        || fail "couldn't update $src; it has changes of its own (git status there)"
+    if [ "$how" = link ]; then
+        "$src/install.sh" --link "$dir" >/dev/null || fail "install.sh failed"
+    else
+        "$src/install.sh" "$dir" >/dev/null || fail "install.sh failed"
+    fi
+    new=$(cat "$src/VERSION")
+    echo "Signpost updated: $old → $new"
+    notify "Signpost updated to $new" --text "From $old · OmniWM reloads it now" --symbol checkmark.circle --accent green --seconds 6
+}
+
+main "$@"

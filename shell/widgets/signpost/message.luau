@@ -61,7 +61,11 @@ function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice
     if type(t) ~= "table" or t[1] ~= nil then
         return nil, decodeErr or "notice must be a JSON object"
     end
+    return message.check(t)
+end
 
+-- Checks a notice given as a table with the JSON's fields (the widget's own notices use it).
+function message.check(t: any): (Notice?, string?)
     local title = t.title
     if type(title) ~= "string" or title == "" then return nil, "title is required" end
 

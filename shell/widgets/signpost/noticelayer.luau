@@ -40,6 +40,11 @@ return function(deps)
             omniwm.log("signpost: " .. tostring(err))
             return
         end
+        layer.present(ctx, notice)
+    end
+
+    -- Shows a checked notice (message.check) if it is for this display.
+    function layer.present(ctx, notice: message.Notice)
         if not context.isTarget(ctx, message, notice.display) then return end
         local state = ctx.state
         layer.hide(ctx)

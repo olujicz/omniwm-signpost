@@ -111,6 +111,31 @@ meetingApps = {
 },
 ```
 
+## Updates
+
+| Option | Default | What it does |
+|---|---|---|
+| `updateCheck` | `true` | Once a day, ask GitHub whether a newer Signpost is out. `false` stops the requests. |
+
+The check reads the version tags of the Signpost repository from `api.github.com`. It sends nothing about your setup; GitHub sees it like any other web request. Before the first request, OmniWM asks whether Signpost may reach that host. Change the answer later in OmniWM's Settings › Network & Permissions.
+
+When a newer version is out, Signpost shows a notice once for that version. The cheat sheet's header shows it too, until you update.
+
+`signpost-update` installs it: it pulls the checkout you installed from, then runs `install.sh` again, copied or linked as before. It refuses when the checkout has commits of its own that clash. To run it from the command palette, add a Launcher entry to `settings.luau`:
+
+```lua
+launcher = {
+    entries = {
+        { name = "Signpost: Update", kind = "command", command = "~/.local/bin/signpost-update",
+          shell = "zsh", terminal = "background" },
+    },
+},
+```
+
+Or add it in OmniWM's Launcher with Add › Command. Background runs show their output in Settings › Launcher, and `signpost-update` shows a notice when it's done.
+
+If you installed into a config folder other than `~/.config/omniwm`, set `OMNIWM_CONFIG_DIR` for `signpost-update` too.
+
 ## Settings file
 
 | Option | Default | What it does |

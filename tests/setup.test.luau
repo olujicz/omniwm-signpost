@@ -251,6 +251,17 @@ runTimers()
 check("no style option: widget keeps its own", not has("shell trigger signpost style"))
 check("no tint option: var cleared", has("shell unset signpost.tint"))
 
+-- The config half's version, and the update check switch, reach the widget.
+reset()
+fresh()({ settings = settings })
+runTimers()
+check("version: published", has("shell set signpost.configVersion " .. require("../config/signpost/version")))
+check("update check on: var cleared", has("shell unset signpost.updateCheck"))
+reset()
+fresh()({ settings = settings, updateCheck = false })
+runTimers()
+check("update check off: var set", has("shell set signpost.updateCheck off"))
+
 -- Column map switch reaches the widget.
 reset()
 fresh()({ settings = settings, columnMap = false })

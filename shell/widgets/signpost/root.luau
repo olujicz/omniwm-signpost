@@ -1,7 +1,7 @@
 --!nonstrict
 -- The Signpost island: puts its layers together (render) and takes its triggers (trigger).
 -- init.luau hands it OmniShell's globals; tests hand it fakes (tests/root.test.luau).
---   deps = { ui, omniwm, json }
+--   deps = { ui, omniwm, json, now? }  (now: Unix seconds for the update check; os.time when not given)
 
 local message = require("./message")
 local colors = require("./colors")
@@ -9,12 +9,14 @@ local context = require("./context")
 local noticelayer = require("./noticelayer")
 local overlaysModule = require("./overlays")
 local sheetlayer = require("./sheetlayer")
+local updates = require("./updates")
 
 return function(deps)
     local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
     local notices = noticelayer(deps)
     local overlays = overlaysModule(deps)
     local sheet = sheetlayer(deps)
+    local checker = updates.checker(deps, notices.present)
     local root = {}
 
     function root.trigger(ctx, event)
@@ -67,6 +69,8 @@ return function(deps)
         -- The style the widget keeps ("glass" or "solid"; the `style` trigger sets it).
         local style = context.saved(ctx, omniwm.store, "style")
         local C = colors.pick(ctx.data.vars, if colors.isStyle(style) then style else nil, ctx.data.appearance)
+        -- The update check and version match; `tag` goes in the cheat sheet's header.
+        local tag = checker.render(ctx)
         local island = ctx.data.island
         if not island then
             return ui.box{ w = 0, h = 0 }
@@ -78,7 +82,7 @@ return function(deps)
         if ctx.state.sheet then
             local top = (island.menuBar or 0)
             layers[#layers + 1] = ui.stack{ key = "sheetLayer", w = width, h = height - top, dy = top / 2, align = "center",
-                sheet.render(ctx, width, height - top, C) }
+                sheet.render(ctx, width, height - top, C, tag) }
         end
         local map = overlays.columnMap(ctx, island, C)
         if map then layers[#layers + 1] = map end
