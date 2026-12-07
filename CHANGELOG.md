@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- After a `git pull` in your checkout without `install.sh`, Signpost said a newer version was out, but "Signpost: Update" found nothing to do. The update check now compares with the version you have installed, and the update installs it.
+- `install.sh` refuses a checkout cloned where Signpost installs (such as `~/.config/omniwm/signpost`). It used to move the checkout into `.backups/` and then fail.
+- A meeting carried over a reload ends if its call window closed meanwhile. Before, the chip stayed and notices stayed paused.
+- The "is out" and "needs a reinstall" notices wait for a display you can see. Under a fullscreen app they used to show on a hidden island and never come back.
+- A bad meeting-chip or cheat-sheet payload logs why it couldn't be read, not "nil".
+
 ## 0.8.0 (2026-12-07)
 
 ### Added

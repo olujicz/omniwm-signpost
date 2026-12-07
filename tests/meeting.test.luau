@@ -57,6 +57,9 @@ check("restore: saved meeting", restored ~= nil and restored.id == "z1" and rest
 check("restore: no from", (meeting.restore({ id = "z1", chip = "{}" }) :: any).from == nil)
 check("restore: nothing or junk", meeting.restore(nil) == nil and meeting.restore({ id = 3, chip = "{}" }) == nil
     and meeting.restore("z1") == nil)
+check("restore: window still open", meeting.restore({ id = "z1", chip = "{}" }, { windows = { { id = "z1" } } }) ~= nil)
+check("restore: window closed", meeting.restore({ id = "z1", chip = "{}" }, { windows = { { id = "a1" } } }) == nil)
+check("restore: windows unknown, kept", meeting.restore({ id = "z1", chip = "{}" }, {}) ~= nil)
 
 if failures > 0 then
     error(failures .. " test(s) failed")

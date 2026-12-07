@@ -56,11 +56,12 @@ return function(deps)
             if value == "off" then
                 ctx.state.meeting = nil
             else
-                local ok, data = pcall(json.decode, value)
+                -- json.decode returns nil and the reason for bad JSON; pcall covers a decoder that throws.
+                local ok, data, err = pcall(json.decode, value)
                 if ok and type(data) == "table" then
                     ctx.state.meeting = data
                 else
-                    omniwm.log("signpost: meeting chip: " .. tostring(data))
+                    omniwm.log("signpost: meeting chip: " .. tostring(if ok then err or "not a JSON object" else data))
                 end
             end
         elseif event.name == "mode" then

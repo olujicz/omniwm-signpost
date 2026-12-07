@@ -67,10 +67,11 @@ function meeting.stop(e: any, id: string, from: string?): { bring.Dispatch }
     return { { "window", "move-to-workspace", id, from } }
 end
 
--- A meeting saved before a reload ({ id, from?, chip }), checked; nil when there's none or it
--- doesn't look right.
-function meeting.restore(saved: any): { id: string, from: string?, chip: string }?
+-- A meeting saved before a reload ({ id, from?, chip }), checked; nil when there's none, it
+-- doesn't look right, or `e` (a context that read "windows") no longer has its window.
+function meeting.restore(saved: any, e: any?): { id: string, from: string?, chip: string }?
     if type(saved) ~= "table" or type(saved.id) ~= "string" or type(saved.chip) ~= "string" then return nil end
+    if e and type(e.windows) == "table" and not bring.row(e, saved.id) then return nil end
     local from = if type(saved.from) == "string" then saved.from else nil
     return { id = saved.id, from = from, chip = saved.chip }
 end

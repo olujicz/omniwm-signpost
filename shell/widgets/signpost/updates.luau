@@ -85,25 +85,39 @@ function updates.tag(configVersion: string?, latest: string?): any
 end
 
 -- `deps` = { omniwm }. `present(ctx, notice)` shows a notice on that display if it is for it
--- (noticelayer.present).
+-- (noticelayer.present) and says whether it did.
 function updates.checker(deps, present)
     local omniwm = deps.omniwm
     local s = {
         ctxs = {}, -- the latest ctx of each display, to show a notice from a timer
-        mismatch = nil, -- the config version already warned about
+        logged = nil, -- the config version a mismatch was logged for
+        mismatch = nil, -- the config version a mismatch notice was shown for
         announced = nil, -- the newer version already looked at this session
+        pending = {}, -- notices waiting for their timer, by kind
     }
     local checker = {}
 
-    local function showAll(notice)
+    -- Shows `notice` on every display it is for whose island can be seen (a fullscreen app may
+    -- hide it). True when one showed it.
+    local function showAll(notice): boolean
+        local shown = false
         for _, c in s.ctxs do
-            present(c, notice)
+            local island = c.data and c.data.island
+            if island and island.visible ~= false and present(c, notice) then shown = true end
         end
+        return shown
     end
 
-    -- Not from inside render: a moment later, on whichever display it is for.
-    local function later(notice)
-        omniwm.after(1, function() showAll(notice) end)
+    -- Not from inside render: a moment later, on whichever display it is for. `done(shown)` then;
+    -- a notice no one could see is tried again on a later render.
+    local function later(kind: string, notice, done: (boolean) -> ())
+        if s.pending[kind] then return end
+        s.pending[kind] = true
+        local timer = omniwm.after(1, function()
+            s.pending[kind] = nil
+            done(showAll(notice))
+        end)
+        if not timer then s.pending[kind] = nil end
     end
 
     -- Called on every render: remembers the display, shows a notice once for a newer version and
@@ -115,20 +129,30 @@ function updates.checker(deps, present)
 
         local latest = updates.available(vars)
         if latest and s.announced ~= latest then
-            s.announced = latest
-            if omniwm.store.get(NOTIFIED) ~= latest then
-                omniwm.store.set(NOTIFIED, latest)
-                later(updates.updateNotice(latest))
+            if omniwm.store.get(NOTIFIED) == latest then
+                s.announced = latest
+            else
+                later("update", updates.updateNotice(latest), function(shown)
+                    if shown then
+                        s.announced = latest
+                        omniwm.store.set(NOTIFIED, latest)
+                    end
+                end)
             end
         end
 
         local configVersion = vars["signpost.configVersion"]
         if type(configVersion) ~= "string" or configVersion == "" then configVersion = nil end
         if configVersion and configVersion ~= VERSION and s.mismatch ~= configVersion then
-            s.mismatch = configVersion
-            omniwm.log("signpost: config " .. configVersion .. " and widget " .. VERSION
-                .. " differ; run install.sh again")
-            later(updates.mismatchNotice(configVersion))
+            if s.logged ~= configVersion then
+                s.logged = configVersion
+                omniwm.log("signpost: config " .. configVersion .. " and widget " .. VERSION
+                    .. " differ; run install.sh again")
+            end
+            local version = configVersion
+            later("mismatch", updates.mismatchNotice(version), function(shown)
+                if shown then s.mismatch = version end
+            end)
         end
         return updates.tag(configVersion, latest)
     end

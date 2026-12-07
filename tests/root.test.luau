@@ -443,6 +443,21 @@ check("alert: gone once its time is up", key(root.render(d3), "alert") == nil)
 root.trigger(d3, { name = "alert", value = '{"title":"x","url":"ftp://x"}' })
 check("alert: a bad one is logged", string.find(omniwm.logs[#omniwm.logs] or "", "alert", 1, true) ~= nil)
 
+-- Bad JSON: the log gives json.decode's reason (OmniShell's returns nil and the reason).
+omniwm = fake.omniwm()
+local quiet = { decode = function(_text: string): (any, string?) return nil, "bad JSON at 2" end }
+root = makeRoot({ ui = fake.ui, omniwm = omniwm, json = quiet })
+local badCtx = context("1")
+root.trigger(badCtx, { name = "meeting", value = "{x" })
+check("bad meeting JSON: reason logged", omniwm.logs[#omniwm.logs] == "signpost: meeting chip: bad JSON at 2",
+    omniwm.logs[#omniwm.logs])
+badCtx.data.vars = { ["signpost.sheet.1"] = "{x", ["signpost.sheet.count"] = "1",
+    ["signpost.sheet.version"] = cheatsheet.version("{x") }
+badCtx.state.sheet = true
+root.render(badCtx)
+check("bad sheet JSON: reason logged", omniwm.logs[#omniwm.logs] == "signpost: cheat-sheet data: bad JSON at 2",
+    omniwm.logs[#omniwm.logs])
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

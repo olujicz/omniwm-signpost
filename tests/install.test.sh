@@ -75,6 +75,13 @@ if run "$here"; then echo "FAIL checkout accepted"; fail=1; fi
 check "checkout: message" 'grep -q "inside this checkout" "$tmp/out"'
 check "checkout: sources kept" '[ -f "$here/shell/widgets/signpost/init.luau" ] && [ -f "$here/config/signpost/setup.luau" ]'
 
+# A checkout cloned where Signpost installs (<config>/signpost): refused, and left where it is.
+inner="$tmp/clone cfg"; mkdir -p "$inner/signpost"
+(cd "$here" && tar cf - --exclude .git --exclude docs/images .) | (cd "$inner/signpost" && tar xf -)
+if "$inner/signpost/install.sh" "$inner" >"$tmp/out" 2>&1; then echo "FAIL checkout at <config>/signpost accepted"; fail=1; fi
+check "checkout at <config>/signpost: message" 'grep -q "where Signpost installs" "$tmp/out"'
+check "checkout at <config>/signpost: left in place" '[ -f "$inner/signpost/install.sh" ] && [ ! -d "$inner/.backups" ]'
+
 # The island hint: a commented-out root doesn't count; single quotes do.
 printf -- "-- island = { root = \"signpost\" }\nreturn {}\n" > "$cfg/shell/shell.luau"
 run "$cfg"

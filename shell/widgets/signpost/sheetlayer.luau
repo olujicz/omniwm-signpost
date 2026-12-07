@@ -59,7 +59,8 @@ return function(deps)
         end
         if raw and state.rawKey ~= raw then
             state.stamp = stamp
-            local ok, data = pcall(json.decode, raw)
+            -- json.decode returns nil and the reason for bad JSON; pcall covers a decoder that throws.
+            local ok, data, err = pcall(json.decode, raw)
             if ok and type(data) == "table" then
                 state.rawKey = raw
                 local prefs = if type(data.prefs) == "table" then data.prefs else {}
@@ -69,7 +70,7 @@ return function(deps)
                 state.runs = prefs.runActions ~= false
                 state.filterKey = nil
             else
-                omniwm.log("signpost: cheat-sheet data: " .. tostring(data))
+                omniwm.log("signpost: cheat-sheet data: " .. tostring(if ok then err or "not a JSON object" else data))
             end
         end
         if not state.base then
