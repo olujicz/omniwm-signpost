@@ -119,5 +119,27 @@ c = context({ ["signpost.configVersion"] = VERSION })
 root.render(c)
 check("match: quiet", #omniwm.logs == 0 and #omniwm.timers == 0)
 
+-- A hidden island (a fullscreen app): nothing counts as shown, so the notice waits for a display
+-- that can be seen, and only then is kept.
+fresh()
+c = context({ ["signpost.updateAvailable"] = NEXT, ["signpost.configVersion"] = "0.0.1" })
+c.data.island.visible = false
+root.render(c)
+omniwm.fire()
+check("hidden: no notice", c.state.notice == nil)
+check("hidden: not kept as shown", omniwm.stored.updateNotified == nil)
+c.data.island.visible = true
+root.render(c)
+omniwm.fire()
+check("visible again: notice shown", c.state.notice ~= nil)
+check("visible again: kept", omniwm.stored.updateNotified == NEXT)
+root.render(c)
+omniwm.fire()
+check("mismatch: logged once while it waited", #omniwm.logs == 1, #omniwm.logs)
+local timersAfter = 0
+root.render(c)
+for _, t in omniwm.timers do if not t.cancelled and t.seconds == 1 then timersAfter += 1 end end
+check("both shown: no more tries", timersAfter == 0, timersAfter)
+
 if failures > 0 then error(failures .. " test(s) failed") end
 print("ok: updates")

@@ -59,6 +59,10 @@ main() {
     command -v git >/dev/null 2>&1 || here "needs git"
 
     old=$(cat "$src/VERSION")
+    # The version installed now: the checkout may have moved on since (a `git pull` there without
+    # install.sh), and then an install is due even with nothing new upstream.
+    installed=$(sed -n 's/^return "\(.*\)"$/\1/p' "$dir/signpost/version.luau" 2>/dev/null | head -n 1)
+    [ -n "$installed" ] || installed=$old
     git -C "$src" fetch --quiet --tags origin || stop "Can't check for Signpost updates" "the repository didn't answer" wifi.slash
     branch=$(git -C "$src" symbolic-ref --quiet --short HEAD) || here "$src is not on a branch"
     upstream=$(git -C "$src" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) \
@@ -67,25 +71,29 @@ main() {
     new=$(git -C "$src" show "$upstream:VERSION" 2>/dev/null || echo "$old")
 
     if [ "$check" = 1 ]; then
-        if [ "$behind" = 0 ]; then echo "Signpost $old is up to date"; else echo "Signpost $new is out (you have $old)"; fi
+        if [ "$behind" != 0 ]; then echo "Signpost $new is out (you have $installed)"
+        elif [ "$installed" != "$old" ]; then echo "Signpost $old is out (you have $installed)"
+        else echo "Signpost $installed is up to date"; fi
         exit 0
     fi
-    if [ "$behind" = 0 ]; then
+    if [ "$behind" = 0 ] && [ "$installed" = "$old" ]; then
         # Nothing to do: said here only, no notice.
-        echo "Signpost $old is up to date"
+        echo "Signpost $installed is up to date"
         exit 0
     fi
 
-    git -C "$src" merge --ff-only --quiet "$upstream" \
-        || here "$src has changes of its own (git status there)"
+    if [ "$behind" != 0 ]; then
+        git -C "$src" merge --ff-only --quiet "$upstream" \
+            || here "$src has changes of its own (git status there)"
+    fi
     if [ "$how" = link ]; then
         "$src/install.sh" --link "$dir" >/dev/null || fail "install.sh failed"
     else
         "$src/install.sh" "$dir" >/dev/null || fail "install.sh failed"
     fi
     new=$(cat "$src/VERSION")
-    echo "Signpost updated: $old → $new"
-    notify "Signpost updated to $new" --text "From $old · OmniWM reloads it now" --symbol checkmark.circle --accent green --seconds 6
+    echo "Signpost updated: $installed → $new"
+    notify "Signpost updated to $new" --text "From $installed · OmniWM reloads it now" --symbol checkmark.circle --accent green --seconds 6
 }
 
 main "$@"

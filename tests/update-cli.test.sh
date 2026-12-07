@@ -54,6 +54,19 @@ check "update: widget half" 'grep -q "9.9.9" "$tmp/cfg/shell/widgets/signpost/ve
 check "update: still a copy" '[ ! -L "$tmp/cfg/signpost" ]'
 check "update: notice" 'grep -q "Signpost updated to 9.9.9" "$tmp/notices"'
 
+# The checkout pulled by hand, without install.sh: nothing new upstream, yet an install is due.
+for f in VERSION config/signpost/version.luau shell/widgets/signpost/version.luau; do
+    sed -i.bak "s/9\.9\.9/9.9.11/" "$tmp/origin/$f" && rm "$tmp/origin/$f.bak"
+done
+g -C "$tmp/origin" commit -am "9.9.11"
+g -C "$tmp/src" pull --ff-only
+up --check
+check "pulled by hand: check names the installed version" 'grep -q "9.9.11 is out (you have 9.9.9)" "$tmp/out"'
+up
+check "pulled by hand: update installs" 'grep -q "9.9.9 → 9.9.11" "$tmp/out" && grep -q "9.9.11" "$tmp/cfg/signpost/version.luau"'
+up --check
+check "pulled by hand: then up to date" 'grep -q "9.9.11 is up to date" "$tmp/out"'
+
 # An install that fails, in the background: a red notice that says where the log is.
 printf '#!/bin/sh\nexit 1\n' > "$tmp/origin/install.sh"
 echo "9.9.10" > "$tmp/origin/VERSION"

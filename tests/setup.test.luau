@@ -43,8 +43,9 @@ local fake = {
     },
 }
 
-local function runTimers()
-    for _, t in timers do t() end
+-- `ctx`: what a timer that reads (windows, …) gets; the others ignore it.
+local function runTimers(ctx: any?)
+    for _, t in timers do t(ctx) end
 end
 
 local function has(prefix: string): boolean
@@ -501,6 +502,16 @@ check("reload: chip back", has("shell trigger signpost meeting {") and not has("
 commands["Signpost: Meeting Mode"](back)
 check("reload: call sent back", has("window move-to-workspace z1 5"))
 check("reload: meeting cleared", stored["signpost.meeting"] == nil)
+-- The call closed during the reload: no chip, nothing to send back, notices not paused.
+reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
+fresh()({ settings = settings })
+runTimers({ windows = { { id = "a1" } } })
+check("reload, call closed: chip off", has("shell trigger signpost meeting off") and not has("shell trigger signpost meeting {"))
+check("reload, call closed: meeting dropped", stored["signpost.meeting"] == nil)
+reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
+fresh()({ settings = settings })
+runTimers({ windows = { { id = "z1" } } })
+check("reload, call open: chip back", has("shell trigger signpost meeting {") and not has("shell trigger signpost meeting off"))
 reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
 fresh()({ settings = settings, meetingMode = false })
 runTimers()

@@ -29,6 +29,16 @@ backup="$dir/.backups/signpost-$stamp"
 case "$(cd "$dir" && pwd -P)/" in
     "$(cd "$here" && pwd -P)/"*) echo "signpost: $dir is inside this checkout; give your OmniWM config folder" >&2; exit 1 ;;
 esac
+# Nor may the checkout sit where Signpost installs (a clone at <config>/signpost): it would be
+# moved to .backups/ as a changed copy, and then there'd be nothing to install from.
+for rel in signpost shell/widgets/signpost shell/widgets/signpost-update; do
+    [ -d "$dir/$rel" ] && [ ! -L "$dir/$rel" ] || continue
+    case "$(cd "$here" && pwd -P)/" in
+        "$(cd "$dir/$rel" && pwd -P)/"*)
+            echo "signpost: this checkout is at $dir/$rel, where Signpost installs; clone it somewhere else, such as ~/Projects/omniwm-signpost" >&2
+            exit 1 ;;
+    esac
+done
 
 # A checksum of a folder's files; each install records it in .installed, so a later run can
 # tell an untouched copy (replace it) from one the user changed (back it up first).

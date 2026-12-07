@@ -86,15 +86,16 @@ return function(deps)
         layer.present(ctx, notice)
     end
 
-    -- Shows a checked notice (message.check) if it is for this display.
-    function layer.present(ctx, notice: message.Notice)
-        if not context.isTarget(ctx, message, notice.display) then return end
+    -- Shows a checked notice (message.check) if it is for this display; true when it did.
+    function layer.present(ctx, notice: message.Notice): boolean
+        if not context.isTarget(ctx, message, notice.display) then return false end
         local state = ctx.state
         layer.hide(ctx)
         state.seq = (state.seq or 0) + 1
         -- No timer, no way to take the notice down: skip it rather than leave it up.
-        if not arm(state, notice.seconds) then return end
+        if not arm(state, notice.seconds) then return false end
         state.notice = notice
+        return true
     end
 
     -- The close button, shown while the pointer is on the notice: a small round button on the

@@ -330,8 +330,9 @@ function core.make(wm: any): (options: any?) -> ()
         end
 
         -- Widget-only switches, and the meeting chip: a meeting from before a reload carries on
-        -- (its window still goes back when it ends), else no chip is left over.
-        wm.timer({ afterSeconds = 1 }, function()
+        -- (its window still goes back when it ends) while its window is open, else no chip is
+        -- left over. The windows are read for that: the call may have closed during the reload.
+        wm.timer({ afterSeconds = 1 }, function(ctx: any?)
             if opts.columnMap then
                 wm.dispatch("shell", "unset", "signpost.columnMap")
             else
@@ -365,7 +366,7 @@ function core.make(wm: any): (options: any?) -> ()
             else
                 wm.dispatch("shell", "unset", "signpost.tint")
             end
-            local saved = if opts.meetingMode then meeting.restore(wm.store.get(MEETING_KEY)) else nil
+            local saved = if opts.meetingMode then meeting.restore(wm.store.get(MEETING_KEY), ctx) else nil
             if saved then
                 inMeeting = { id = saved.id, from = saved.from }
                 wm.dispatch("shell", "trigger", WIDGET, "meeting", saved.chip)
@@ -373,7 +374,7 @@ function core.make(wm: any): (options: any?) -> ()
                 wm.store.set(MEETING_KEY, nil)
                 wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
             end
-        end)
+        end, { reads = { "windows" } })
 
         -- Without a tint of its own, Signpost follows macOS's Liquid Glass setting: read it at
         -- start, and again when System Settings loses focus (where it is changed) or after wake.
