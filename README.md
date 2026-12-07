@@ -149,7 +149,7 @@ signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle 
 ## Documentation
 
 - [Configuration](docs/configuration.md): every option, positions, keys, island components
-- [Your own notices](docs/notices.md): `signpost-notice`, `omniwmctl` triggers, recipes
+- [Your own notices](docs/notices.md): `signpost-notice`, `omniwmctl` triggers, alerts, recipes
 - [Troubleshooting](docs/troubleshooting.md): when something doesn't show or a key doesn't work
 - [Contributing](CONTRIBUTING.md): tests, screenshots, how the code is laid out
 - [Changelog](CHANGELOG.md)

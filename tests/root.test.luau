@@ -406,6 +406,43 @@ tree = key(root.render(c), "notice")
 check("glass hud: plain title, accent mark, on glass", (key(tree, "label") or {}).color == "foreground"
     and (key(tree, "mark") or {}).color == "green" and fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
 
+-- An alert: on every display, until answered; its button opens the URL and takes it off all.
+fresh()
+local d1, d2 = context("1"), context("2")
+local meeting = '{"title":"All-Hands","url":"https://meet.google.com/abc-defg-hij","button":"Join",'
+    .. '"start":1000,"until":4000}'
+for _, c in { d1, d2 } do
+    c.data.seconds = 900
+    root.trigger(c, { name = "alert", value = meeting })
+end
+check("alert: on the focused display", key(root.render(d1), "alert") ~= nil)
+check("alert: on another display too", key(root.render(d2), "alert") ~= nil)
+local lead = key(root.render(d1), "lead")
+check("alert: counts down", lead ~= nil and lead.text == "Starts in 2 min", lead and lead.text)
+omniwm.fire()
+check("alert: stays when its ticker fires", key(root.render(d1), "alert") ~= nil)
+local open = key(root.render(d1), "open")
+check("alert: has its button", open ~= nil and open.onClick ~= nil)
+if open then open.onClick(d1) end
+check("alert: button opens the URL", omniwm.opened[1] == "https://meet.google.com/abc-defg-hij", omniwm.opened[1])
+check("alert: button takes it off here", key(root.render(d1), "alert") == nil)
+check("alert: and asks the others to drop it", omniwm.ran[#omniwm.ran] == "shell trigger signpost alert off",
+    omniwm.ran[#omniwm.ran])
+root.trigger(d2, { name = "alert", value = "off" })
+check("alert: off takes it down", key(root.render(d2), "alert") == nil)
+
+fresh()
+local d3 = context("1")
+d3.data.seconds = 900
+root.trigger(d3, { name = "alert", value = '{"title":"No link"}' })
+check("alert: no URL, no button", key(root.render(d3), "open") == nil)
+check("alert: always a Dismiss", key(root.render(d3), "dismiss") ~= nil)
+root.trigger(d3, { name = "alert", value = meeting })
+d3.data.seconds = 4000
+check("alert: gone once its time is up", key(root.render(d3), "alert") == nil)
+root.trigger(d3, { name = "alert", value = '{"title":"x","url":"ftp://x"}' })
+check("alert: a bad one is logged", string.find(omniwm.logs[#omniwm.logs] or "", "alert", 1, true) ~= nil)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

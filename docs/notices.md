@@ -122,3 +122,31 @@ omniwmctl shell trigger signpost sheet open display:2     # open the sheet on on
 ```
 
 Get display ids and names from `omniwmctl query displays`.
+
+## Alerts
+
+An alert is for what must not be missed. It shows as a large card in the middle of every display, over a light dim, and stays until you answer it: its button, Dismiss, or `alert off`. Answering it on one display takes it off all of them.
+
+```sh
+omniwmctl shell trigger signpost alert '{"title":"All-Hands","detail":"15:00–15:45 · Google Meet",
+  "url":"https://meet.google.com/abc-defg-hij","button":"Join","symbol":"video.fill",
+  "start":1796652000,"until":1796654700}'
+omniwmctl shell trigger signpost alert off
+```
+
+The `alert` trigger takes a JSON object of at most 4 KB. Only `title` is required:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `title` | string | The large line |
+| `text` | string | The line above it, next to the symbol |
+| `detail` | string | A smaller line under that one |
+| `symbol` | string | An SF Symbol name, default `bell.fill` |
+| `accent` | string | `blue`, `amber`, `green`, `red`, `purple` or `gray` |
+| `url` | string | An `https://` link; the alert gets a button that opens it |
+| `button` | string | The button's label, default "Open" |
+| `start` | number | Unix seconds: "Starts in 3 min", "Starting now" or "Started 2 min ago" takes the place of `text` |
+| `until` | number | Unix seconds: the alert goes by itself then |
+| `display` | string | A display id or name; without one, every display |
+
+A new alert replaces the one that shows. The [Mullion](https://github.com/olujicz/omniwm-mullion) style's helper sends one a minute before each meeting with a call.
