@@ -9,6 +9,7 @@ local context = require("./context")
 local noticelayer = require("./noticelayer")
 local overlaysModule = require("./overlays")
 local sheetlayer = require("./sheetlayer")
+local alertlayer = require("./alertlayer")
 local updates = require("./updates")
 
 return function(deps)
@@ -16,6 +17,7 @@ return function(deps)
     local notices = noticelayer(deps)
     local overlays = overlaysModule(deps)
     local sheet = sheetlayer(deps)
+    local alerts = alertlayer(deps)
     local checker = updates.checker(deps, notices.present)
     local root = {}
 
@@ -43,6 +45,8 @@ return function(deps)
             else
                 omniwm.log("signpost: unknown style: " .. style)
             end
+        elseif event.name == "alert" then
+            alerts.trigger(ctx, event.value)
         elseif event.name == "hide" then
             notices.hide(ctx)
         elseif event.name == "sheet" then
@@ -92,6 +96,9 @@ return function(deps)
         local notice = notices.render(ctx, island, C,
             if chip then { h = overlays.CHIP_H, align = overlays.meetingPosition(ctx).align } else nil)
         if notice then layers[#layers + 1] = notice end
+        -- An alert sits above everything else.
+        local card = alerts.render(ctx, island, C)
+        if card then layers[#layers + 1] = card end
         return ui.stack(layers)
     end
 

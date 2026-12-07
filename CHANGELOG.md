@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Alerts: `omniwmctl shell trigger signpost alert '<json>'` shows a large card in the middle of every display, over a light dim, for what must not be missed, such as a meeting about to start. It stays until you click its button or Dismiss, `alert off` comes, or its `until` time passes. With a `url` it gets a button that opens it (`button` names it, say "Join"), and with a `start` time it counts down to it. See [Your own notices](docs/notices.md#alerts).
+
 ## 0.7.1 (2026-12-06)
 
 ### Changed

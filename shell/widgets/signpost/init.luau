@@ -10,6 +10,11 @@
 --   omniwmctl shell trigger signpost look <pill|glass|banner|chip|hud>   default look, kept across restarts
 --   omniwmctl shell trigger signpost style <glass|solid>   kept across restarts
 --   omniwmctl shell trigger signpost hide
+--   omniwmctl shell trigger signpost alert '<json>'  a large card in the middle of every display
+--                                               until answered; fields: title (required), text,
+--                                               detail, symbol, accent, url, button, start, until,
+--                                               display (alert.luau)
+--   omniwmctl shell trigger signpost alert off
 --   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau);
 --                                               click a row, or type and press Return, to run it
 --   omniwmctl shell trigger signpost mode <name>       keyboard mode (setup.luau sends it)
