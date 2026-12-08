@@ -20,7 +20,8 @@ All tests pass (`tests/run.sh`, 36 files, new ones included).
 ## Calls I made (change any of them)
 
 - Fully hidden, as you leaned towards (no slim edge while running).
-- In hover mode, hovering a chip opens its panel (click still works). Dwell 0.1 s, grace 0.35 s.
+- In hover mode the notch opens the strip and the first component's panel together; hovering
+  another chip switches panels (click still works). Dwell 0.1 s, grace 0.35 s.
 - No auto-start: when a phase ends, the notice tells you and the panel offers "Start break".
 - A focus session you skip doesn't count towards the long break.
 - A phase that ended over 10 minutes ago (Mac asleep) ends quietly, without a notice.
@@ -30,11 +31,12 @@ All tests pass (`tests/run.sh`, 36 files, new ones included).
 
 ## Not verified / left to do
 
-- **Not seen live.** I installed the branch on this Mac mini and OmniWM loaded it with no
-  errors, but the displays were asleep, so no screenshot or hover test. I put your live config
-  back exactly as it was afterwards. First thing to check: hover feel, slide motion, and that
-  the clear zone really takes the pointer (if it doesn't, raise `ZONE_FILL`'s alpha in
-  `shell/widgets/signpost/overlays.luau`).
+- **Seen live on the Mac mini** (no notch), after three fixes found there: component.luau must
+  `require("@self/…")`; a box moved by its own `dx` isn't drawn; the strip drawn over the zone
+  ended its hover under a still pointer, so the zone now sits on top and Signpost keeps its own
+  grace timer. Hover reveals strip and panel, a still pointer keeps them, leaving hides them.
+- Without a notch, the zone covers the middle 200 pt of the strip, so chips under it can't be
+  clicked; with one component that doesn't matter (its panel opens on hover).
 - Not tried on a notched MacBook display at all.
 - If the island is hidden (fullscreen app) on every display when a phase ends, that alert is
   dropped rather than shown later.
