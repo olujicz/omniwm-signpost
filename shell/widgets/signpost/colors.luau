@@ -60,6 +60,7 @@ export type Colors = {
     edge: string?, -- dark hairline around native glass pieces (glass style only)
     alert: string, -- the meeting chip's call dot
     accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
+    light: boolean, -- light mode (themed, macOS light): accents need their darker ink for text
     style: Style,
 }
 
@@ -217,6 +218,7 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
     end
     out.alert = if dark then "#ff453a" else "red"
     out.accents = if dark then nil else ACCENT_ROLES
+    out.light = not dark and appearance ~= "dark"
     out.style = s
     return (out :: any) :: Colors
 end
@@ -224,6 +226,87 @@ end
 colors.dark = colors.make("dark")
 colors.themed = colors.make(nil)
 colors.themedDark = colors.make(nil, nil, nil, "dark")
+
+-- Contrast --------------------------------------------------------------------------------
+-- The accents are fills (a badge, the alert's disc and button) and text (the solid style's
+-- titles, the alert's countdown). Light mode's system colors are bright: white on orange or
+-- green is about 2:1, and orange text on a white card no better. These pick a foreground for
+-- each accent fill and a darker ink for accent text in light mode, by WCAG contrast.
+
+-- The macOS light-mode system colors the accent roles (message.ACCENTS) show as.
+colors.LIGHT_ACCENTS = {
+    blue = "#007aff", amber = "#ff9500", green = "#34c759", red = "#ff3b30", purple = "#af52de", gray = "#8e8e93",
+} :: { [string]: string }
+
+colors.WHITE, colors.DARK_INK = "#ffffff", "#1c1c1e"
+colors.TEXT_CONTRAST, colors.GRAPHIC_CONTRAST = 4.5, 3
+
+local function linear(byte: number): number
+    local c = byte / 255
+    return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
+end
+
+-- The relative luminance of "#rrggbb" (alpha ignored), 0 to 1.
+function colors.luminance(hex: string): number
+    local r = tonumber(string.sub(hex, 2, 3), 16) or 0
+    local g = tonumber(string.sub(hex, 4, 5), 16) or 0
+    local b = tonumber(string.sub(hex, 6, 7), 16) or 0
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+end
+
+-- The WCAG contrast ratio of two hex colors, 1 to 21.
+function colors.contrast(a: string, b: string): number
+    local x, y = colors.luminance(a), colors.luminance(b)
+    if x < y then x, y = y, x end
+    return (x + 0.05) / (y + 0.05)
+end
+
+-- `hex` darkened step by step until white text on it (and it on white) reaches `ratio`.
+function colors.darkenFor(hex: string, ratio: number): string
+    local r = tonumber(string.sub(hex, 2, 3), 16) or 0
+    local g = tonumber(string.sub(hex, 4, 5), 16) or 0
+    local b = tonumber(string.sub(hex, 6, 7), 16) or 0
+    local out = string.sub(hex, 1, 7)
+    local k = 1
+    while colors.contrast(out, colors.WHITE) < ratio and k > 0 do
+        k -= 0.04
+        local f = math.max(k, 0)
+        out = string.format("#%02x%02x%02x", math.floor(r * f + 0.5), math.floor(g * f + 0.5), math.floor(b * f + 0.5))
+    end
+    return out
+end
+
+-- The hex color an accent (its `name`, or nil for a custom `hex`; a named accent's `hex` is its
+-- dark-mode value, message.ACCENTS) is drawn in with colors `c`.
+function colors.accentHex(c: Colors, name: string?, hex: string): string
+    if c.light and name and colors.LIGHT_ACCENTS[name] then return colors.LIGHT_ACCENTS[name] end
+    return hex
+end
+
+-- The symbol or text color on a fill of the accent: the dark ink where it reads well (light
+-- accents such as amber and green), else white.
+function colors.onAccentFor(c: Colors, name: string?, hex: string): string
+    local fill = colors.accentHex(c, name, hex)
+    if colors.contrast(colors.DARK_INK, fill) >= colors.TEXT_CONTRAST then return colors.DARK_INK end
+    if colors.contrast(colors.WHITE, fill) >= colors.GRAPHIC_CONTRAST then return colors.WHITE end
+    return colors.DARK_INK
+end
+
+-- A button in the accent with a text label: (fill, label). Where neither ink reads on the accent
+-- as text should (blue, red, purple in light mode), the fill darkens until white does.
+function colors.accentButton(c: Colors, name: string?, hex: string, drawn: string): (string, string)
+    local fill = colors.accentHex(c, name, hex)
+    local on = colors.onAccentFor(c, name, hex)
+    if colors.contrast(on, fill) >= colors.TEXT_CONTRAST then return drawn, on end
+    return colors.darkenFor(fill, colors.TEXT_CONTRAST), colors.WHITE
+end
+
+-- Text in the accent on the card's own surface: in light mode a darker ink of it, so it reads on
+-- a light card; `drawn` (the accent as drawn) otherwise.
+function colors.accentText(c: Colors, name: string?, hex: string, drawn: string): string
+    if not c.light then return drawn end
+    return colors.darkenFor(colors.accentHex(c, name, hex), colors.TEXT_CONTRAST)
+end
 
 -- The look liquid.luau takes: `fill` and `blur` for the piece, shadow and optics from the style.
 function colors.liquidLook(c: Colors, fill: string, blur: number?)

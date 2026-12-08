@@ -50,6 +50,13 @@ return function(deps)
         state.alertTimer = timer
     end
 
+    -- Whether the alert for this display.
+    local function here(ctx, a): boolean
+        local island = ctx.data.island
+        return not a.display or (island ~= nil and a.display == island.display)
+            or a.display == (ctx.data.bar and ctx.data.bar.monitorId)
+    end
+
     function layer.trigger(ctx, value: string?)
         local raw = value or ""
         if raw == "off" or raw == "" then
@@ -59,6 +66,11 @@ return function(deps)
         local a, err = alert.parse(raw, json.decode)
         if not a then
             omniwm.log("signpost: alert: " .. tostring(err))
+            return
+        end
+        -- One for another display (or one that isn't there): nothing to keep, or to tick for.
+        if not here(ctx, a) then
+            layer.hide(ctx)
             return
         end
         local state = ctx.state
@@ -72,6 +84,19 @@ return function(deps)
         if command then command() end
         layer.hide(next)
         omniwm.run(OFF)
+    end
+
+    -- Escape answers the alert as Dismiss does. True when there was one here to dismiss, so the
+    -- sheet under it (sheetlayer.luau) leaves the key alone: the alert comes first.
+    function layer.escape(ctx): boolean
+        local a = ctx.state.alert
+        if not a or alert.expired(a, ctx.data.seconds) or not here(ctx, a) then return false end
+        answer(ctx)
+        return true
+    end
+
+    local function onKey(next, e)
+        if e and e.key == "escape" then layer.escape(next) end
     end
 
     local function titleLines(ctx, title: string, inner: number): number
@@ -102,17 +127,18 @@ return function(deps)
             layer.hide(ctx)
             return nil
         end
-        if a.display and a.display ~= island.display and a.display ~= (ctx.data.bar and ctx.data.bar.monitorId) then
-            return nil
-        end
+        if not here(ctx, a) then return nil end
         local accent = (a.accentName and C.accents and C.accents[a.accentName]) or a.accent
+        -- What reads on the accent's disc, and the countdown's color (darker in light mode).
+        local onAccent = colors.onAccentFor(C, a.accentName, a.accent)
+        local ink = colors.accentText(C, a.accentName, a.accent, accent)
         local inner = WIDTH - 2 * PAD
         local lines = titleLines(ctx, a.title, inner)
         local lead = alert.lead(a, now)
 
         local heading = { key = "heading", gap = 3, center = false, grow = 1 }
         if lead ~= "" then
-            heading[#heading + 1] = ui.text{ key = "lead", text = lead, size = 24, weight = "bold", color = accent,
+            heading[#heading + 1] = ui.text{ key = "lead", text = lead, size = 24, weight = "bold", color = ink,
                 lines = 1, maxWidth = inner - MARK - 16 }
         end
         if a.detail ~= "" then
@@ -124,13 +150,14 @@ return function(deps)
             ui.box{ key = "space", grow = 1, h = 1, decorative = true } }
         if a.url then
             local url = a.url
-            buttons[#buttons + 1] = button("open", a.button, a.symbol, accent, C.onAccent, C,
+            local fill, label = colors.accentButton(C, a.accentName, a.accent, accent)
+            buttons[#buttons + 1] = button("open", a.button, a.symbol, fill, label, C,
                 function(next) answer(next, function() omniwm.open(url) end) end)
         end
         local content = { key = "body", w = WIDTH, gap = GAP, pad = PAD, center = false, radius = RADIUS,
             ui.row{ key = "top", w = inner, gap = 16,
                 ui.stack{ key = "mark", w = MARK, h = MARK, radius = MARK / 2, fill = accent,
-                    ui.symbol{ name = a.symbol, size = 24, weight = "semibold", color = C.onAccent } },
+                    ui.symbol{ name = a.symbol, size = 24, weight = "semibold", color = onAccent } },
                 ui.column(heading) },
             ui.text{ key = "title", text = a.title, size = TITLE, weight = "bold", color = C.text,
                 lines = 2, maxWidth = inner },
@@ -138,7 +165,9 @@ return function(deps)
         local height = 2 * PAD + MARK + 2 * GAP + lines * math.ceil(TITLE * 1.2) + BUTTON_H
 
         local motion = { response = 0.34, bounce = 0.22 }
+        -- Escape dismisses it, as the Dismiss button does.
         local outer = { key = "card" .. ctx.state.alertSeq, align = "center",
+            focusable = true, keys = { "escape" }, onKey = onKey,
             appear = { opacity = 0, scale = 0.9, animate = motion }, exit = { opacity = 0, scale = 0.96, animate = 0.15 } }
         local card
         if C.style.liquidBlur then

@@ -60,7 +60,9 @@ end
 
 function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice?, string?)
     if #raw > MAX_BYTES then return nil, "notice too large" end
-    local t, decodeErr = decode(raw)
+    -- json.decode returns nil and the reason for bad JSON; pcall covers a decoder that throws.
+    local ok, t, decodeErr = pcall(decode, raw)
+    if not ok then return nil, tostring(t) end
     if type(t) ~= "table" or t[1] ~= nil then
         return nil, decodeErr or "notice must be a JSON object"
     end
@@ -168,7 +170,7 @@ end
 -- Where a window notice goes: the part of the window on this display (local top-left points),
 -- between `top` (below the menu bar) and `bottom` (above the Dock), so a card at the rect's top
 -- or bottom edge clears both. Nil when a `cardH`-tall card plus `inset` wouldn't fit, or the
--- slice is less than half as wide as the card (`cardW`, about); the caller then shows it at the
+-- slice is less than half as wide as the card (`cardW`, looks.width); the caller then shows it at the
 -- top of the display. A slice narrower than the card widens around its centre, kept on the
 -- display, so the card is never cut off at the display's edge.
 function message.windowPlacement(win: { x: number, y: number, w: number, h: number }, width: number,

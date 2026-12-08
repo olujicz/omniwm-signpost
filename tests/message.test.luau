@@ -162,12 +162,38 @@ table.sort(configStyles)
 check("styles: same in the config half", sameList(configStyles, colors.STYLE_NAMES))
 local sized = 0
 for _, look in message.LOOKS do
-    check("looks: " .. look .. " has a size", looks.WIDTH[look] ~= nil and looks.HEIGHT[look] ~= nil)
+    check("looks: " .. look .. " has a size", looks.MAX_WIDTH[look] ~= nil and looks.HEIGHT[look] ~= nil)
 end
-for _ in looks.WIDTH do
+for _ in looks.MAX_WIDTH do
     sized += 1
 end
 check("looks: no size for an unknown look", sized == #message.LOOKS)
+
+-- A window notice is measured at the width its look really draws, so it is never cut off.
+local long = { title = "A rather long title for a notice", text = string.rep("words ", 20), detail = "and a detail",
+    symbol = "bell.fill", accent = "#0a84ff" }
+local function builtWidth(look: string, C): number
+    local fakeUI = setmetatable({}, { __index = function(_, kind)
+        return function(props) props.kind = kind; return props end
+    end })
+    local build, props = looks.build(look, long, { ui = fakeUI, raw = fakeUI, C = C })
+    return build(props).w
+end
+for _, look in { "pill", "glass", "banner" } do
+    local w = looks.width(look, colors.themed, long)
+    check("width: " .. look .. " as built", w == builtWidth(look, colors.themed), w)
+    check("width: " .. look .. " at most its widest", w <= looks.MAX_WIDTH[look], w)
+end
+check("width: a long pill is past 400", looks.width("pill", colors.themed, long) > 400)
+local solid = colors.make(nil, nil, "solid")
+for _, look in { "glass", "pill" } do
+    check("width: solid draws " .. look .. " as its banner", looks.width(look, solid, long) == looks.width("banner", solid, long))
+end
+check("width: solid banner is wide for long text", looks.width("banner", solid, long) > 300, looks.width("banner", solid, long))
+local edge = message.windowPlacement({ x = 1620, y = 100, w = 300, h = 600 }, 1920, 1080, 33, 44, 28,
+    looks.width("pill", colors.themed, long))
+check("width: wide card at the display's edge stays on it", edge ~= nil and edge.x + edge.w <= 1920
+    and edge.w >= looks.width("pill", colors.themed, long), edge and edge.x)
 
 if failures > 0 then
     error(failures .. " test(s) failed")

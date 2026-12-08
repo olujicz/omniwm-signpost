@@ -23,13 +23,18 @@ check("parse: plain", updates.parse("1.2.3") ~= nil and (updates.parse("1.2.3") 
 check("parse: v prefix", updates.parse("v10.0.1") ~= nil)
 check("parse: pre-release refused", updates.parse("1.2.3-beta") == nil)
 check("parse: junk refused", updates.parse("latest") == nil and updates.parse(nil) == nil)
-check("newer: minor", updates.newer("0.7.0", "0.6.9"))
-check("newer: numeric, not text", updates.newer("0.10.0", "0.9.0"))
-check("newer: same is not", not updates.newer("0.6.0", "v0.6.0"))
-check("newer: unreadable is not", not updates.newer("nope", "0.6.0"))
+check("same: with or without v", updates.same("0.6.0", "v0.6.0"))
+check("same: numbers, not text", updates.same("0.10.0", "0.10.00") and not updates.same("0.10.0", "0.1.0"))
+check("same: unreadable is not", not updates.same("nope", "nope"))
 check("available: newer", updates.available({ ["signpost.updateAvailable"] = NEXT }) == NEXT)
+-- Versions start over with tag releases (0.1.0 after 0.8.0): the config half publishes a version
+-- only when an update is due, so a lower one is shown too.
+check("available: lower, after a restart of the numbers", updates.available({ ["signpost.updateAvailable"] = "0.0.1" }) == "0.0.1")
+check("available: v prefix", updates.available({ ["signpost.updateAvailable"] = "v" .. NEXT }) == "v" .. NEXT)
 check("available: same or none", updates.available({ ["signpost.updateAvailable"] = VERSION }) == nil
-    and updates.available({}) == nil)
+    and updates.available({ ["signpost.updateAvailable"] = "v" .. VERSION }) == nil and updates.available({}) == nil)
+check("available: malformed", updates.available({ ["signpost.updateAvailable"] = "latest" }) == nil
+    and updates.available({ ["signpost.updateAvailable"] = "1.2.3-beta" }) == nil)
 
 -- The sheet's tag.
 check("tag: none", updates.tag(VERSION, nil) == nil)
@@ -140,6 +145,22 @@ local timersAfter = 0
 root.render(c)
 for _, t in omniwm.timers do if not t.cancelled and t.seconds == 1 then timersAfter += 1 end end
 check("both shown: no more tries", timersAfter == 0, timersAfter)
+
+-- A display that stops rendering (unplugged) is dropped: a notice isn't counted as shown there.
+fresh()
+local gone = context({ ["signpost.updateAvailable"] = NEXT })
+local other = context({ ["signpost.updateAvailable"] = NEXT })
+other.data.island.display = "DELL"
+other.data.island.navigation.workspace = "2"
+other.data.bar = { monitorId = "display:2", workspaces = { { id = "2" } } }
+root.render(gone)
+for _ = 1, updates.STALE_RENDERS + 1 do root.render(other) end
+omniwm.fire()
+check("gone display: no notice there", gone.state.notice == nil)
+check("gone display: not kept as shown", omniwm.stored.updateNotified == nil)
+root.render(gone)
+omniwm.fire()
+check("back again: notice shown", gone.state.notice ~= nil and omniwm.stored.updateNotified == NEXT)
 
 if failures > 0 then error(failures .. " test(s) failed") end
 print("ok: updates")

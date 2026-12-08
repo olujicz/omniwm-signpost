@@ -114,6 +114,49 @@ check("light mode: rim off, blur as given", colors.liquidLook(colors.themed, "x"
 check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")
 check("hex alpha keeps hex syntax", colors.alpha("#ffb340", "33") == "#ffb34033")
 
+-- Contrast: what reads on an accent fill, and accent text on a light card (WCAG ratios).
+local message = require("../shell/widgets/signpost/message")
+check("contrast: white on black is 21", math.abs(colors.contrast("#ffffff", "#000000") - 21) < 0.01)
+check("contrast: same is 1", colors.contrast("#ff9500", "#ff9500") == 1)
+check("contrast: white on light orange is poor", colors.contrast("#ffffff", colors.LIGHT_ACCENTS.amber) < 3)
+local sets = {
+    ["glass light"] = colors.themed, ["glass dark"] = colors.themedDark, ["always dark"] = colors.dark,
+    ["solid light"] = colors.make(nil, nil, "solid"), ["solid dark"] = colors.make(nil, nil, "solid", "dark"),
+}
+check("light mode is light", colors.themed.light and sets["solid light"].light and not colors.themedDark.light
+    and not colors.dark.light and not sets["solid dark"].light)
+-- Light surfaces the accent text sits on: white, and macOS's light window grey.
+local LIGHT_SURFACES = { "#ffffff", "#ececec" }
+local accents: { { name: string?, hex: string } } = {}
+for name, a in message.ACCENTS do table.insert(accents, { name = name, hex = a.hex }) end
+for _, hex in { "#ffcc00", "#00c7be", "#5856d6" } do table.insert(accents, { name = nil, hex = hex }) end
+for setName, C in sets do
+    for _, a in accents do
+        local label = setName .. " " .. (a.name or a.hex)
+        local fill = colors.accentHex(C, a.name, a.hex)
+        local on = colors.onAccentFor(C, a.name, a.hex)
+        check("on accent: symbol reads (" .. label .. ")", colors.contrast(on, fill) >= 3, colors.contrast(on, fill))
+        local drawn = if a.name and C.accents then C.accents[a.name] else a.hex
+        local buttonFill, buttonText = colors.accentButton(C, a.name, a.hex, drawn)
+        local fillHex = if buttonFill == drawn then fill else buttonFill
+        check("button: text reads (" .. label .. ")", colors.contrast(buttonText, fillHex) >= 4.5,
+            colors.contrast(buttonText, fillHex))
+        local ink = colors.accentText(C, a.name, a.hex, drawn)
+        if C.light then
+            for _, surface in LIGHT_SURFACES do
+                check("accent text reads on " .. surface .. " (" .. label .. ")", colors.contrast(ink, surface) >= 3,
+                    colors.contrast(ink, surface))
+            end
+        else
+            check("accent text: as drawn in dark mode (" .. label .. ")", ink == drawn)
+        end
+    end
+end
+check("light amber and green: dark symbol", colors.onAccentFor(colors.themed, "amber", message.ACCENTS.amber.hex) == colors.DARK_INK
+    and colors.onAccentFor(colors.themed, "green", message.ACCENTS.green.hex) == colors.DARK_INK)
+check("light blue: white symbol", colors.onAccentFor(colors.themed, "blue", message.ACCENTS.blue.hex) == colors.WHITE)
+check("darkenFor keeps a color that already reads", colors.darkenFor("#000000", 4.5) == "#000000")
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

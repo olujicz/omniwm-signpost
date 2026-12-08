@@ -23,6 +23,17 @@ return function(deps)
 
     local MAP_SECONDS = 1.3
 
+    -- Drops the runs' starts of workspaces not in `workspaces` (ctx.data.workspaces) but `keep`.
+    -- Without a workspace list it keeps them all.
+    local function pruneStarts(starts, workspaces, keep: string)
+        if not workspaces or #workspaces == 0 then return end
+        local live = { [keep] = true }
+        for _, w in workspaces do live[tostring(w.id)] = true end
+        for id in starts do
+            if not live[id] then starts[id] = nil end
+        end
+    end
+
     -- Shown for a moment when the focused column, the column count or the workspace changes; not
     -- for the first snapshot after loading. Only on the display that shows the focused workspace
     -- (island.focused is keyboard focus, held only while the sheet is open, so it can't tell). A
@@ -39,7 +50,11 @@ return function(deps)
         local ws = if nav then tostring(nav.workspace) else ""
         state.mapStarts = state.mapStarts or {}
         local m = columnmap.model(nav, ctx.data.visibleContainers, state.mapStarts[ws])
-        if m then state.mapStarts[ws] = m.first end
+        if m then
+            -- A new workspace: drop the ones that are gone, so the table doesn't grow for good.
+            if state.mapStarts[ws] == nil then pruneStarts(state.mapStarts, ctx.data.workspaces, ws) end
+            state.mapStarts[ws] = m.first
+        end
         local key = if m then m.key else ""
         if quiet then
             state.mapKey = key

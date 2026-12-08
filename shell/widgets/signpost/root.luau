@@ -16,8 +16,9 @@ return function(deps)
     local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
     local notices = noticelayer(deps)
     local overlays = overlaysModule(deps)
-    local sheet = sheetlayer(deps)
     local alerts = alertlayer(deps)
+    -- Escape answers an alert before it reaches the sheet under it.
+    local sheet = sheetlayer(deps, { escape = alerts.escape })
     local checker = updates.checker(deps, notices.present)
     local root = {}
 

@@ -65,6 +65,8 @@ piece(here).onHover(here, { phase = "began" })
 check("hover: close button", close(here) ~= nil and close(here).help == "Dismiss")
 omniwm.fire()
 check("hover: stays up past its time", key(root.render(here), "notice") ~= nil)
+piece(here).onHover(here, { phase = "changed" })
+check("hover: moving on the card is not leaving", #omniwm.timers == 0 and close(here) ~= nil, #omniwm.timers)
 piece(here).onHover(here, { phase = "ended" })
 check("hover: goes soon after", #omniwm.timers == 1 and omniwm.timers[1].seconds == 4, omniwm.timers[1] and omniwm.timers[1].seconds)
 check("hover: no close button after", close(here) == nil)
@@ -323,10 +325,12 @@ tree = root.render(c)
 row = marked(tree)
 check("series: hyper 2 goes to workspace 2", c.state.returnCommand == "switch-workspace 2" and row ~= nil,
     c.state.returnCommand)
--- Return (a typed newline) runs it and closes the sheet.
+-- Return (a typed newline) runs it and closes the sheet: the match for the query as typed, even
+-- when Return comes before the render that marks it.
 input = fake.find(tree, function(n) return n.kind == "input" end)
-input.onChange(c, { text = "hyper 2\n" })
-check("return: runs and closes", omniwm.ran[1] == "switch-workspace 2" and c.state.sheet == false, omniwm.ran[1])
+input.onChange(c, { text = "hyper 3" })
+input.onChange(c, { text = "hyper 3\n" })
+check("return: runs and closes", omniwm.ran[1] == "switch-workspace 3" and c.state.sheet == false, omniwm.ran[1])
 -- Nothing to search for: nothing marked, Return does nothing.
 root.trigger(c, { name = "sheet", value = "open" })
 input = fake.find(root.render(c), function(n) return n.kind == "input" end)
@@ -406,6 +410,32 @@ tree = key(root.render(c), "notice")
 check("glass hud: plain title, accent mark, on glass", (key(tree, "label") or {}).color == "foreground"
     and (key(tree, "mark") or {}).color == "green" and fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
 
+-- Light mode: accent text on the card is darker than the system color, and an amber badge's
+-- symbol is dark, so both read.
+local colorsModule = require("../shell/widgets/signpost/colors")
+fresh()
+local lightCtx = context("1")
+omniwm.stored.style = "solid"
+root.trigger(lightCtx, { name = "show", value = '{"title":"Low battery","accent":"amber","look":"banner"}' })
+local solidTitle = fake.find(key(root.render(lightCtx), "notice"), function(n) return n.text == "Low battery" end)
+check("light: solid title in a darker amber", solidTitle ~= nil and string.sub(solidTitle.color, 1, 1) == "#"
+    and colorsModule.contrast(solidTitle.color, "#ffffff") >= 3, solidTitle and solidTitle.color)
+omniwm.stored.style = nil
+fresh()
+lightCtx = context("1")
+root.trigger(lightCtx, { name = "show", value = '{"title":"x","accent":"amber","look":"glass","bundle":"com.apple.Safari"}' })
+local badge = key(key(root.render(lightCtx), "notice"), "badge")
+check("light: dark symbol on an amber badge", badge ~= nil and badge[1].color == colorsModule.DARK_INK, badge and badge[1].color)
+lightCtx.data.seconds = 900
+root.trigger(lightCtx, { name = "alert", value = '{"title":"Standup","accent":"amber","start":1000,"url":"https://x.test"}' })
+local lightAlert = root.render(lightCtx)
+local countdown = key(lightAlert, "lead")
+check("light: countdown reads on the card", countdown ~= nil and colorsModule.contrast(countdown.color, "#ffffff") >= 3,
+    countdown and countdown.color)
+local openButton = key(lightAlert, "open")
+local openLabel = openButton and key(openButton, "label")
+check("light: button label reads", openLabel ~= nil and openLabel.color == colorsModule.DARK_INK, openLabel and openLabel.color)
+
 -- An alert: on every display, until answered; its button opens the URL and takes it off all.
 fresh()
 local d1, d2 = context("1"), context("2")
@@ -443,6 +473,97 @@ check("alert: gone once its time is up", key(root.render(d3), "alert") == nil)
 root.trigger(d3, { name = "alert", value = '{"title":"x","url":"ftp://x"}' })
 check("alert: a bad one is logged", string.find(omniwm.logs[#omniwm.logs] or "", "alert", 1, true) ~= nil)
 
+-- Escape answers an alert, as Dismiss does; with the sheet open under it, the alert comes first.
+fresh()
+local esc = context("1")
+esc.data.seconds = 900
+root.trigger(esc, { name = "alert", value = '{"title":"Standup"}' })
+local escCard = fake.find(root.render(esc), function(n) return n.onKey ~= nil end)
+check("alert: takes Escape", escCard ~= nil and escCard.focusable == true and table.find(escCard.keys, "escape") ~= nil)
+escCard.onKey(esc, { key = "space" })
+check("alert: other keys leave it", esc.state.alert ~= nil)
+escCard.onKey(esc, { key = "escape" })
+check("alert: Escape dismisses it", esc.state.alert == nil and key(root.render(esc), "alert") == nil)
+check("alert: Escape takes it off the others", omniwm.ran[#omniwm.ran] == "shell trigger signpost alert off")
+root.trigger(esc, { name = "sheet", value = "open" })
+root.trigger(esc, { name = "alert", value = '{"title":"Standup"}' })
+local sheetNode = fake.find(key(root.render(esc), "sheetLayer"), function(n) return n.onKey ~= nil end)
+sheetNode.onKey(esc, { key = "escape" })
+check("alert over the sheet: Escape dismisses the alert", esc.state.alert == nil)
+check("alert over the sheet: the sheet stays", esc.state.sheet == true)
+local field = fake.find(key(root.render(esc), "sheetLayer"), function(n) return n.onCancel ~= nil end)
+root.trigger(esc, { name = "alert", value = '{"title":"Again"}' })
+field.onCancel(esc, {})
+check("alert over the sheet: the field's Esc dismisses the alert too", esc.state.alert == nil and esc.state.sheet == true)
+field.onCancel(esc, {})
+check("no alert: Escape closes the sheet", esc.state.sheet == false)
+root.trigger(esc, { name = "sheet", value = "open" })
+root.trigger(esc, { name = "alert", value = '{"title":"Elsewhere","display":"display:9"}' })
+sheetNode = fake.find(key(root.render(esc), "sheetLayer"), function(n) return n.onKey ~= nil end)
+sheetNode.onKey(esc, { key = "escape" })
+check("alert for another display: Escape closes the sheet", esc.state.sheet == false)
+
+-- A press outside the sheet closes it, unless another element of the island (a notice over it)
+-- takes the press.
+fresh()
+local outside = context("1")
+root.trigger(outside, { name = "sheet", value = "open" })
+local panelNode = fake.find(key(root.render(outside), "sheetLayer"), function(n) return n.onOutsidePress ~= nil end)
+panelNode.onOutsidePress(outside, { claimed = true })
+check("sheet: a claimed press outside keeps it", outside.state.sheet == true)
+panelNode.onOutsidePress(outside, { claimed = false })
+check("sheet: a press outside closes it", outside.state.sheet == false)
+
+-- A notice that fails to draw (here OmniShell refusing its glass) is logged and taken down; the
+-- rest of the island still draws.
+omniwm = fake.omniwm()
+local brittle = setmetatable({ glass = function() error("glass refused") end }, { __index = fake.ui })
+root = makeRoot({ ui = brittle, omniwm = omniwm, json = fake.json })
+local broken = context("1")
+root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass"}' })
+root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass","windowX":100,"windowY":100,"windowW":800,"windowH":600}' })
+local okRender, brokenTree = pcall(root.render, broken)
+check("broken notice: the island still renders", okRender and brokenTree ~= nil and key(brokenTree, "notice") == nil,
+    if okRender then nil else brokenTree)
+check("broken notice: logged", string.find(omniwm.logs[#omniwm.logs] or "", "glass refused", 1, true) ~= nil,
+    omniwm.logs[#omniwm.logs])
+check("broken notice: taken down", broken.state.notice == nil)
+root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass"}' })
+okRender = pcall(root.render, broken)
+check("broken notice at the top: the island still renders", okRender and broken.state.notice == nil)
+-- A decoder that throws is caught too.
+root = makeRoot({ ui = fake.ui, omniwm = omniwm, json = { decode = function() error("decoder broke") end } })
+local okShow = pcall(root.trigger, broken, { name = "show", value = '{"title":"Hi"}' })
+check("throwing decoder: logged, not raised", okShow and string.find(omniwm.logs[#omniwm.logs] or "", "decoder broke", 1, true) ~= nil,
+    omniwm.logs[#omniwm.logs])
+
+-- The column map keeps a run start per workspace only while the workspace is there.
+fresh()
+local mc = context("1")
+mc.data.visibleContainers = 2
+local cols = { { id = "a", column = 1 }, { id = "b", column = 2 }, { id = "c", column = 3 } }
+for _, ws in { "1", "2", "old", "3" } do
+    mc.data.island.navigation = { workspace = ws, layout = "niri", focused = "a", windows = cols }
+    if ws == "old" then
+        mc.data.workspaces = { { id = "1", focused = true }, { id = "2" }, { id = "old" } }
+    else
+        mc.data.workspaces = { { id = "1", focused = true }, { id = "2" }, { id = "3" } }
+    end
+    root.render(mc)
+end
+check("column map: a gone workspace's start is dropped", mc.state.mapStarts.old == nil and mc.state.mapStarts["1"] ~= nil
+    and mc.state.mapStarts["2"] ~= nil and mc.state.mapStarts["3"] ~= nil)
+
+-- An alert for a display that isn't this one: not kept, and no ticker for it.
+fresh()
+local elsewhere = context("1")
+elsewhere.data.seconds = 900
+root.trigger(elsewhere, { name = "alert", value = '{"title":"Far","display":"display:9"}' })
+check("alert for another display: not kept", elsewhere.state.alert == nil)
+check("alert for another display: no ticker", #omniwm.timers == 0, #omniwm.timers)
+root.trigger(elsewhere, { name = "alert", value = '{"title":"Here","display":"display:1"}' })
+check("alert for this display: kept", elsewhere.state.alert ~= nil and #omniwm.timers == 1)
+
 -- Bad JSON: the log gives json.decode's reason (OmniShell's returns nil and the reason).
 omniwm = fake.omniwm()
 local quiet = { decode = function(_text: string): (any, string?) return nil, "bad JSON at 2" end }
@@ -457,6 +578,10 @@ badCtx.state.sheet = true
 root.render(badCtx)
 check("bad sheet JSON: reason logged", omniwm.logs[#omniwm.logs] == "signpost: cheat-sheet data: bad JSON at 2",
     omniwm.logs[#omniwm.logs])
+local logged = #omniwm.logs
+root.render(badCtx)
+root.render(badCtx)
+check("bad sheet JSON: not decoded and logged again on every render", #omniwm.logs == logged, #omniwm.logs)
 
 if failures > 0 then
     error(failures .. " test(s) failed")

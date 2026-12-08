@@ -1,6 +1,6 @@
 --!nonstrict
--- A newer version, and the version match. The config half checks for updates (updatecheck.luau,
--- with `signpost-update --check`) and publishes a newer version in the shell var
+-- An update, and the version match. The config half checks for updates (updatecheck.luau,
+-- with `signpost-update --check`) and publishes the version to update to in the shell var
 -- signpost.updateAvailable; this widget shows a notice once for each such version, and the
 -- signpost-update bar widget shows a button. It also warns when the config half (which publishes
 -- signpost.configVersion) and this widget come from different versions.
@@ -17,8 +17,13 @@ updates.VERSION = VERSION
 -- The init.luau command that runs signpost-update (core.luau registers it, fromWidgets).
 updates.COMMAND = "Signpost: Update"
 
--- Key in omniwm.store: the newer version a notice was shown for.
+-- Key in omniwm.store: the update version a notice was shown for.
 local NOTIFIED = "updateNotified"
+
+-- A display that hasn't rendered while the others rendered this many times is taken as gone
+-- (unplugged, lid closed): its ctx is dropped, so a notice isn't "shown" where no one sees it. A
+-- display still there comes back with its next render.
+updates.STALE_RENDERS = 100
 
 -- Runs init.luau command `name` from a click. OmniWM 0.9 takes such a click only from a bar,
 -- popout or drawer, not from an island, and raises an error: then the click opens the command
@@ -37,20 +42,19 @@ function updates.parse(v: any): { number }?
     return { tonumber(a) :: number, tonumber(b) :: number, tonumber(c) :: number }
 end
 
--- Whether version `a` is newer than `b`. An unreadable one is never newer.
-function updates.newer(a: any, b: any): boolean
+-- Whether versions `a` and `b` are the same ("v" or not). An unreadable one is the same as none.
+function updates.same(a: any, b: any): boolean
     local x, y = updates.parse(a), updates.parse(b)
     if not x or not y then return false end
-    for i = 1, 3 do
-        if x[i] ~= y[i] then return x[i] > y[i] end
-    end
-    return false
+    return x[1] == y[1] and x[2] == y[2] and x[3] == y[3]
 end
 
--- The newer version the config half published, or nil.
+-- The version to update to that the config half published, or nil. The config half publishes
+-- it only when an update is due, and versions can start over (0.1.0 after 0.8.0), so any
+-- well-formed version other than this one counts, not only a higher one.
 function updates.available(vars: any): string?
     local v = vars and vars["signpost.updateAvailable"]
-    if updates.newer(v, VERSION) then return v end
+    if updates.parse(v) and not updates.same(v, VERSION) then return v end
     return nil
 end
 
@@ -90,9 +94,11 @@ function updates.checker(deps, present)
     local omniwm = deps.omniwm
     local s = {
         ctxs = {}, -- the latest ctx of each display, to show a notice from a timer
+        seen = {}, -- the render count at each display's latest render
+        renders = 0,
         logged = nil, -- the config version a mismatch was logged for
         mismatch = nil, -- the config version a mismatch notice was shown for
-        announced = nil, -- the newer version already looked at this session
+        announced = nil, -- the update version already looked at this session
         pending = {}, -- notices waiting for their timer, by kind
     }
     local checker = {}
@@ -120,12 +126,23 @@ function updates.checker(deps, present)
         if not timer then s.pending[kind] = nil end
     end
 
-    -- Called on every render: remembers the display, shows a notice once for a newer version and
+    -- Called on every render: remembers the display, shows a notice once for an update and
     -- for a version mismatch, and returns the sheet's tag (or nil).
     function checker.render(ctx): any
         local vars = ctx.data.vars or {}
         local island = ctx.data.island
-        if island then s.ctxs[tostring(island.display)] = ctx end
+        s.renders += 1
+        if island then
+            local display = tostring(island.display)
+            s.ctxs[display] = ctx
+            s.seen[display] = s.renders
+        end
+        for display, at in s.seen do
+            if s.renders - at > updates.STALE_RENDERS then
+                s.seen[display] = nil
+                s.ctxs[display] = nil
+            end
+        end
 
         local latest = updates.available(vars)
         if latest and s.announced ~= latest then
