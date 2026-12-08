@@ -58,4 +58,27 @@ function components.split(list: { Mount }, notched: boolean): ({ Mount }, { Moun
     return left, right
 end
 
+-- Hide until hover: setup{ componentsOnHover = true } sets shell var signpost.components to "hover".
+function components.onHover(vars: { [string]: string }?): boolean
+    return vars ~= nil and vars["signpost.components"] == "hover"
+end
+
+-- Where the pointer reveals hidden components: over the notch, else this wide in the top middle.
+components.ZONE_W = 200
+
+function components.zone(width: number, h: number, notch: { x: number, w: number, h: number }?): { x: number, w: number, h: number }
+    if notch then return { x = notch.x, w = notch.w, h = h } end
+    local w = math.min(components.ZONE_W, width)
+    return { x = math.floor((width - w) / 2), w = w, h = h }
+end
+
+-- Notes that the pointer entered (`inside`) or left the part `key` (the zone, a strip half, the
+-- panel) in `state.hoverIn`; true while it is on any of them.
+function components.track(state: { [string]: any }, key: string, inside: boolean): boolean
+    local set = state.hoverIn or {}
+    set[key] = if inside then true else nil
+    state.hoverIn = set
+    return next(set) ~= nil
+end
+
 return components

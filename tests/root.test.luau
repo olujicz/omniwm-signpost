@@ -270,6 +270,56 @@ panel = fake.find(root.render(c), function(n) return n.onOutsidePress ~= nil end
 panel.onOutsidePress(c, { claimed = false })
 check("components: press elsewhere closes", c.state.component == nil)
 
+check("components: shown at once without hover mode", key(root.render(c), "zone") == nil
+    and fake.find(root.render(c), function(n) return n.kind == "component" end) ~= nil)
+
+-- Hide until hover: only a clear zone over the notch until the pointer reaches it.
+fresh()
+c = context("1")
+c.data.vars["signpost.components"] = "hover"
+c.data.island.notch = { x = 860, w = 200, h = 32 }
+c.data.components = { { id = "tokyo", widget = "world-clock" }, { id = "pomo", widget = "pomodoro" } }
+c.data.catalog = { { widget = "world-clock", views = { "compact", "expanded" } },
+    { widget = "pomodoro", views = { "compact", "expanded" } } }
+local function chips(t) return fake.find(t, function(n) return n.kind == "component" end) end
+local function panelOf(t) return fake.find(t, function(n) return n.onOutsidePress ~= nil end) end
+tree = root.render(c)
+local zone = key(tree, "zone")
+check("hover: zone over the notch", zone ~= nil and zone.dx == 860 and zone.w == 200 and zone.h == 32, zone and zone.dx)
+check("hover: zone is clear, with a dwell", zone.fill == "#00000001" and zone.hoverDelay > 0 and zone.hoverGrace > 0)
+check("hover: no chips while hidden", chips(tree) == nil)
+zone.onHover(c, { phase = "began" })
+tree = root.render(c)
+check("hover: chips after the pointer reaches the notch", chips(tree) ~= nil and key(tree, "zone") ~= nil)
+local leftRow = key(tree, "componentsleft")
+check("hover: strip slides down", leftRow.appear.dy == -32 and leftRow.exit.dy == -32 and leftRow.onHover ~= nil)
+check("hover: no panel yet", panelOf(tree) == nil)
+local pomoChip = fake.find(tree, function(n) return n.kind == "component" and n.id == "pomo" end)
+-- Pointer from the notch onto a chip: the strip takes it before the zone's grace ends.
+key(tree, "componentsright").onHover(c, { phase = "began" })
+zone.onHover(c, { phase = "ended" })
+pomoChip.onHover(c, { phase = "began" })
+tree = root.render(c)
+panel = panelOf(tree)
+check("hover: a chip opens its panel", panel ~= nil and panel.id == "pomo" and panel.onHover ~= nil)
+-- Down into the panel, off the strip: still up.
+panel.onHover(c, { phase = "began" })
+key(tree, "componentsright").onHover(c, { phase = "ended" })
+check("hover: panel keeps it revealed", chips(root.render(c)) ~= nil and panelOf(root.render(c)) ~= nil)
+panel.onHover(c, { phase = "changed" })
+check("hover: moving inside changes nothing", c.state.revealed == true)
+panel.onHover(c, { phase = "ended" })
+tree = root.render(c)
+check("hover: pointer gone, all hidden", chips(tree) == nil and panelOf(tree) == nil and c.state.component == nil)
+-- No notch: the zone sits in the top middle.
+c.data.island.notch = nil
+zone = key(root.render(c), "zone")
+check("hover: no notch, middle zone", zone.w == 200 and zone.dx == 860 and zone.h == 24, zone.dx)
+-- Setting off again: everything shows at once.
+c.data.vars["signpost.components"] = nil
+tree = root.render(c)
+check("hover off: chips, no zone", chips(tree) ~= nil and key(tree, "zone") == nil)
+
 -- Look and style triggers: saved, and read from the store only once.
 fresh()
 c = context("1")

@@ -196,14 +196,43 @@ return function(deps)
         ctx.state.component = nil
     end
 
-    local function stripItems(list, h: number, side: string?, MOTION)
+    -- Hide until hover (components.onHover): the pointer on the notch reveals the strip; on a
+    -- chip it opens that chip's panel. Off all of them for HOVER_GRACE, everything goes back up.
+    local HOVER_DELAY = 0.1
+    local HOVER_GRACE = 0.35
+    -- Nearly clear, so the zone takes the pointer but shows nothing.
+    local ZONE_FILL = "#00000001"
+
+    local function hoverPart(key: string)
+        return function(next, event)
+            -- Only "began" and "ended" say where the pointer is.
+            if event.phase ~= "began" and event.phase ~= "ended" then return end
+            local inside = components.track(next.state, key, event.phase == "began")
+            next.state.revealed = inside or nil
+            if not inside then next.state.component = nil end
+        end
+    end
+
+    local function stripItems(list, h: number, side: string?, MOTION, hover: boolean)
         local row = { key = "components" .. (side or ""), h = h, gap = 10, pad = 12, radius = h / 2,
             fill = STRIP_FILL, align = if side == "left" then "topTrailing" elseif side == "right" then "topLeading" else "top",
             appear = { opacity = 0, scale = 0.96, animate = MOTION }, exit = { opacity = 0, animate = 0.14 } }
+        if hover then
+            -- Slides down out of the top edge, and back up.
+            row.appear = { opacity = 0, dy = -h, animate = MOTION }
+            row.exit = { opacity = 0, dy = -h, animate = 0.2 }
+            row.hoverGrace, row.onHover = HOVER_GRACE, hoverPart("strip" .. (side or ""))
+        end
         for _, m in list do
             local id = m.id
-            row[#row + 1] = ui.component{ key = id, id = id, view = m.compact, help = m.title,
+            local chip = { key = id, id = id, view = m.compact, help = m.title,
                 onClick = if m.expanded then function(next) toggleComponent(next, id) end else nil }
+            if hover and m.expanded then
+                chip.onHover = function(next, event)
+                    if event.phase == "began" then next.state.component = id end
+                end
+            end
+            row[#row + 1] = ui.component(chip)
         end
         return ui.row(row)
     end
@@ -221,16 +250,29 @@ return function(deps)
         local notch = island.notch
         local h = math.max(island.menuBar or 0, if notch then notch.h else 0, 24)
         local layer = { key = "components", w = width, h = height, align = "topLeading" }
+        local hover = components.onHover(ctx.data.vars)
+        if hover then
+            local zone = components.zone(width, h, notch)
+            layer[#layer + 1] = ui.stack{ key = "hoverZone", w = width, h = h, align = "topLeading",
+                ui.box{ key = "zone", w = zone.w, h = zone.h, dx = zone.x, fill = ZONE_FILL,
+                    hoverDelay = HOVER_DELAY, hoverGrace = HOVER_GRACE, onHover = hoverPart("zone") } }
+            if not ctx.state.revealed then
+                ctx.state.component = nil
+                return ui.stack(layer)
+            end
+        else
+            ctx.state.revealed, ctx.state.hoverIn = nil, nil
+        end
         local left, right = components.split(list, notch ~= nil)
         if notch then
             layer[#layer + 1] = ui.stack{ key = "left", w = notch.x, h = h, align = "topLeading",
-                stripItems(left, h, "left", MOTION) }
+                stripItems(left, h, "left", MOTION, hover) }
             if #right > 0 then
                 layer[#layer + 1] = ui.stack{ key = "right", w = math.max(0, width - notch.x - notch.w), h = h,
-                    dx = notch.x + notch.w, align = "topLeading", stripItems(right, h, "right", MOTION) }
+                    dx = notch.x + notch.w, align = "topLeading", stripItems(right, h, "right", MOTION, hover) }
             end
         else
-            layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "topLeading", stripItems(left, h, nil, MOTION) }
+            layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "topLeading", stripItems(left, h, nil, MOTION, hover) }
         end
         local open = ctx.state.component
         local shown = nil
@@ -245,7 +287,9 @@ return function(deps)
                     shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
                     appear = { opacity = 0, dy = -12, scale = 0.95, animate = MOTION },
                     exit = { opacity = 0, dy = -8, animate = 0.16 },
-                    onOutsidePress = closeComponent }, C.style.blur, ui.stack) }
+                    onOutsidePress = closeComponent,
+                    hoverGrace = if hover then HOVER_GRACE else nil,
+                    onHover = if hover then hoverPart("panel") else nil }, C.style.blur, ui.stack) }
         else
             ctx.state.component = nil
         end
