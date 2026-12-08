@@ -27,6 +27,7 @@ function core.positionVar(p: { at: string, x: number, y: number }): string
 end
 local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars the last publish set
 local MEETING_KEY = "signpost.meeting" -- the meeting in progress ({ id, from?, chip }), kept across reloads
+local ELSEWHERE_KEY = "signpost.lastElsewhere" -- the bring key's window, kept across reloads
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
 local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
 local SETTINGS_APP = "com.apple.systempreferences"
@@ -51,8 +52,6 @@ function core.make(wm: any): (options: any?) -> ()
 
     -- The call window while meeting mode is on, and where it came from.
     local inMeeting: { id: string, from: string? }? = nil
-    -- The last window that opened out of sight, for the bring key.
-    local lastElsewhere: string? = nil
 
     local function run(dispatches: { { string } })
         for _, d in dispatches do
@@ -192,7 +191,7 @@ function core.make(wm: any): (options: any?) -> ()
             if not e.id then return end
             overrides[e.id] = nil
             known[e.id] = nil
-            if lastElsewhere == e.id then lastElsewhere = nil end
+            if opts.bringHere and wm.store.get(ELSEWHERE_KEY) == e.id then wm.store.set(ELSEWHERE_KEY, nil) end
             if inMeeting and inMeeting.id == e.id then
                 -- The call ended by closing its window: nothing to send back.
                 inMeeting = nil
@@ -214,7 +213,7 @@ function core.make(wm: any): (options: any?) -> ()
                 if not started then return end
                 local notice = notices.openedElsewhere(e, settings, bringBinding)
                 if not notice then return end
-                if opts.bringHere then lastElsewhere = e.id end
+                if opts.bringHere then wm.store.set(ELSEWHERE_KEY, e.id) end
                 if tellElsewhere and not inMeeting then
                     wm.dispatch("shell", "trigger", WIDGET, "show", notice)
                 end
@@ -283,14 +282,17 @@ function core.make(wm: any): (options: any?) -> ()
         end
         if opts.bringHere then
             local function bringIt(ctx: any)
+                local saved = wm.store.get(ELSEWHERE_KEY)
+                local lastElsewhere: string? = if type(saved) == "string" then saved else nil
                 local plan, reason = bring.plan(ctx, lastElsewhere)
                 if not plan then
                     say("Nothing to bring", bring.why(reason, lastElsewhere), ctx)
-                    -- "No focused workspace" passes (a workspace switch); keep the window for then.
-                    if reason ~= "no workspace" then lastElsewhere = nil end
+                    -- "No focused workspace" passes (a workspace switch), and a minimized or
+                    -- hidden window can come back; keep the window for then.
+                    if reason ~= "no workspace" and reason ~= "hidden" then wm.store.set(ELSEWHERE_KEY, nil) end
                     return
                 end
-                lastElsewhere = nil
+                wm.store.set(ELSEWHERE_KEY, nil)
                 run(plan)
             end
             actions["signpost.bring"] = bringIt

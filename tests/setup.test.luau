@@ -548,6 +548,32 @@ local afterFirst = #shown()
 upd({ id = "w1", windows = { { id = "w1", app = "Finder" }, { id = "w2", app = "Notes" } }, workspaces = {} })
 check("reload: un-toggle known as your own", #shown() == afterFirst, #shown())
 
+-- The bring key's window survives a reload (omniwm.store).
+reset()
+fresh()({ settings = settings })
+runTimers()
+handlers["window.open"](opened(false))
+check("bring memory: saved", stored["signpost.lastElsewhere"] == "n1", stored["signpost.lastElsewhere"])
+reset(stored)
+fresh()({ settings = settings })
+keyed["Control+Option+Command+G"](here)
+check("bring memory: brings after a reload", has("window summon-right n1"))
+check("bring memory: used up", stored["signpost.lastElsewhere"] == nil)
+-- A minimized window isn't brought, and is kept for when it's back; a closed one is forgotten.
+reset()
+fresh()({ settings = settings })
+runTimers()
+handlers["window.open"](opened(false))
+local minimizedHere = table.clone(here)
+minimizedHere.windows = { { id = "n1", app = "Slack", workspace = "3", minimized = true }, here.windows[2] }
+keyed["Control+Option+Command+G"](minimizedHere)
+said = shown()
+check("bring minimized: not brought, says so", not has("window summon-right n1")
+    and string.find(said[#said] or "", "minimized", 1, true) ~= nil, said[#said])
+check("bring minimized: kept", stored["signpost.lastElsewhere"] == "n1")
+handlers["window.close"]({ id = "n1" })
+check("bring: closed window forgotten", stored["signpost.lastElsewhere"] == nil)
+
 -- A partial Spotlight index doesn't hide installed apps: what mdfind misses gets a look in the
 -- app folders, and when that can't tell either, every app stays on the sheet.
 local appSettings = { workspaces = { { name = "1" } }, appRules = {
