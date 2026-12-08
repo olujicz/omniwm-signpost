@@ -209,6 +209,17 @@ end
 check("update: started, quiet", not said("Can't update Signpost"))
 launched.fn({ status = "exited", code = 127 })
 check("update: didn't start, notice", said("Can't update Signpost") and has("log signpost: couldn't start signpost-update"))
+-- One launch at a time: a second request while the first runs starts nothing.
+reset()
+fresh()({ settings = settings, updateCheck = false })
+updateCmd = commands["Signpost: Update"]
+updateCmd({})
+updateCmd({})
+check("update: not launched twice while running", #launches == 1, #launches)
+check("update: second request logged", has("log signpost: signpost-update is already starting"))
+launches[1].fn({ status = "exited", code = 0 })
+updateCmd({})
+check("update: launched again once the first is done", #launches == 2, #launches)
 
 reset()
 fresh()({ settings = settings })

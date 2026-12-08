@@ -244,9 +244,17 @@ function core.make(wm: any): (options: any?) -> ()
         end
 
         -- The update, from the palette or a click on the widget's update notice (fromWidgets).
-        -- signpost-update shows its own notices; only a launch that fails is told here.
+        -- signpost-update shows its own notices; only a launch that fails is told here. A second
+        -- request while the first is still starting is dropped (a double click on the notice).
+        local updating = false
         wm.command(core.UPDATE_COMMAND, function()
+            if updating then
+                wm.log("signpost: signpost-update is already starting; not launching it twice")
+                return
+            end
+            updating = true
             wm.launch(core.UPDATE_ARGV, function(result: any)
+                updating = false
                 if result.status ~= "exited" or result.code ~= 0 then
                     wm.log("signpost: couldn't start signpost-update: " .. tostring(result.error or result.code))
                     wm.dispatch("shell", "trigger", WIDGET, "show", notices.encode({
