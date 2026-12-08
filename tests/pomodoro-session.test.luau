@@ -102,6 +102,100 @@ eq("load: paused with too much left", session.load({ phase = "short", status = "
 eq("load: done", session.load({ phase = "focus", status = "done", length = 1500, endedAt = T, round = 1, serial = 5 }, o).endedAt, T)
 local idle = session.load({ phase = "focus", status = "idle", length = 60, round = 0, serial = 3 }, session.options({ focus = 50 }))
 eq("load: idle takes the current length", idle.length, 3000)
+local idleExtra = session.load({ phase = "focus", status = "idle", length = 1800, extra = 300, round = 0, serial = 3 }, o)
+eq("load: idle keeps valid extra", idleExtra.extra, 300)
+eq("load: idle remaining includes extra", session.remaining(idleExtra, o, T), 1800)
+
+-- Phase switcher: jumps directly to another phase, no-op on the already-active phase.
+local toLong = session.setPhase(s, "long", o)
+eq("setPhase: jumps to long idle", toLong.phase .. " " .. toLong.status, "long idle")
+eq("setPhase: keeps round and serial", toLong.round .. " " .. toLong.serial, "0 1")
+eq("setPhase: active phase is a no-op while running", session.setPhase(s, "focus", o), s)
+
+-- Extend (+1m / +5m): idle, running, paused, done, capped at MAX_SECONDS.
+local extIdle = session.extend(r, 300, o, T)
+eq("extend idle: remaining", session.remaining(extIdle, o, T), 1800)
+eq("extend idle: follows option change too", session.remaining(extIdle, session.options({ focus = 30 }), T), 2100)
+local extStarted = session.start(extIdle, o, T)
+eq("extend idle -> start: uses extended length", extStarted.length, 1800)
+eq("extend idle -> start: clears extra", extStarted.extra, nil)
+
+local extRun = session.extend(s, 60, o, T + 100)
+eq("extend running: deadline moved", extRun.deadline, T + 1560)
+eq("extend running: length grew", extRun.length, 1560)
+eq("extend running: remaining", session.remaining(extRun, o, T + 100), 1460)
+
+local extPause = session.extend(p, 300, o, T + 500)
+eq("extend paused: remaining", extPause.remaining, 1700)
+eq("extend paused: length", extPause.length, 1800)
+
+local extDone = session.extend(d, 300, o, T + 6410)
+eq("extend done: running again", extDone.status, "running")
+eq("extend done: deadline from now", extDone.deadline, T + 6710)
+eq("extend done: undoes focus round", extDone.round, 0)
+eq("extend done: bumps serial for new alert", extDone.serial, d.serial + 1)
+eq("extend done -> finish: round counted once", session.tick(extDone, T + 6710).round, 1)
+
+local capped = session.extend(r, 999999, o, T)
+eq("extend: capped at MAX_SECONDS", session.remaining(capped, o, T), session.MAX_SECONDS)
+
+-- Fraction: 1 idle, drains while running, holds paused, 0 done.
+eq("fraction: idle", session.fraction(r, o, T), 1)
+eq("fraction: halfway running", session.fraction(s, o, T + 750), 0.5)
+eq("fraction: done", session.fraction(d, o, T + 7000), 0)
+
+-- Dots: progress through the cycle toward a long break.
+local d0 = session.dots(r, o)
+eq("dots: focus 1 idle", d0.done .. "/" .. d0.total .. ":" .. tostring(d0.active), "0/2:1")
+local d1 = session.dots(d, o)
+eq("dots: focus 1 done", d1.done .. "/" .. d1.total .. ":" .. tostring(d1.active), "1/2:nil")
+local db = session.dots(b, o)
+eq("dots: short break", db.done .. "/" .. db.total .. ":" .. tostring(db.active), "1/2:nil")
+local df2 = session.dots(f2, o)
+eq("dots: final focus done fills all", df2.done .. "/" .. df2.total .. ":" .. tostring(df2.active), "2/2:nil")
+local dlb = session.dots(lb, o)
+eq("dots: long break fills all", dlb.done .. "/" .. dlb.total .. ":" .. tostring(dlb.active), "2/2:nil")
+
+-- Full-screen overlay signaling & skipToFocus.
+eq("overlay: idle focus hidden", session.showsOverlay(r, T), false)
+eq("overlay: running focus hidden", session.showsOverlay(s, T), false)
+eq("overlay: focus done shows", session.showsOverlay(d, T + 6401), true)
+eq("overlay: stale focus done hidden", session.showsOverlay(d, T + 6400 + session.STALE), false)
+eq("overlay: running short break shows", session.showsOverlay(b, T + 7010), true)
+eq("overlay: paused short break shows", session.showsOverlay(session.pause(b, T + 7050), T + 7100), true)
+eq("overlay: break done shows", session.showsOverlay(bd, T + 7301), true)
+eq("overlay: activity requests overlay view", a.views and a.views[1], "overlay")
+local skippedFromFocusDone = session.skipToFocus(d, o)
+eq("skipToFocus: from focus done -> idle focus", skippedFromFocusDone.phase .. " " .. skippedFromFocusDone.status, "focus idle")
+local skippedFromLongDone = session.skipToFocus(f2, o)
+eq("skipToFocus: from final focus done -> idle focus round 0", skippedFromLongDone.phase .. " " .. skippedFromLongDone.round, "focus 0")
+local skippedFromBreak = session.skipToFocus(b, o)
+eq("skipToFocus: from running break -> idle focus", skippedFromBreak.phase .. " " .. skippedFromBreak.status, "focus idle")
+
+-- Strikes and owed break time (session.judge), kept through load and reset.
+do
+    local so = session.options(nil)
+    local t = 5000000
+    local f = session.tick(session.start(session.new(so), so, t), t + 1500) -- focus done, break due
+    local skipped = session.judge(f, session.skipToFocus(f, so), so, t + 1500)
+    eq("judge: skip due break strikes", skipped.strikes, 1)
+    eq("judge: skip due break owes it", skipped.owed, 300)
+    local put = session.judge(f, session.extend(f, 120, so, t + 1500), so, t + 1500)
+    eq("judge: postpone strikes", put.strikes, 1)
+    eq("judge: postpone owes nothing", put.owed, nil)
+    local b = session.start(session.advance(skipped, so), so, t + 2000)
+    eq("start: owed in the break", b.length, 600)
+    eq("start: owed used up", b.owed, nil)
+    local early = session.judge(b, session.skipToFocus(b, so), so, t + 2100)
+    eq("judge: end early owes what is left", early.owed, 500)
+    eq("judge: end early strikes again", early.strikes, 2)
+    local fine = session.judge(f, session.advance(f, so), so, t + 1500)
+    eq("judge: going to the break is fine", fine.strikes, nil)
+    eq("load: keeps strikes and owed", session.load(early, so).strikes .. " " .. session.load(early, so).owed, "2 500")
+    eq("reset: keeps strikes", session.reset(early, so).strikes, 2)
+    local kept = session.tick(b, t + 2600)
+    eq("tick: a kept break takes a strike off", kept.strikes, nil)
+end
 
 if failures > 0 then
     error(failures .. " failure(s) in pomodoro-session")

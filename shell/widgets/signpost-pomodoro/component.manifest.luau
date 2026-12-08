@@ -4,7 +4,7 @@
 return {
     title = "Pomodoro",
     icon = "timer",
-    views = { "compact", "expanded" },
+    views = { "compact", "expanded", "overlay" },
     options = {
         focus = {
             type = "number",
@@ -37,6 +37,18 @@ return {
             min = 1,
             max = 12,
             step = 1,
+        },
+        breakTone = {
+            type = "choice",
+            title = "Break messages",
+            default = "gentle",
+            choices = { "gentle", "firm" },
+        },
+        discipline = {
+            type = "choice",
+            title = "Skipped breaks",
+            default = "escalating",
+            choices = { "escalating", "strict", "off" },
         },
     },
 }
