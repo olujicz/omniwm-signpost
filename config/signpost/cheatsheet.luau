@@ -173,7 +173,7 @@ end
 
 -- Only well-typed prefs reach the widget: hide = {id}, labels = {id = text}, and booleans.
 function cheatsheet.prefs(raw: any): Prefs
-    local out: Prefs = { hide = {}, labels = {}, showWorkspaces = true, showFloating = true, followMode = true, followLayout = true,
+    local out: Prefs = { hide = {}, labels = json.object({}), showWorkspaces = true, showFloating = true, followMode = true, followLayout = true,
         runActions = true }
     if type(raw) ~= "table" then return out end
     for _, id in (if type(raw.hide) == "table" then raw.hide else {}) do

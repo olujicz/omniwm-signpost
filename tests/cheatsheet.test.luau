@@ -92,7 +92,7 @@ m = cheatsheet.model({ appRules = {
 check("listsEachFloatingAppOnce", same(m.floating, { "a" }))
 
 local p = cheatsheet.payload({ hotkeys = { { binding = "Hyper+S", id = "a" } } })
-check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"},{"binding":"Option+Command+Z","id":"undo"},{"binding":"Option+Shift+Command+Z","id":"redo"}],"hyper":"Control+Option+Command","modeKeys":[],"prefs":{"followLayout":true,"followMode":true,"hide":[],"labels":[],"runActions":true,"showFloating":true,"showWorkspaces":true},"switcher":[],"workspaces":[]}', p)
+check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"},{"binding":"Option+Command+Z","id":"undo"},{"binding":"Option+Shift+Command+Z","id":"redo"}],"hyper":"Control+Option+Command","modeKeys":[],"prefs":{"followLayout":true,"followMode":true,"hide":[],"labels":{},"runActions":true,"showFloating":true,"showWorkspaces":true},"switcher":[],"workspaces":[]}', p)
 
 -- Float rules (TileCue's floatRules): only a rule that floats every window, and isn't contested by
 -- another layout for the same app, lists the app as always floating.
