@@ -470,6 +470,12 @@ function core.make(wm: any): (options: any?) -> ()
             else
                 wm.dispatch("shell", "set", "signpost.columnMap", "off")
             end
+            -- Island components hidden until the pointer reaches the notch (overlays.luau).
+            if opts.componentsOnHover then
+                wm.dispatch("shell", "set", "signpost.components", "hover")
+            else
+                wm.dispatch("shell", "unset", "signpost.components")
+            end
             if opts.noticePosition == "top" then
                 wm.dispatch("shell", "set", "signpost.noticePosition", "top")
             else

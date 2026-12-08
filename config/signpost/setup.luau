@@ -31,6 +31,8 @@
 --   labels         id -> what the sheet calls it, e.g. { ["toggleOverview"] = "Overview" }
 --   showWorkspaces show the Workspaces card (default true)
 --   showFloating   show the "Always floating" apps (default true)
+--   componentsOnHover  island components stay hidden until the pointer is on the notch (or the
+--                  top middle of a display without one); they slide back up when it leaves (default false)
 --   updateCheck    once a day, ask the checkout Signpost came from whether a newer version is
 --                  out (git fetch); a notice once for each, and the signpost-update bar button (default true)
 
