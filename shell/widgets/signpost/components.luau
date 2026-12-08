@@ -81,4 +81,9 @@ function components.track(state: { [string]: any }, key: string, inside: boolean
     return next(set) ~= nil
 end
 
+-- True while the pointer is on any part (components.track).
+function components.inside(state: { [string]: any }): boolean
+    return state.hoverIn ~= nil and next(state.hoverIn) ~= nil
+end
+
 return components

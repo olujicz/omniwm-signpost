@@ -285,15 +285,20 @@ local function chips(t) return fake.find(t, function(n) return n.kind == "compon
 local function panelOf(t) return fake.find(t, function(n) return n.onOutsidePress ~= nil end) end
 tree = root.render(c)
 local zone = key(tree, "zone")
-check("hover: zone over the notch", zone ~= nil and zone.dx == 860 and zone.w == 200 and zone.h == 32, zone and zone.dx)
+-- The offset is on the wrapper: OmniShell doesn't draw a box moved by its own dx in a wider stack.
+check("hover: zone over the notch", zone ~= nil and key(tree, "hoverZone").dx == 860 and zone.w == 200 and zone.h == 32
+    and key(tree, "hoverZone").w == 200, key(tree, "hoverZone").dx)
 check("hover: zone is clear, with a dwell", zone.fill == "#00000001" and zone.hoverDelay > 0 and zone.hoverGrace > 0)
 check("hover: no chips while hidden", chips(tree) == nil)
 zone.onHover(c, { phase = "began" })
 tree = root.render(c)
 check("hover: chips after the pointer reaches the notch", chips(tree) ~= nil and key(tree, "zone") ~= nil)
+-- The zone is drawn last, so the strip never covers it and a still pointer keeps it up.
+local layerKids = key(tree, "components")
+check("hover: zone on top", layerKids[#layerKids].key == "hoverZone" or (layerKids[#layerKids].key == "panel" and layerKids[#layerKids - 1].key == "hoverZone"))
 local leftRow = key(tree, "componentsleft")
 check("hover: strip slides down", leftRow.appear.dy == -32 and leftRow.exit.dy == -32 and leftRow.onHover ~= nil)
-check("hover: no panel yet", panelOf(tree) == nil)
+check("hover: the first panel opens with it", panelOf(tree) ~= nil and panelOf(tree).id == "tokyo")
 local pomoChip = fake.find(tree, function(n) return n.kind == "component" and n.id == "pomo" end)
 -- Pointer from the notch onto a chip: the strip takes it before the zone's grace ends.
 key(tree, "componentsright").onHover(c, { phase = "began" })
@@ -309,12 +314,27 @@ check("hover: panel keeps it revealed", chips(root.render(c)) ~= nil and panelOf
 panel.onHover(c, { phase = "changed" })
 check("hover: moving inside changes nothing", c.state.revealed == true)
 panel.onHover(c, { phase = "ended" })
+-- The strip drawn over the zone ends the zone's hover at once, before the pointer moves onto the
+-- strip: Signpost waits its own grace before hiding.
+tree = root.render(c)
+check("hover: off everything, still up for the grace", chips(tree) ~= nil and #omniwm.timers == 1
+    and omniwm.timers[1].seconds > 0)
+omniwm.fire()
 tree = root.render(c)
 check("hover: pointer gone, all hidden", chips(tree) == nil and panelOf(tree) == nil and c.state.component == nil)
+-- Back on within the grace: stays up.
+key(tree, "zone").onHover(c, { phase = "began" })
+key(tree, "zone").onHover(c, { phase = "ended" })
+key(root.render(c), "componentsleft").onHover(c, { phase = "began" })
+omniwm.fire()
+check("hover: back within the grace, still up", chips(root.render(c)) ~= nil)
+key(root.render(c), "componentsleft").onHover(c, { phase = "ended" })
+omniwm.fire()
 -- No notch: the zone sits in the top middle.
 c.data.island.notch = nil
-zone = key(root.render(c), "zone")
-check("hover: no notch, middle zone", zone.w == 200 and zone.dx == 860 and zone.h == 24, zone.dx)
+tree = root.render(c)
+zone = key(tree, "zone")
+check("hover: no notch, middle zone", zone.w == 200 and key(tree, "hoverZone").dx == 860 and zone.h == 24, key(tree, "hoverZone").dx)
 -- Setting off again: everything shows at once.
 c.data.vars["signpost.components"] = nil
 tree = root.render(c)

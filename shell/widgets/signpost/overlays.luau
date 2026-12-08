@@ -203,13 +203,35 @@ return function(deps)
     -- Nearly clear, so the zone takes the pointer but shows nothing.
     local ZONE_FILL = "#00000001"
 
+    local function hide(state)
+        state.revealed, state.component, state.hoverIn = nil, nil, nil
+    end
+
+    -- OmniShell ends the zone's hover as soon as the strip is drawn over it, before the pointer
+    -- moves onto the strip, so off every part Signpost waits HOVER_GRACE itself before hiding.
     local function hoverPart(key: string)
         return function(next, event)
             -- Only "began" and "ended" say where the pointer is.
             if event.phase ~= "began" and event.phase ~= "ended" then return end
-            local inside = components.track(next.state, key, event.phase == "began")
-            next.state.revealed = inside or nil
-            if not inside then next.state.component = nil end
+            local state = next.state
+            local inside = components.track(state, key, event.phase == "began")
+            if state.hideTimer then
+                state.hideTimer:cancel()
+                state.hideTimer = nil
+            end
+            if inside then
+                -- On the notch: the first component with a larger view opens with the strip.
+                if key == "zone" and not state.component then state.component = state.firstPanel end
+                state.revealed = true
+                return
+            end
+            if not state.revealed then return end
+            local timer = omniwm.after(HOVER_GRACE, function()
+                state.hideTimer = nil
+                if not components.inside(state) then hide(state) end
+            end)
+            -- No timer: hide now rather than stay up.
+            if timer then state.hideTimer = timer else hide(state) end
         end
     end
 
@@ -225,7 +247,8 @@ return function(deps)
         end
         for _, m in list do
             local id = m.id
-            local chip = { key = id, id = id, view = m.compact, help = m.title,
+            -- No tooltip in hover mode: it would show under the zone while the pointer rests there.
+            local chip = { key = id, id = id, view = m.compact, help = if hover then nil else m.title,
                 onClick = if m.expanded then function(next) toggleComponent(next, id) end else nil }
             if hover and m.expanded then
                 chip.onHover = function(next, event)
@@ -251,13 +274,25 @@ return function(deps)
         local h = math.max(island.menuBar or 0, if notch then notch.h else 0, 24)
         local layer = { key = "components", w = width, h = height, align = "topLeading" }
         local hover = components.onHover(ctx.data.vars)
+        local zoneLayer = nil
         if hover then
             local zone = components.zone(width, h, notch)
-            layer[#layer + 1] = ui.stack{ key = "hoverZone", w = width, h = h, align = "topLeading",
-                ui.box{ key = "zone", w = zone.w, h = zone.h, dx = zone.x, fill = ZONE_FILL,
+            -- The offset goes on the wrapper: a box moved by its own dx in a wider stack isn't drawn.
+            -- Added after the strip, so the strip never covers it: OmniShell would end its hover
+            -- under a still pointer, and the strip would go up and down.
+            zoneLayer = ui.stack{ key = "hoverZone", w = zone.w, h = zone.h, dx = zone.x, align = "topLeading",
+                ui.box{ key = "zone", w = zone.w, h = zone.h, fill = ZONE_FILL,
                     hoverDelay = HOVER_DELAY, hoverGrace = HOVER_GRACE, onHover = hoverPart("zone") } }
+            ctx.state.firstPanel = nil
+            for _, m in list do
+                if m.expanded then
+                    ctx.state.firstPanel = m.id
+                    break
+                end
+            end
             if not ctx.state.revealed then
                 ctx.state.component = nil
+                layer[#layer + 1] = zoneLayer
                 return ui.stack(layer)
             end
         else
@@ -274,6 +309,7 @@ return function(deps)
         else
             layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "topLeading", stripItems(left, h, nil, MOTION, hover) }
         end
+        if zoneLayer then layer[#layer + 1] = zoneLayer end
         local open = ctx.state.component
         local shown = nil
         for _, m in list do
