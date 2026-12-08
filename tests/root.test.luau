@@ -501,6 +501,17 @@ sheetNode = fake.find(key(root.render(esc), "sheetLayer"), function(n) return n.
 sheetNode.onKey(esc, { key = "escape" })
 check("alert for another display: Escape closes the sheet", esc.state.sheet == false)
 
+-- A press outside the sheet closes it, unless another element of the island (a notice over it)
+-- takes the press.
+fresh()
+local outside = context("1")
+root.trigger(outside, { name = "sheet", value = "open" })
+local panelNode = fake.find(key(root.render(outside), "sheetLayer"), function(n) return n.onOutsidePress ~= nil end)
+panelNode.onOutsidePress(outside, { claimed = true })
+check("sheet: a claimed press outside keeps it", outside.state.sheet == true)
+panelNode.onOutsidePress(outside, { claimed = false })
+check("sheet: a press outside closes it", outside.state.sheet == false)
+
 -- Bad JSON: the log gives json.decode's reason (OmniShell's returns nil and the reason).
 omniwm = fake.omniwm()
 local quiet = { decode = function(_text: string): (any, string?) return nil, "bad JSON at 2" end }

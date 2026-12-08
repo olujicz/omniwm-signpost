@@ -127,7 +127,12 @@ return function(deps, hooks)
         onKey = function(ctx, e)
             if e.key == "escape" then escape(ctx) end
         end,
-        onOutside = function(ctx) sheet.close(ctx) end,
+        -- A press outside closes the sheet, unless another element of the island takes it (a
+        -- notice drawn over the sheet, an alert's button): that element's own click then runs.
+        onOutside = function(ctx, e)
+            if e and e.claimed then return end
+            sheet.close(ctx)
+        end,
         onRun = function(ctx, command: string) runCommand(ctx, command) end,
     }
 
