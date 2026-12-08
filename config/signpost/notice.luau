@@ -99,7 +99,9 @@ function notices.openedElsewhere(e: any, settings: any, bringBinding: string?): 
             break
         end
     end
-    if not ws or ws.visible then return nil end
+    -- Only a workspace known to be off screen: when the read has no `visible` (no "details"),
+    -- saying nothing beats a notice for every window you open.
+    if not ws or ws.visible ~= false then return nil end
     local notice: { [string]: string | number } = {
         title = "Opened on " .. (if ws.displayName and ws.displayName ~= "" then ws.displayName else ws.name),
         text = (w and (w.app or w.bundleId)) or "A window",

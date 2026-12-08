@@ -711,7 +711,9 @@ end
 reset()
 fresh()({ settings = settings })
 local openReads = table.concat(eventReads["window.open"] or {}, ",")
-check("open reads: windows and workspaces only", openReads == "windows,workspaces", openReads)
+-- A workspace row has `visible` and `displayName` only with "details" (without it every new
+-- window looked out of sight); the display you're on needs the monitors.
+check("open reads: rows, monitors and their details", openReads == "windows,workspaces,monitors,details", openReads)
 check("update_state reads: the full set", #(eventReads["window.update_state"] or {}) == 7)
 fake.on = plainOn
 

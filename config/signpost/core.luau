@@ -13,9 +13,10 @@ local core = {}
 
 local WIDGET = "signpost"
 local READS = { "windows", "details", "columns", "frames", "monitors", "rules", "workspaces" }
--- What window.open needs: the new window's row and whether its workspace is on screen
--- (notices.openedElsewhere). It fires for every window, so it reads no more than that.
-core.OPEN_READS = { "windows", "workspaces" }
+-- What window.open needs (notices.openedElsewhere, the meeting check): the window and workspace
+-- rows, and the monitors for the display you're on. "details" is required: without it a
+-- workspace row has no `visible` or `displayName`, and every new window looked out of sight.
+core.OPEN_READS = { "windows", "workspaces", "monitors", "details" }
 -- The notice looks, one palette command each. The widget (message.luau) keeps its own copy;
 -- tests/message.test.luau checks they match.
 core.LOOKS = { "pill", "glass", "banner", "hud" }

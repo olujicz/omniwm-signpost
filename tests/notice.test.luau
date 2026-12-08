@@ -106,6 +106,8 @@ check("elsewhere: how to get there", j2 ~= nil and string.find(j2, '"detail":"âœ
 check("elsewhere: on the display you're on", j2 ~= nil and string.find(j2, '"display":"display:1"', 1, true) ~= nil, j2)
 check("elsewhere: no window position (it isn't on screen)", j2 ~= nil and string.find(j2, "windowX", 1, true) == nil)
 check("elsewhere: visible workspace, no notice", notices.openedElsewhere(openEvent(true), keys) == nil)
+local unknown = openEvent(false); unknown.workspaces[2].visible = nil
+check("elsewhere: visibility unknown, no notice", notices.openedElsewhere(unknown, keys) == nil)
 local noKey = notices.openedElsewhere(openEvent(false), { hotkeys = {} })
 check("elsewhere: no switch key, no hint", noKey ~= nil and string.find(noKey, "detail", 1, true) == nil, noKey)
 local pad = openEvent(false); pad.windows[1].scratchpad = true
