@@ -190,7 +190,7 @@ function LOOKS.glass(t, m)
         then U.stack{ key = "mark", w = markW, h = markW,
             icon(t, m, 28),
             U.stack{ key = "badge", w = 16, h = 16, radius = 8, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
-                U.symbol{ name = m.symbol, size = 8, weight = "bold", color = C.onAccent } } }
+                U.symbol{ name = m.symbol, size = 8, weight = "bold", color = m.onAccent or C.onAccent } } }
         else U.symbol{ key = "mark", name = m.symbol, size = 18, weight = "semibold", color = m.accent, w = markW }
     local props = { key = "glass", gap = 12,
         appear = { opacity = 0, scale = 0.9, dy = -8, animate = MOTION },
@@ -237,7 +237,7 @@ local function glassBanner(t, m, subtitle: string)
         then U.stack{ key = "mark", w = markW, h = markW,
             icon(t, m, 36),
             U.stack{ key = "badge", w = 18, h = 18, radius = 9, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
-                U.symbol{ name = m.symbol, size = 9, weight = "bold", color = C.onAccent } } }
+                U.symbol{ name = m.symbol, size = 9, weight = "bold", color = m.onAccent or C.onAccent } } }
         else U.stack{ key = "mark", w = markW, h = markW, radius = 9,
             -- On dark glass the faint tile turns muddy: give it more of the accent.
             fill = colors.alpha(m.accent, if C.night then "47" else "2e"),
@@ -272,7 +272,7 @@ function LOOKS.banner(t, m)
     local lines = push({ key = "lines", gap = 3, align = "leading", center = false,
         U.row{ gap = 6,
             U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
-            U.text{ text = m.title, size = 15, weight = "bold", color = m.accent, lines = 1, maxWidth = SOLID_TITLE_MAX } },
+            U.text{ text = m.title, size = 15, weight = "bold", color = m.ink or m.accent, lines = 1, maxWidth = SOLID_TITLE_MAX } },
     }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = C.text, maxWidth = SOLID_TEXT_MAX } else nil)
     return U.row, push({
         key = "banner", h = 64, gap = 12, pad = 12, radius = 16, fill = C.banner,
@@ -291,7 +291,7 @@ local function hudMark(t, m)
         then U.stack{ key = "mark", w = 52, h = 52,
             icon(t, m, 46),
             U.stack{ w = 22, h = 22, radius = 11, fill = m.accent, align = "bottomTrailing",
-                U.symbol{ name = m.symbol, size = 11, weight = "bold", color = C.onAccent } } }
+                U.symbol{ name = m.symbol, size = 11, weight = "bold", color = m.onAccent or C.onAccent } } }
         else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = m.accent }
 end
 
@@ -310,7 +310,7 @@ local function solidHud(t, m)
         U.column(push({
             key = "body", gap = 5, align = "center",
             hudMark(t, m),
-            U.text{ key = "label", text = m.title, size = 15, weight = "bold", color = m.accent, lines = 1, maxWidth = 176 },
+            U.text{ key = "label", text = m.title, size = 15, weight = "bold", color = m.ink or m.accent, lines = 1, maxWidth = 176 },
         }, body(t, m.text, 13, "regular", 176), muted(t, m.detail, 11, 176))),
     }
 end

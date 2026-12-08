@@ -408,6 +408,32 @@ tree = key(root.render(c), "notice")
 check("glass hud: plain title, accent mark, on glass", (key(tree, "label") or {}).color == "foreground"
     and (key(tree, "mark") or {}).color == "green" and fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
 
+-- Light mode: accent text on the card is darker than the system color, and an amber badge's
+-- symbol is dark, so both read.
+local colorsModule = require("../shell/widgets/signpost/colors")
+fresh()
+local lightCtx = context("1")
+omniwm.stored.style = "solid"
+root.trigger(lightCtx, { name = "show", value = '{"title":"Low battery","accent":"amber","look":"banner"}' })
+local solidTitle = fake.find(key(root.render(lightCtx), "notice"), function(n) return n.text == "Low battery" end)
+check("light: solid title in a darker amber", solidTitle ~= nil and string.sub(solidTitle.color, 1, 1) == "#"
+    and colorsModule.contrast(solidTitle.color, "#ffffff") >= 3, solidTitle and solidTitle.color)
+omniwm.stored.style = nil
+fresh()
+lightCtx = context("1")
+root.trigger(lightCtx, { name = "show", value = '{"title":"x","accent":"amber","look":"glass","bundle":"com.apple.Safari"}' })
+local badge = key(key(root.render(lightCtx), "notice"), "badge")
+check("light: dark symbol on an amber badge", badge ~= nil and badge[1].color == colorsModule.DARK_INK, badge and badge[1].color)
+lightCtx.data.seconds = 900
+root.trigger(lightCtx, { name = "alert", value = '{"title":"Standup","accent":"amber","start":1000,"url":"https://x.test"}' })
+local lightAlert = root.render(lightCtx)
+local countdown = key(lightAlert, "lead")
+check("light: countdown reads on the card", countdown ~= nil and colorsModule.contrast(countdown.color, "#ffffff") >= 3,
+    countdown and countdown.color)
+local openButton = key(lightAlert, "open")
+local openLabel = openButton and key(openButton, "label")
+check("light: button label reads", openLabel ~= nil and openLabel.color == colorsModule.DARK_INK, openLabel and openLabel.color)
+
 -- An alert: on every display, until answered; its button opens the URL and takes it off all.
 fresh()
 local d1, d2 = context("1"), context("2")

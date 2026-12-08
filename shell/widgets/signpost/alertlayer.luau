@@ -106,13 +106,16 @@ return function(deps)
             return nil
         end
         local accent = (a.accentName and C.accents and C.accents[a.accentName]) or a.accent
+        -- What reads on the accent's disc, and the countdown's color (darker in light mode).
+        local onAccent = colors.onAccentFor(C, a.accentName, a.accent)
+        local ink = colors.accentText(C, a.accentName, a.accent, accent)
         local inner = WIDTH - 2 * PAD
         local lines = titleLines(ctx, a.title, inner)
         local lead = alert.lead(a, now)
 
         local heading = { key = "heading", gap = 3, center = false, grow = 1 }
         if lead ~= "" then
-            heading[#heading + 1] = ui.text{ key = "lead", text = lead, size = 24, weight = "bold", color = accent,
+            heading[#heading + 1] = ui.text{ key = "lead", text = lead, size = 24, weight = "bold", color = ink,
                 lines = 1, maxWidth = inner - MARK - 16 }
         end
         if a.detail ~= "" then
@@ -124,13 +127,14 @@ return function(deps)
             ui.box{ key = "space", grow = 1, h = 1, decorative = true } }
         if a.url then
             local url = a.url
-            buttons[#buttons + 1] = button("open", a.button, a.symbol, accent, C.onAccent, C,
+            local fill, label = colors.accentButton(C, a.accentName, a.accent, accent)
+            buttons[#buttons + 1] = button("open", a.button, a.symbol, fill, label, C,
                 function(next) answer(next, function() omniwm.open(url) end) end)
         end
         local content = { key = "body", w = WIDTH, gap = GAP, pad = PAD, center = false, radius = RADIUS,
             ui.row{ key = "top", w = inner, gap = 16,
                 ui.stack{ key = "mark", w = MARK, h = MARK, radius = MARK / 2, fill = accent,
-                    ui.symbol{ name = a.symbol, size = 24, weight = "semibold", color = C.onAccent } },
+                    ui.symbol{ name = a.symbol, size = 24, weight = "semibold", color = onAccent } },
                 ui.column(heading) },
             ui.text{ key = "title", text = a.title, size = TITLE, weight = "bold", color = C.text,
                 lines = 2, maxWidth = inner },

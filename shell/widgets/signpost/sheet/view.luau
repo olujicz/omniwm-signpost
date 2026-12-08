@@ -322,6 +322,8 @@ function view.render(model, env)
         -- The notice accent: its system color in light mode (C.accents), its dark hex otherwise.
         local accent = message.ACCENTS[env.tag.accent]
         local color = (C.accents and C.accents[env.tag.accent]) or (accent and accent.hex) or C.hyper
+        -- As text on the sheet, darker in light mode so it reads.
+        if accent then color = colors.accentText(C, env.tag.accent, accent.hex, color) end
         updateTag = U.row{ key = "update", h = 40, gap = 6, pad = 12, radius = S.fieldRadius,
             fill = colors.alpha(color, "1f"), help = env.tag.help,
             onClick = env.onTag, cursor = if env.onTag then "pointer" else nil,

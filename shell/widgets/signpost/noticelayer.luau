@@ -7,6 +7,7 @@
 
 local message = require("./message")
 local looks = require("./looks")
+local colors = require("./colors")
 local updates = require("./updates")
 local context = require("./context")
 local placement = require("./placement")
@@ -122,6 +123,9 @@ return function(deps)
             accent = notice.accentName and C.accents and C.accents[notice.accentName] or notice.accent,
             measure = ctx.format and ctx.format.measure,
         }
+        -- What reads on the accent, and the accent for text on the card (darker in light mode).
+        m.onAccent = colors.onAccentFor(C, notice.accentName, notice.accent)
+        m.ink = colors.accentText(C, notice.accentName, notice.accent, m.accent)
         local look = notice.look or layer.savedLook(ctx, C)
         -- At the window: bottom centre (or top centre, see noticePosition), inside the part of the
         -- window on this display, between the menu bar and the Dock; at the top of the display
