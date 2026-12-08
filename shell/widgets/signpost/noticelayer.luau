@@ -110,12 +110,9 @@ return function(deps)
             ui.symbol{ name = "xmark", size = 9, weight = "bold", color = C.muted } }
     end
 
-    -- The current notice in colors `C`; `chip`: the meeting chip ({ h, align }) when this display
-    -- shows it, so a notice in the same spot goes past it.
-    function layer.render(ctx, island, C, chip: { h: number, align: string }?)
+    -- The notice's tree (layer.render guards it).
+    local function draw(ctx, island, C, chip, notice)
         local width, height = island.size.w, island.size.h
-        local notice = ctx.state.notice
-        if not notice then return nil end
         local m = {
             title = notice.title, text = notice.text, detail = notice.detail, bundle = notice.bundle,
             symbol = notice.symbol or DEFAULT_SYMBOL,
@@ -133,11 +130,7 @@ return function(deps)
         local place = notice.window and message.windowPlacement(notice.window, width,
             message.usableBottom(island.usableRect, height), (island.menuBar or 0) + 8,
             looks.height(look, C, m), WINDOW_INSET, looks.width(look, C, m))
-        local ok, build, props = pcall(looks.build, look, m, { ui = if place then DECORATIVE else ui, raw = ui, C = C })
-        if not ok then
-            omniwm.log("signpost: notice look " .. look .. ": " .. tostring(build))
-            return nil
-        end
+        local build, props = looks.build(look, m, { ui = if place then DECORATIVE else ui, raw = ui, C = C })
         -- A new key per notice, so a repeat of the same notice animates in again.
         props.key = props.key .. ctx.state.seq
         if place then
@@ -193,6 +186,19 @@ return function(deps)
         piece[1] = build(props)
         if ctx.state.hovered then piece[2] = closeButton(C) end
         return ui.stack{ key = "notice", w = width, h = height, align = "top", ui.stack(piece) }
+    end
+
+    -- The current notice in colors `C`; `chip`: the meeting chip ({ h, align }) when this display
+    -- shows it, so a notice in the same spot goes past it. A notice that fails to draw is logged
+    -- and taken down, so it can't take the rest of the island with it (or log on every render).
+    function layer.render(ctx, island, C, chip: { h: number, align: string }?)
+        local notice = ctx.state.notice
+        if not notice then return nil end
+        local ok, tree = pcall(draw, ctx, island, C, chip, notice)
+        if ok then return tree end
+        omniwm.log("signpost: notice " .. tostring(notice.look or "") .. ": " .. tostring(tree))
+        layer.hide(ctx)
+        return nil
     end
 
     return layer

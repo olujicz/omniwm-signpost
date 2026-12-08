@@ -60,7 +60,9 @@ end
 
 function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice?, string?)
     if #raw > MAX_BYTES then return nil, "notice too large" end
-    local t, decodeErr = decode(raw)
+    -- json.decode returns nil and the reason for bad JSON; pcall covers a decoder that throws.
+    local ok, t, decodeErr = pcall(decode, raw)
+    if not ok then return nil, tostring(t) end
     if type(t) ~= "table" or t[1] ~= nil then
         return nil, decodeErr or "notice must be a JSON object"
     end

@@ -514,6 +514,29 @@ check("sheet: a claimed press outside keeps it", outside.state.sheet == true)
 panelNode.onOutsidePress(outside, { claimed = false })
 check("sheet: a press outside closes it", outside.state.sheet == false)
 
+-- A notice that fails to draw (here OmniShell refusing its glass) is logged and taken down; the
+-- rest of the island still draws.
+omniwm = fake.omniwm()
+local brittle = setmetatable({ glass = function() error("glass refused") end }, { __index = fake.ui })
+root = makeRoot({ ui = brittle, omniwm = omniwm, json = fake.json })
+local broken = context("1")
+root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass"}' })
+root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass","windowX":100,"windowY":100,"windowW":800,"windowH":600}' })
+local okRender, brokenTree = pcall(root.render, broken)
+check("broken notice: the island still renders", okRender and brokenTree ~= nil and key(brokenTree, "notice") == nil,
+    if okRender then nil else brokenTree)
+check("broken notice: logged", string.find(omniwm.logs[#omniwm.logs] or "", "glass refused", 1, true) ~= nil,
+    omniwm.logs[#omniwm.logs])
+check("broken notice: taken down", broken.state.notice == nil)
+root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass"}' })
+okRender = pcall(root.render, broken)
+check("broken notice at the top: the island still renders", okRender and broken.state.notice == nil)
+-- A decoder that throws is caught too.
+root = makeRoot({ ui = fake.ui, omniwm = omniwm, json = { decode = function() error("decoder broke") end } })
+local okShow = pcall(root.trigger, broken, { name = "show", value = '{"title":"Hi"}' })
+check("throwing decoder: logged, not raised", okShow and string.find(omniwm.logs[#omniwm.logs] or "", "decoder broke", 1, true) ~= nil,
+    omniwm.logs[#omniwm.logs])
+
 -- Bad JSON: the log gives json.decode's reason (OmniShell's returns nil and the reason).
 omniwm = fake.omniwm()
 local quiet = { decode = function(_text: string): (any, string?) return nil, "bad JSON at 2" end }
