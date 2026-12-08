@@ -537,6 +537,21 @@ local afterFirst = #shown()
 upd({ id = "w1", windows = { { id = "w1", app = "Finder" }, { id = "w2", app = "Notes" } }, workspaces = {} })
 check("reload: un-toggle known as your own", #shown() == afterFirst, #shown())
 
+-- window.open fires for every window: it reads only what the opened-elsewhere notice needs;
+-- window.update_state keeps the full set (the notice describes columns, rules, displays).
+local eventReads: { [string]: { string } } = {}
+local plainOn = fake.on
+fake.on = function(event: string, fn, options)
+    plainOn(event, fn)
+    eventReads[event] = options and options.reads
+end
+reset()
+fresh()({ settings = settings })
+local openReads = table.concat(eventReads["window.open"] or {}, ",")
+check("open reads: windows and workspaces only", openReads == "windows,workspaces", openReads)
+check("update_state reads: the full set", #(eventReads["window.update_state"] or {}) == 7)
+fake.on = plainOn
+
 if failures > 0 then
     error(failures .. " failure(s)")
 end

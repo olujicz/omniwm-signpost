@@ -13,6 +13,9 @@ local core = {}
 
 local WIDGET = "signpost"
 local READS = { "windows", "details", "columns", "frames", "monitors", "rules", "workspaces" }
+-- What window.open needs: the new window's row and whether its workspace is on screen
+-- (notices.openedElsewhere). It fires for every window, so it reads no more than that.
+core.OPEN_READS = { "windows", "workspaces" }
 -- The notice looks, one palette command each. The widget (message.luau) keeps its own copy;
 -- tests/message.test.luau checks they match.
 core.LOOKS = { "pill", "glass", "banner", "hud" }
@@ -215,7 +218,7 @@ function core.make(wm: any): (options: any?) -> ()
                 if tellElsewhere and not inMeeting then
                     wm.dispatch("shell", "trigger", WIDGET, "show", notice)
                 end
-            end, { reads = READS })
+            end, { reads = core.OPEN_READS })
         end
         if opts.notices then
             for _, look in core.LOOKS do
