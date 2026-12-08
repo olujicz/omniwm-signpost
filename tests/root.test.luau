@@ -320,6 +320,48 @@ c.data.vars["signpost.components"] = nil
 tree = root.render(c)
 check("hover off: chips, no zone", chips(tree) ~= nil and key(tree, "zone") == nil)
 
+-- A component's alert: one notice on the focused display, once, also after a reload.
+fresh()
+local focused, other = context("1"), context("2")
+for _, d in { focused, other } do
+    d.data.components = { { id = "pomo", widget = "pomodoro", title = "Pomodoro" }, { id = "clock", widget = "world-clock" } }
+    d.data.catalog = { { widget = "pomodoro", views = { "compact", "expanded" } }, { widget = "world-clock", views = { "compact" } } }
+end
+other.data.island.display = "LG"
+root.render(focused); root.render(other)
+check("alert: nothing without one", #omniwm.timers == 0)
+omniwm.activities.pomo = { priority = 80, alert = { id = "3", title = "Focus done", text = "Time for a break", symbol = "cup.and.saucer.fill" } }
+root.render(focused); root.render(other)
+check("alert: a moment later, per display", #omniwm.timers == 2 and key(root.render(focused), "notice") == nil)
+root.render(focused)
+check("alert: asked once per display", #omniwm.timers == 2)
+omniwm.fire()
+check("alert: notice on the focused display", focused.state.notice ~= nil and focused.state.notice.title == "Focus done"
+    and focused.state.notice.text == "Time for a break" and focused.state.notice.symbol == "cup.and.saucer.fill")
+check("alert: not on another", other.state.notice == nil)
+check("alert: saved", omniwm.stored.componentAlerts and omniwm.stored.componentAlerts.pomo == "3")
+omniwm.fire()
+root.render(focused)
+check("alert: shown once", #omniwm.timers == 0)
+-- After a reload (a new widget, same store): the saved id isn't shown again; a new one is.
+local stored = omniwm.stored
+fresh()
+omniwm.stored = stored
+omniwm.activities.pomo = { alert = { id = "3", title = "Focus done" } }
+root.render(focused)
+check("alert: not again after a reload", #omniwm.timers == 0)
+omniwm.activities.pomo = { alert = { id = 4 } }
+focused.state.notice = nil
+root.render(focused)
+omniwm.fire()
+check("alert: no title, the component's", focused.state.notice ~= nil and focused.state.notice.title == "Pomodoro")
+omniwm.activities.clock = { alert = { id = "x", accent = "plaid" } }
+local before = #omniwm.timers -- the notice's own timer
+root.render(focused)
+check("alert: a bad one is logged, once", #omniwm.logs == 1 and #omniwm.timers == before, table.concat(omniwm.logs, " | "))
+root.render(focused)
+check("alert: bad one not retried", #omniwm.logs == 1)
+
 -- Look and style triggers: saved, and read from the store only once.
 fresh()
 c = context("1")
