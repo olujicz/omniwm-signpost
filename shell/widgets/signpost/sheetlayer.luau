@@ -88,6 +88,29 @@ return function(deps, hooks)
         return state.filtered
     end
 
+    -- What the sheet shows for `base` (sheetModel): the model for the focused layout, the
+    -- command and row Return runs for the query (run.first gives nothing for a query with
+    -- nothing to search for, such as spaces or "+"), the focused group, the layout, and whether
+    -- rows run.
+    local function shown(ctx, base)
+        local state = ctx.state
+        local query = state.query or ""
+        local focus = mode.focusGroup(context.currentMode(ctx), state.followMode ~= false)
+        local layout = if state.followLayout ~= false then context.focusedLayout(ctx) else nil
+        local runs = state.runs ~= false
+        local model = base
+        if layout then
+            local m = table.clone(base)
+            m.groups = search.forLayout(base.groups, layout)
+            model = m
+        end
+        local returnCommand, returnID = nil, nil
+        if runs and query ~= "" then
+            returnCommand, returnID = run.first(model.groups, model.workspaces, focus, query)
+        end
+        return model, returnCommand, returnID, focus, layout, runs
+    end
+
     -- Close the sheet, then run the command: the action goes to the window that had focus before.
     local function runCommand(ctx, command: string)
         sheet.close(ctx)
@@ -114,9 +137,13 @@ return function(deps, hooks)
             if string.find(text, "[\r\n]") then
                 text = string.gsub(text, "[\r\n]", "")
                 ctx.state.inputSeq = (ctx.state.inputSeq or 0) + 1
-                -- Return runs the marked row (the first match) once something is typed.
-                local command = ctx.state.returnCommand
-                if command and text ~= "" and text == (ctx.state.query or "") then
+                -- Return runs the marked row (the first match) once something is typed: worked out
+                -- for the query now, as a fast Return can come before the render that marks it.
+                local command = nil
+                if text ~= "" and text == (ctx.state.query or "") then
+                    command = select(2, shown(ctx, sheetModel(ctx)))
+                end
+                if command then
                     runCommand(ctx, command)
                     return
                 end
@@ -144,7 +171,6 @@ return function(deps, hooks)
         local state = ctx.state
         local tagKey = if tag then tag.text .. "\n" .. tag.help else ""
         local base = sheetModel(ctx)
-        local model = base
         local query = state.query or ""
         local inputKey = "q" .. (state.inputSeq or 0)
         local focus = mode.focusGroup(context.currentMode(ctx), state.followMode ~= false)
@@ -155,18 +181,9 @@ return function(deps, hooks)
             and c.focus == focus and c.layout == layout and c.runs == runs and c.colors == C and c.tag == tagKey then
             return c.tree
         end
-        if layout then
-            local m = table.clone(model)
-            m.groups = search.forLayout(model.groups, layout)
-            model = m
-        end
-        -- With a query, Return runs the first runnable match; the sheet marks it (run.first gives
-        -- nothing for a query with nothing to search for, such as spaces or "+").
-        local returnCommand, returnID = nil, nil
-        if runs and query ~= "" then
-            returnCommand, returnID = run.first(model.groups, model.workspaces, focus, query)
-        end
-        state.returnCommand = returnCommand
+        -- With a query, Return runs the first runnable match; the sheet marks it.
+        local model, returnCommand, returnID = shown(ctx, base)
+        state.returnCommand = returnCommand -- what the sheet marks (Return works it out afresh)
         local tree = view.render(model, {
             w = w, h = h, query = query, inputKey = inputKey, focus = focus, layout = layout, tag = tag,
             onTag = if tag and tag.command then function() updates.invoke(omniwm, tag.command) end else nil,

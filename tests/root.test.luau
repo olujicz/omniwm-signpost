@@ -325,10 +325,12 @@ tree = root.render(c)
 row = marked(tree)
 check("series: hyper 2 goes to workspace 2", c.state.returnCommand == "switch-workspace 2" and row ~= nil,
     c.state.returnCommand)
--- Return (a typed newline) runs it and closes the sheet.
+-- Return (a typed newline) runs it and closes the sheet: the match for the query as typed, even
+-- when Return comes before the render that marks it.
 input = fake.find(tree, function(n) return n.kind == "input" end)
-input.onChange(c, { text = "hyper 2\n" })
-check("return: runs and closes", omniwm.ran[1] == "switch-workspace 2" and c.state.sheet == false, omniwm.ran[1])
+input.onChange(c, { text = "hyper 3" })
+input.onChange(c, { text = "hyper 3\n" })
+check("return: runs and closes", omniwm.ran[1] == "switch-workspace 3" and c.state.sheet == false, omniwm.ran[1])
 -- Nothing to search for: nothing marked, Return does nothing.
 root.trigger(c, { name = "sheet", value = "open" })
 input = fake.find(root.render(c), function(n) return n.kind == "input" end)
