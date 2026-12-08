@@ -1,9 +1,8 @@
 #!/bin/sh
 # Run: tests/run.sh (or: sh tests/notice-cli.test.sh). The signpost-notice command against a
-# fake omniwmctl that prints what it was given. Needs jq, like the command itself.
+# fake omniwmctl that prints what it was given. jq, when there, checks the JSON is valid.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-command -v jq >/dev/null 2>&1 || { echo "skip: notice-cli (no jq)"; exit 0; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/signpost cli.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 fail=0
@@ -45,6 +44,19 @@ if command -v mise >/dev/null 2>&1 || command -v luau >/dev/null 2>&1; then
     check "looks: named as in the widget" '[ "$(named look)" = "$looks" ]'
     check "accents: accepted as in the widget" '[ "$(accepted accent)" = "$accents" ]'
     check "accents: named as in the widget" '[ "$(named accent)" = "$accents" ]'
+fi
+
+# Tricky text stays valid JSON and comes back as it was given (jq checks; CI has it).
+if command -v jq >/dev/null 2>&1; then
+    tricky=$(printf 'say "hi" \\ back\ttab\nline two Čet ✦ %s' '$HOME')
+    cli "$tricky" --text "$tricky" --seconds 5. --seconds .5 --accent red
+    json=$(sed 's/^shell trigger signpost show //' "$tmp/out")
+    check "tricky: valid JSON, same text" '[ "$(printf "%s" "$json" | jq -r .title)" = "$tricky" ] && [ "$(printf "%s" "$json" | jq -r .text)" = "$tricky" ]'
+    check "seconds: a plain number, last one wins" '[ "$(printf "%s" "$json" | jq -c .seconds)" = 0.5 ]'
+    cli x --seconds 007
+    check "seconds: leading zeros" 'grep -qF "\"seconds\":7}" "$tmp/out"'
+else
+    echo "FAIL notice-cli: needs jq to check the JSON"; fail=1
 fi
 
 [ "$fail" = 0 ] && echo "ok: notice-cli"

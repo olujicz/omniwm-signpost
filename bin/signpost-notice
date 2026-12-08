@@ -18,7 +18,28 @@ esac
 title=$1
 shift
 
-json=$(jq -cn --arg title "$title" '{title: $title}')
+# A JSON string for $1: quotes, backslashes and control characters escaped. Bytes pass as they
+# are (LC_ALL=C), so UTF-8 text stays intact. No jq needed.
+jstr() {
+    printf '%s' "$1" | LC_ALL=C awk '
+        BEGIN { ORS = ""; for (i = 1; i < 32; i++) esc[sprintf("%c", i)] = sprintf("\\u%04x", i)
+                esc["\t"] = "\\t"; esc["\r"] = "\\r"; printf "\"" }
+        NR > 1 { printf "\\n" }
+        { n = length($0)
+          for (i = 1; i <= n; i++) { ch = substr($0, i, 1)
+              if (ch == "\\") printf "\\\\"; else if (ch == "\"") printf "\\\""
+              else if (ch in esc) printf "%s", esc[ch]; else printf "%s", ch } }
+        END { printf "\"" }'
+}
+
+# Each field once, in the order first given; a repeated option replaces the value.
+order=title
+# shellcheck disable=SC2034 # read through eval below
+f_title=$(jstr "$title")
+set_field() { # set_field KEY JSON-VALUE
+    case " $order " in *" $1 "*) ;; *) order="$order $1" ;; esac
+    eval "f_$1=\$2"
+}
 while [ $# -gt 0 ]; do
     case "$1" in
         --?*) ;;
@@ -35,23 +56,33 @@ while [ $# -gt 0 ]; do
                 chip) ;; # removed in 0.6.0: the widget shows the default look
                 *) echo "signpost-notice: unknown look: $value (pill, glass, banner, hud)" >&2; exit 2 ;;
             esac
-            json=$(printf '%s' "$json" | jq -c --arg v "$value" '.look = $v') ;;
+            set_field look "$(jstr "$value")" ;;
         accent)
             case "$value" in
                 blue|amber|green|red|purple|gray) ;;
                 \#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]) ;;
                 *) echo "signpost-notice: unknown accent: $value (blue, amber, green, red, purple, gray or #rrggbb)" >&2; exit 2 ;;
             esac
-            json=$(printf '%s' "$json" | jq -c --arg v "$value" '.accent = $v') ;;
+            set_field accent "$(jstr "$value")" ;;
         text|detail|bundle|symbol|display|command)
-            json=$(printf '%s' "$json" | jq -c --arg k "$key" --arg v "$value" '.[$k] = $v') ;;
+            set_field "$key" "$(jstr "$value")" ;;
         seconds)
             case "$value" in
                 ''|*[!0-9.]*|*.*.*|.) echo "signpost-notice: seconds must be a number" >&2; exit 2 ;;
             esac
-            json=$(printf '%s' "$json" | jq -c --argjson v "$value" '.seconds = $v') ;;
+            # As a JSON number: "5." "0.5" ".5" "007" all become plain numbers.
+            set_field seconds "$(printf '%s\n' "$value" | awk '{ printf "%.10g", $1 + 0 }')" ;;
         *) echo "signpost-notice: unknown option --$key" >&2; usage ;;
     esac
 done
+
+json="{"
+sep=
+for k in $order; do
+    v=; eval "v=\$f_$k"
+    json="$json$sep\"$k\":$v"
+    sep=,
+done
+json="$json}"
 
 exec omniwmctl shell trigger signpost show "$json"

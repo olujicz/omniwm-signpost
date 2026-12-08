@@ -68,7 +68,7 @@ The config half (`signpost/`) and the widget (`shell/widgets/signpost/`) come fr
 
 ## An update failed
 
-A red "Signpost update failed" notice means the installer stopped partway. An update started from the palette or the bar writes its output to `~/.config/omniwm/.signpost-update.log`, and the notice names that file. Read the log, fix what it reports, then run `signpost-update` again, or `git pull && ./install.sh` in your checkout.
+A red "Signpost update failed" notice means the installer stopped partway. An update started from the palette or the bar writes its output to `~/.config/omniwm/.signpost-update.log`, and the notice names that file. Read the log, fix what it reports, then run `signpost-update` again: it finishes an install that broke off.
 
 A gray notice is not a failure: Signpost couldn't reach the repository, or your checkout has changes of its own or isn't on a branch. The notice says which.
 

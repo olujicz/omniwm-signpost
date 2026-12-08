@@ -1,8 +1,10 @@
 --!nonstrict
--- The update check, on the config side: once a day `signpost-update --check` asks the checkout
--- Signpost was installed from whether its upstream has a newer version (a git fetch; no network
--- prompt, as init.luau starts it), and a newer version goes to the widgets in the shell var
+-- The update check, on the config side: once a day `signpost-update --check` asks the origin of
+-- the checkout Signpost was installed from for its newest release (a vX.Y.Z tag; never a
+-- prompt), and a release it says is due goes to the widgets in the shell var
 -- signpost.updateAvailable: the island shows a notice, the signpost-update bar widget a button.
+-- signpost-update decides what is due (a newer release, or any release when the installed
+-- version is none, as after versions restarted at 0.1.0): this side only passes it on.
 -- The last answer is kept, so a reload publishes it again without asking. Tested by
 -- tests/updatecheck.test.luau.
 
@@ -12,14 +14,27 @@ updatecheck.DAY = 24 * 60 * 60
 updatecheck.HOUR = 60 * 60
 updatecheck.STARTUP = 60 -- quiet for a minute after the config loads
 updatecheck.VAR = "signpost.updateAvailable"
-local KEY = "signpost.updateCheck" -- { at = Unix seconds, latest = version }
-updatecheck.ARGV = { "/bin/sh", "-c",
-    'p="$HOME/.local/bin/signpost-update"; [ -x "$p" ] || p=signpost-update; exec "$p" --check' }
+-- { at = Unix seconds, latest = release due or nil } after an answer; { failedAt, failures } after none.
+local KEY = "signpost.updateCheck"
 
--- The upstream version in `signpost-update --check`'s answer, or nil.
-function updatecheck.parse(stdout: string?): string?
-    if type(stdout) ~= "string" then return nil end
-    return string.match(stdout, "^Signpost ([0-9]+%.[0-9]+%.[0-9]+) is ")
+-- signpost-update with `flag`: from the folder install.sh recorded (line 3 of .signpost-source),
+-- else ~/.local/bin, else PATH.
+function updatecheck.argv(flag: string): { string }
+    return { "/bin/sh", "-c",
+        'r="${OMNIWM_CONFIG_DIR:-$HOME/.config/omniwm}/.signpost-source"; '
+            .. 'b=$(sed -n 3p "$r" 2>/dev/null); p="$b/signpost-update"; '
+            .. '[ -n "$b" ] && [ -x "$p" ] || p="$HOME/.local/bin/signpost-update"; '
+            .. '[ -x "$p" ] || p=signpost-update; exec "$p" ' .. flag }
+end
+updatecheck.ARGV = updatecheck.argv("--check")
+
+-- `signpost-update --check`'s answer: true and the release when one is due ("Signpost X is out
+-- …"), true and nil when up to date, false when it isn't an answer.
+function updatecheck.parse(stdout: string?): (boolean, string?)
+    if type(stdout) ~= "string" then return false, nil end
+    local due = string.match(stdout, "^Signpost ([0-9]+%.[0-9]+%.[0-9]+) is out")
+    if due then return true, due end
+    return string.match(stdout, "^Signpost [0-9]+%.[0-9]+%.[0-9]+ is up to date") ~= nil, nil
 end
 
 local function version(v: any): { number }?
@@ -46,7 +61,7 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
     local pending = false -- a check is running
 
     local function publish(latest: any)
-        if updatecheck.newer(latest, current) then
+        if type(latest) == "string" and version(latest) and latest ~= current then
             wm.dispatch("shell", "set", updatecheck.VAR, latest)
         else
             wm.dispatch("shell", "unset", updatecheck.VAR)
@@ -59,22 +74,41 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
         publish(type(saved) == "table" and saved.latest or nil)
     end)
 
+    -- When the next check is due: a day after an answer; after no answer (offline, a checkout
+    -- it can't check), 1, 2, 4 … hours, at most a day. A time ahead of the clock (it was set
+    -- wrong) counts as long ago.
+    local function due(last: any): boolean
+        if type(last) ~= "table" then return true end
+        local now = clock()
+        local at = tonumber(last.at) or tonumber(last.failedAt) or 0
+        if at > now then return true end
+        local wait = updatecheck.DAY
+        if last.at == nil then
+            local n = math.clamp(tonumber(last.failures) or 1, 1, 5)
+            wait = math.min(updatecheck.HOUR * 2 ^ (n - 1), updatecheck.DAY)
+        end
+        -- The hourly tick may land a little early.
+        return now - at >= wait - 60
+    end
+
     local function check()
         local last = wm.store.get(KEY)
-        local at = type(last) == "table" and tonumber(last.at) or 0
-        if pending or clock() - (at :: number) < updatecheck.DAY then return end
+        if pending or not due(last) then return end
         pending = true
         wm.launch(updatecheck.ARGV, function(result: any)
             pending = false
-            local latest = if result.status == "exited" and result.code == 0
-                then updatecheck.parse(result.stdout) else nil
-            if not latest then
-                -- Offline, a checkout it can't check: try again on the next hourly tick.
+            local ok, latest = false, nil
+            if result.status == "exited" and result.code == 0 then ok, latest = updatecheck.parse(result.stdout) end
+            if not ok then
                 if not logged then
                     logged = true
                     local why = string.match(result.stderr or "", "[^\n]+") or result.error or result.status
                     wm.log("signpost: update check: " .. tostring(why))
                 end
+                local failures = if type(last) == "table" and last.at == nil then (tonumber(last.failures) or 0) + 1 else 1
+                -- What was due before stays due.
+                wm.store.set(KEY, { failedAt = clock(), failures = failures,
+                    latest = if type(last) == "table" then last.latest else nil })
                 return
             end
             wm.store.set(KEY, { at = clock(), latest = latest })

@@ -115,19 +115,19 @@ meetingApps = {
 
 | Option | Default | What it does |
 |---|---|---|
-| `updateCheck` | `true` | Once a day, check whether a newer Signpost is out. `false` turns the check off. |
+| `updateCheck` | `true` | Once a day, check whether a new Signpost release is out. `false` turns the check off. |
 
-The check runs `signpost-update --check`, which fetches the checkout you installed from and compares its upstream version with yours. It is the same source the update itself uses, so Signpost says a version is out exactly when an update would install one. It sends nothing about your setup, and it needs no network permission in OmniWM, since `init.luau` starts it.
+The check runs `signpost-update --check`, which asks the origin of the checkout you installed from for its release tags (`vX.Y.Z`) and compares the newest with yours. Commits pushed between releases don't count. It never prompts: an SSH key that wants a passphrase makes the check fail quietly instead. After a failed check it tries again after 1, 2, 4 … hours, at most once a day. It is the same source the update itself uses, so Signpost says a version is out exactly when an update would install one. It sends nothing about your setup, and it needs no network permission in OmniWM, since `init.luau` starts it.
 
 When a newer version is out, Signpost shows a notice once for that version, for 15 seconds. It stays up while your pointer is on it, and its close button dismisses it (see [Hover, dismiss and click](notices.md#hover-dismiss-and-click)). The cheat sheet's header shows it too, until you update; clicking it does the same as clicking the notice.
 
 To update, click the notice: the command palette opens on its commands, and you choose "Signpost: Update". The palette has that command at any time. It runs `signpost-update` in the background, and a notice says when Signpost is updated or why it couldn't be. With nothing new it stays quiet. The update's output goes to `.signpost-update.log` in your config folder.
 
-`signpost-update` pulls the checkout you installed from, then runs `install.sh` again, copied or linked as before. It refuses when the checkout has commits of its own that clash. You can also run it in a terminal.
+`signpost-update` exports the newest release from the checkout you installed from and runs its `install.sh`. The checkout's branch and any edits in it stay as they are. A linked install (`install.sh --link`) follows the checkout instead: pull there yourself. Only one update runs at a time, and an update that broke off is finished by running it again. You can also run it in a terminal.
 
 ### Update button in the bar
 
-If you use OmniWM's workspace bar, add the `signpost-update` widget to it. It stays out of sight while Signpost is up to date. When a newer version is out it shows an arrow, and one click on it updates: OmniWM lets a click in the bar run the update directly, which it doesn't allow from the notices.
+If you use OmniWM's workspace bar, add the `signpost-update` widget to it. It stays out of sight while Signpost is up to date. When a new release is out it shows an arrow, and one click on it updates: OmniWM lets a click in the bar run the update directly, which it doesn't allow from the notices.
 
 ```lua
 -- In shell/shell.luau, in your profile:

@@ -10,9 +10,16 @@ local function check(name: string, cond: boolean, got: any?)
     end
 end
 
-check("parse: newer", updatecheck.parse("Signpost 0.7.0 is out (you have 0.6.0)\n") == "0.7.0")
-check("parse: up to date", updatecheck.parse("Signpost 0.6.0 is up to date\n") == "0.6.0")
-check("parse: other", updatecheck.parse("signpost-update: no upstream") == nil and updatecheck.parse(nil) == nil)
+local function parsed(s: string?): string
+    local ok, v = updatecheck.parse(s)
+    return tostring(ok) .. " " .. tostring(v)
+end
+check("parse: due", parsed("Signpost 0.7.0 is out (you have 0.6.0)\n") == "true 0.7.0", parsed("Signpost 0.7.0 is out (you have 0.6.0)\n"))
+check("parse: up to date", parsed("Signpost 0.6.0 is up to date\n") == "true nil")
+check("parse: linked", parsed("Signpost 0.6.0 is up to date (linked to /x)\n") == "true nil")
+check("parse: other", parsed("signpost-update: no upstream") == "false nil" and parsed(nil) == "false nil")
+check("argv: the recorded bin folder first", string.find(updatecheck.ARGV[3], ".signpost-source", 1, true) ~= nil
+    and string.find(updatecheck.ARGV[3], "--check", 1, true) ~= nil)
 check("newer", updatecheck.newer("0.10.0", "0.9.9") and not updatecheck.newer("0.6.0", "0.6.0")
     and not updatecheck.newer(nil, "0.6.0"))
 
@@ -78,16 +85,43 @@ updatecheck.start({
 fire("saved")
 check("updated: var cleared", last() == "shell unset signpost.updateAvailable", last())
 
--- A failure: logged once, nothing kept, tried again on the next tick.
+-- A failure: logged once, then tried again after 1, 2, 4 … hours.
 fresh()
 fire("start")
-launches[1].fn({ status = "exited", code = 1, stdout = "", stderr = "signpost-update: main has no upstream branch\n" })
-check("failure: logged", #logs == 1 and string.find(logs[1], "no upstream", 1, true) ~= nil, logs[1])
-check("failure: nothing kept", stored["signpost.updateCheck"] == nil)
+launches[1].fn({ status = "exited", code = 1, stdout = "", stderr = "signpost-update: origin has no release\n" })
+check("failure: logged", #logs == 1 and string.find(logs[1], "no release", 1, true) ~= nil, logs[1])
+check("failure: counted", stored["signpost.updateCheck"].failures == 1 and stored["signpost.updateCheck"].at == nil)
 fire("hourly")
-check("failure: tried again", #launches == 2, #launches)
+check("failure: not again at once", #launches == 1, #launches)
+clock += updatecheck.HOUR
+fire("hourly")
+check("failure: again after an hour", #launches == 2, #launches)
 launches[2].fn({ status = "timed-out", stdout = "", stderr = "", error = "deadline" })
 check("failure: logged once", #logs == 1, #logs)
+clock += updatecheck.HOUR
+fire("hourly")
+check("failure: backs off to two hours", #launches == 2, #launches)
+clock += updatecheck.HOUR
+fire("hourly")
+check("failure: then tries", #launches == 3, #launches)
+
+-- Up to date: nothing published. A release equal to this half's version: nothing either.
+fresh()
+fire("start")
+launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is up to date\n", stderr = "" })
+check("up to date: cleared", last() == "shell unset signpost.updateAvailable", last())
+check("up to date: kept as an answer", stored["signpost.updateCheck"].at == clock)
+
+-- A release lower than this half (versions restarted): published, as signpost-update said it's due.
+fresh()
+fire("start")
+launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.1.0 is out (you have 0.6.0)\n", stderr = "" })
+check("restarted versions: published", last() == "shell set signpost.updateAvailable 0.1.0", last())
+
+-- A check saved with a clock that was set ahead: due again now.
+fresh({ ["signpost.updateCheck"] = { at = clock + 365 * updatecheck.DAY, latest = nil } })
+fire("start")
+check("clock ahead: checks", #launches == 1, #launches)
 
 if failures > 0 then error(failures .. " test(s) failed") end
 print("ok: updatecheck")

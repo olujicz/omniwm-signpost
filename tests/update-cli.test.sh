@@ -1,34 +1,48 @@
 #!/bin/sh
 # Run: tests/run.sh (or: sh tests/update-cli.test.sh). bin/signpost-update against throwaway
 # git repositories: a copy of this checkout as "origin", a clone installed into a throwaway
-# config, then a new version pushed to origin. omniwmctl is a stub that records the notices.
+# config, then releases tagged on origin. omniwmctl is a stub that records the notices.
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
-command -v git >/dev/null 2>&1 || { echo "ok: update-cli (skipped: no git)"; exit 0; }
+command -v git >/dev/null 2>&1 || { echo "FAIL update-cli: needs git"; exit 1; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/signpost update.XXXXXX")
+tmp=$(cd "$tmp" && pwd)
 trap 'rm -rf "$tmp"' EXIT
 fail=0
 check() { if eval "$2"; then :; else echo "FAIL $1"; fail=1; fi; }
-g() { git -c user.name=test -c user.email=test@example.com -c init.defaultBranch=main "$@" >/dev/null 2>&1; }
+g() { git -c user.name=test -c user.email=test@example.com -c init.defaultBranch=main -c tag.gpgSign=false -c commit.gpgSign=false "$@" >/dev/null 2>&1; }
+# release V: set the version everywhere on origin, commit, tag vV.
+release() {
+    cur=$(cat "$tmp/origin/VERSION")
+    for f in VERSION config/signpost/version.luau shell/widgets/signpost/version.luau; do
+        sed -i.bak "s/$cur/$1/" "$tmp/origin/$f" && rm "$tmp/origin/$f.bak"
+    done
+    g -C "$tmp/origin" commit -am "$1"
+    g -C "$tmp/origin" tag "v$1"
+}
 
-# origin: this working tree as one commit.
+# origin: this working tree as one commit, tagged as a release.
 mkdir "$tmp/origin"
 (cd "$here" && tar cf - --exclude .git --exclude docs/images .) | (cd "$tmp/origin" && tar xf -)
 g -C "$tmp/origin" init
 g -C "$tmp/origin" add -A
 g -C "$tmp/origin" commit -m start
-g clone "$tmp/origin" "$tmp/src"
+old=$(cat "$tmp/origin/VERSION")
 
 mkdir -p "$tmp/cfg" "$tmp/stub"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s/notices"\n' "$tmp" > "$tmp/stub/omniwmctl"
 chmod +x "$tmp/stub/omniwmctl"
-export PATH="$tmp/stub:$PATH" OMNIWM_CONFIG_DIR="$tmp/cfg" SIGNPOST_BIN_DIR="$tmp/bin"
-"$tmp/src/install.sh" "$tmp/cfg" >/dev/null
+export PATH="$tmp/stub:$PATH" OMNIWM_CONFIG_DIR="$tmp/cfg"
+g clone "$tmp/origin" "$tmp/src"
+SIGNPOST_BIN_DIR="$tmp/bin" "$tmp/src/install.sh" "$tmp/cfg" >/dev/null
+# SIGNPOST_BIN_DIR is not set from here on: the update finds the folder in the install's record.
 up() { "$tmp/bin/signpost-update" "$@" >"$tmp/out" 2>&1; }
 
-old=$(cat "$tmp/src/VERSION")
+if up --check; then echo "FAIL no release accepted"; fail=1; fi
+check "no release: message" 'grep -q "no vX.Y.Z tag" "$tmp/out"'
+g -C "$tmp/origin" tag "v$old"
 up --check
-check "check: up to date" 'grep -q "up to date" "$tmp/out"'
+check "check: up to date" 'grep -q "$old is up to date" "$tmp/out"'
 up
 check "update: nothing to do" 'grep -q "up to date" "$tmp/out"'
 check "update: no notice when up to date" '[ ! -f "$tmp/notices" ]'
@@ -39,50 +53,74 @@ i=0; until grep -q "up to date" "$tmp/cfg/.signpost-update.log" 2>/dev/null || [
 check "background: ran, output in the log" 'grep -q "up to date" "$tmp/cfg/.signpost-update.log"'
 check "background: nothing on its own output" '[ ! -s "$tmp/out" ]'
 
-# A new version on origin.
-for f in VERSION config/signpost/version.luau shell/widgets/signpost/version.luau; do
-    sed -i.bak "s/$old/9.9.9/" "$tmp/origin/$f" && rm "$tmp/origin/$f.bak"
-done
-g -C "$tmp/origin" commit -am "9.9.9"
+# Pushes to main between releases are not updates, even with a new VERSION.
+echo "-- unreleased" >> "$tmp/origin/config/signpost/setup.luau"
+g -C "$tmp/origin" commit -am "work in progress"
 up --check
-check "check: newer" 'grep -q "9.9.9 is out" "$tmp/out"'
+check "untagged push: still up to date" 'grep -q "$old is up to date" "$tmp/out"'
+
+# A release: installed from the tag, the checkout's branch and its own changes left alone.
+release 9.9.9
+srchead=$(git -C "$tmp/src" rev-parse HEAD)
+echo "-- mine, uncommitted" >> "$tmp/src/config/signpost/core.luau"
+up --check
+check "check: newer" 'grep -q "9.9.9 is out (you have $old)" "$tmp/out"'
 check "check: changes nothing" 'grep -q "$old" "$tmp/cfg/signpost/version.luau"'
 up
 check "update: says so" 'grep -q "$old → 9.9.9" "$tmp/out"'
 check "update: config half" 'grep -q "9.9.9" "$tmp/cfg/signpost/version.luau"'
 check "update: widget half" 'grep -q "9.9.9" "$tmp/cfg/shell/widgets/signpost/version.luau"'
+check "update: release content" 'grep -q "unreleased" "$tmp/cfg/signpost/setup.luau"'
+check "update: no uncommitted changes from the checkout" '! grep -q "mine, uncommitted" "$tmp/cfg/signpost/core.luau"'
+check "update: checkout untouched" '[ "$(git -C "$tmp/src" rev-parse HEAD)" = "$srchead" ] && grep -q "mine, uncommitted" "$tmp/src/config/signpost/core.luau"'
+check "update: record still names the checkout" '[ "$(sed -n 1p "$tmp/cfg/.signpost-source")" = "$tmp/src" ]'
+check "update: commands into the recorded folder" 'grep -q "9.9.9" "$tmp/cfg/.signpost-installed" && [ -x "$tmp/bin/signpost-update" ] && [ ! -e "$HOME/.local/bin/signpost-update.new" ]'
 check "update: still a copy" '[ ! -L "$tmp/cfg/signpost" ]'
 check "update: notice" 'grep -q "Signpost updated to 9.9.9" "$tmp/notices"'
+check "update: lock released" '[ ! -d "$tmp/cfg/.signpost-update.lock" ]'
+up --check
+check "then up to date" 'grep -q "9.9.9 is up to date" "$tmp/out"'
 
-# The checkout pulled by hand, without install.sh: nothing new upstream, yet an install is due.
-for f in VERSION config/signpost/version.luau shell/widgets/signpost/version.luau; do
-    sed -i.bak "s/9\.9\.9/9.9.11/" "$tmp/origin/$f" && rm "$tmp/origin/$f.bak"
-done
-g -C "$tmp/origin" commit -am "9.9.11"
-g -C "$tmp/src" pull --ff-only
+# An install that broke off (no completion record): the update finishes it.
+rm "$tmp/cfg/.signpost-installed"
 up --check
-check "pulled by hand: check names the installed version" 'grep -q "9.9.11 is out (you have 9.9.9)" "$tmp/out"'
+check "broken off: due" 'grep -q "9.9.9 is out" "$tmp/out"'
 up
-check "pulled by hand: update installs" 'grep -q "9.9.9 → 9.9.11" "$tmp/out" && grep -q "9.9.11" "$tmp/cfg/signpost/version.luau"'
+check "broken off: reinstalled" '[ -f "$tmp/cfg/.signpost-installed" ] && grep -q "→ 9.9.9" "$tmp/out"'
+
+# A version that is no release (any more), such as one from before versions restarted: due.
+for f in "$tmp/cfg/signpost/version.luau" "$tmp/cfg/shell/widgets/signpost/version.luau"; do
+    sed -i.bak "s/9\.9\.9/10.8.0/" "$f" && rm "$f.bak"
+done
+echo 10.8.0 > "$tmp/cfg/.signpost-installed"
 up --check
-check "pulled by hand: then up to date" 'grep -q "9.9.11 is up to date" "$tmp/out"'
+check "retired version: due" 'grep -q "9.9.9 is out (you have 10.8.0)" "$tmp/out"'
+up
+check "retired version: installed" 'grep -q "9.9.9" "$tmp/cfg/signpost/version.luau"'
+rm -f "$tmp/notices"
+
+# A second update while one runs: refused.
+mkdir "$tmp/cfg/.signpost-update.lock"
+release 9.9.10
+if up; then echo "FAIL second update accepted"; fail=1; fi
+check "locked: message" 'grep -q "another update is running" "$tmp/out"'
+check "locked: lock kept for its owner" '[ -d "$tmp/cfg/.signpost-update.lock" ]'
+rmdir "$tmp/cfg/.signpost-update.lock"
+up
+check "unlocked: installs" 'grep -q "9.9.10" "$tmp/cfg/signpost/version.luau"'
+rm -f "$tmp/notices"
 
 # An install that fails, in the background: a red notice that says where the log is.
 printf '#!/bin/sh\nexit 1\n' > "$tmp/origin/install.sh"
-echo "9.9.10" > "$tmp/origin/VERSION"
-g -C "$tmp/origin" commit -am "broken install"
+release 9.9.11
 if SIGNPOST_UPDATE_LOG="$HOME/.signpost-update.log" up; then echo "FAIL broken install accepted"; fail=1; fi
 check "failed: red notice with the log" 'grep -q "update failed" "$tmp/notices" && grep -q "red" "$tmp/notices" && grep -q "Log: ~/.signpost-update.log" "$tmp/notices"'
-rm -f "$tmp/notices"
+check "failed: old install kept" 'grep -q "9.9.10" "$tmp/cfg/signpost/version.luau"'
 
-# Local changes in the checkout that clash: refused, with a notice, nothing installed.
-echo "mine" > "$tmp/src/VERSION"
-g -C "$tmp/src" commit -am mine
-echo "10.0.0" > "$tmp/origin/VERSION"
-g -C "$tmp/origin" commit -am "10.0.0"
-if up; then echo "FAIL diverged checkout accepted"; fail=1; fi
-check "diverged: message" 'grep -q "changes of its own" "$tmp/out"'
-check "diverged: gray notice, not a failure" 'grep -q "update Signpost from here" "$tmp/notices" && grep -q "gray" "$tmp/notices" && ! grep -q "red" "$tmp/notices"'
+# A linked install follows its checkout: nothing fetched.
+SIGNPOST_BIN_DIR="$tmp/bin" "$tmp/src/install.sh" --link "$tmp/cfg" >/dev/null
+up --check
+check "linked: up to date" 'grep -q "up to date (linked" "$tmp/out"'
 
 # Without a record of the install: refused.
 rm "$tmp/cfg/.signpost-source"

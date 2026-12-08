@@ -1,8 +1,11 @@
 #!/bin/sh
-# Update Signpost: pull the checkout it was installed from, then install again, the same way
-# (copied or linked) into the same config folder. Shows the result as a notice too.
+# Update Signpost to the newest release (the highest vX.Y.Z tag on the origin of the checkout it
+# was installed from), into the same config folder. The checkout's branch and working tree are
+# left alone: the release is exported from the tag. A linked install (--link) follows its
+# checkout instead, and is only reinstalled if it broke off. Shows the result as a notice too.
+# With `git config signpost.verifyTags true` in the checkout, a release must have a valid signature.
 #   signpost-update [--check | --background]
-#   --check: only say whether a newer version is out; changes nothing.
+#   --check: only say whether a newer release is out; changes nothing.
 #   --background: start the update apart from the caller and return at once, its output in
 #   <config>/.signpost-update.log ("Signpost: Update" in the palette uses it: the install reloads
 #   OmniWM's config, which stops the programs that config started).
@@ -55,45 +58,83 @@ main() {
     [ -f "$record" ] || here "no $record; run install.sh from your checkout once"
     src=$(sed -n 1p "$record")
     how=$(sed -n 2p "$record")
+    bin=$(sed -n 3p "$record")
+    [ -n "$bin" ] || bin=$(dirname "$0")
     [ -d "$src/.git" ] || here "$src is not a git checkout"
     command -v git >/dev/null 2>&1 || here "needs git"
+    # Never a prompt: this runs from OmniWM, with no one to answer one.
+    GIT_TERMINAL_PROMPT=0
+    GIT_SSH_COMMAND=${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}
+    export GIT_TERMINAL_PROMPT GIT_SSH_COMMAND
 
-    old=$(cat "$src/VERSION")
-    # The version installed now: the checkout may have moved on since (a `git pull` there without
-    # install.sh), and then an install is due even with nothing new upstream.
-    installed=$(sed -n 's/^return "\(.*\)"$/\1/p' "$dir/signpost/version.luau" 2>/dev/null | head -n 1)
-    [ -n "$installed" ] || installed=$old
-    git -C "$src" fetch --quiet --tags origin || stop "Can't check for Signpost updates" "the repository didn't answer" wifi.slash
-    branch=$(git -C "$src" symbolic-ref --quiet --short HEAD) || here "$src is not on a branch"
-    upstream=$(git -C "$src" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null) \
-        || here "$branch has no upstream branch"
-    behind=$(git -C "$src" rev-list --count "HEAD..$upstream")
-    new=$(git -C "$src" show "$upstream:VERSION" 2>/dev/null || echo "$old")
+    # One update at a time (the palette and the bar button can both start one). A lock left by
+    # a run that died goes after 10 minutes.
+    if [ "$check" = 0 ]; then
+        lock="$dir/.signpost-update.lock"
+        find "$lock" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null || :
+        mkdir "$lock" 2>/dev/null || stop "Signpost is already updating" "another update is running" clock
+        trap 'rmdir "$lock" 2>/dev/null || :; [ -z "${stage:-}" ] || rm -rf "$stage"' EXIT
+        trap 'exit 1' HUP INT TERM
+    fi
+
+    # The version of the complete install (install.sh writes it last), "" when an install broke off.
+    installed=$(cat "$dir/.signpost-installed" 2>/dev/null || :)
+    cfgv=$(sed -n 's/^return "\(.*\)"$/\1/p' "$dir/signpost/version.luau" 2>/dev/null | head -n 1)
+    widv=$(sed -n 's/^return "\(.*\)"$/\1/p' "$dir/shell/widgets/signpost/version.luau" 2>/dev/null | head -n 1)
+    [ -n "$installed" ] || installed=${cfgv:-unknown}
+    whole=1
+    [ -f "$dir/.signpost-installed" ] && [ "$cfgv" = "$installed" ] && [ "$widv" = "$installed" ] || whole=0
+
+    # A linked install follows its checkout as it is: nothing to fetch, only finish a broken one.
+    if [ "$how" = link ]; then
+        want=$(cat "$src/VERSION")
+        if [ "$check" = 1 ] || { [ "$whole" = 1 ] && [ "$installed" = "$want" ]; }; then
+            echo "Signpost $installed is up to date (linked to $src)"
+            exit 0
+        fi
+        SIGNPOST_BIN_DIR="$bin" "$src/install.sh" --link "$dir" >/dev/null || fail "install.sh failed"
+        echo "Signpost updated: $installed → $want"
+        notify "Signpost updated to $want" --text "From $installed · OmniWM reloads it now" --symbol checkmark.circle --accent green --seconds 6
+        exit 0
+    fi
+
+    # Releases are the tags vX.Y.Z on origin; pushes to a branch between them are not updates.
+    tags=$(git -C "$src" ls-remote --tags --refs origin 'refs/tags/v*') \
+        || stop "Can't check for Signpost updates" "the repository didn't answer" wifi.slash
+    versions=$(printf '%s\n' "$tags" | sed -n 's#.*refs/tags/v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)$#\1#p' \
+        | sort -t. -k1,1n -k2,2n -k3,3n)
+    latest=$(printf '%s\n' "$versions" | tail -n 1)
+    [ -n "$latest" ] || here "origin has no release (no vX.Y.Z tag)"
+    # Due: a newer release, a version that isn't a release (any more), or an install that broke off.
+    newest=$(printf '%s\n%s\n' "$installed" "$latest" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+    due=0
+    if [ "$whole" = 0 ]; then due=1
+    elif [ "$installed" != "$latest" ]; then
+        if [ "$newest" = "$latest" ] || ! printf '%s\n' "$versions" | grep -qx "$installed"; then due=1; fi
+    fi
 
     if [ "$check" = 1 ]; then
-        if [ "$behind" != 0 ]; then echo "Signpost $new is out (you have $installed)"
-        elif [ "$installed" != "$old" ]; then echo "Signpost $old is out (you have $installed)"
+        if [ "$due" = 1 ]; then echo "Signpost $latest is out (you have $installed)"
         else echo "Signpost $installed is up to date"; fi
         exit 0
     fi
-    if [ "$behind" = 0 ] && [ "$installed" = "$old" ]; then
+    if [ "$due" = 0 ]; then
         # Nothing to do: said here only, no notice.
         echo "Signpost $installed is up to date"
         exit 0
     fi
 
-    if [ "$behind" != 0 ]; then
-        git -C "$src" merge --ff-only --quiet "$upstream" \
-            || here "$src has changes of its own (git status there)"
+    # The release as committed, apart from the checkout's own branch and changes.
+    git -C "$src" fetch --quiet --no-tags origin "+refs/tags/v$latest:refs/tags/v$latest" \
+        || stop "Can't check for Signpost updates" "the repository didn't answer" wifi.slash
+    if [ "$(git -C "$src" config --bool signpost.verifyTags 2>/dev/null)" = true ]; then
+        git -C "$src" verify-tag "v$latest" >/dev/null 2>&1 || fail "v$latest has no valid signature"
     fi
-    if [ "$how" = link ]; then
-        "$src/install.sh" --link "$dir" >/dev/null || fail "install.sh failed"
-    else
-        "$src/install.sh" "$dir" >/dev/null || fail "install.sh failed"
-    fi
-    new=$(cat "$src/VERSION")
-    echo "Signpost updated: $installed → $new"
-    notify "Signpost updated to $new" --text "From $installed · OmniWM reloads it now" --symbol checkmark.circle --accent green --seconds 6
+    stage=$(mktemp -d "${TMPDIR:-/tmp}/signpost-update.XXXXXX")
+    git -C "$src" archive "v$latest" | tar -x -C "$stage" || fail "couldn't export v$latest"
+    SIGNPOST_SOURCE="$src" SIGNPOST_BIN_DIR="$bin" "$stage/install.sh" "$dir" >/dev/null || fail "install.sh failed"
+    echo "Signpost updated: $installed → $latest"
+    notify "Signpost updated to $latest" --text "From $installed · OmniWM reloads it now" --symbol checkmark.circle --accent green --seconds 6
 }
 
 main "$@"

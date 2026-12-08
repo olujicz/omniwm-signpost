@@ -90,5 +90,29 @@ printf "return { profiles = { default = { island = { root = 'signpost' } } } }\n
 run "$cfg"
 check "single-quoted root: quiet" '! grep -q "replaces the island" "$tmp/out"'
 
+# Finder's .DS_Store is no change of the user's: no backup.
+rm -rf "$cfg/.backups"; run "$cfg"
+touch "$cfg/signpost/.DS_Store"
+run "$cfg"
+check ".DS_Store: no backup" '[ ! -d "$cfg/.backups" ]'
+# A file the user added counts as a change, even an empty one: kept in a backup.
+touch "$cfg/signpost/mine.luau"
+run "$cfg"
+check "added file: backed up" 'ls "$cfg"/.backups/*/signpost/mine.luau >/dev/null 2>&1'
+check "complete: version recorded" '[ "$(cat "$cfg/.signpost-installed")" = "$(cat "$here/VERSION")" ]'
+check "complete: bin folder recorded" '[ "$(sed -n 3p "$cfg/.signpost-source")" = "$tmp/bin" ]'
+check "no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
+
+# A copy that fails halfway: the installed copy stays as it was, and isn't marked complete.
+co="$tmp/broken checkout"; mkdir "$co"
+(cd "$here" && tar cf - --exclude .git --exclude docs/images .) | (cd "$co" && tar xf -)
+echo 9.9.9 > "$co/VERSION"
+chmod 000 "$co/config/signpost/json.luau"
+if "$co/install.sh" "$cfg" >"$tmp/out" 2>&1; then echo "FAIL unreadable source accepted"; fail=1; fi
+chmod 644 "$co/config/signpost/json.luau"
+check "failed copy: old install intact" '[ -f "$cfg/signpost/setup.luau" ] && [ -f "$cfg/shell/widgets/signpost/init.luau" ]'
+check "failed copy: not marked complete" '[ "$(cat "$cfg/.signpost-installed")" != 9.9.9 ]'
+check "failed copy: no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
+
 [ "$fail" = 0 ] && echo "ok: install"
 exit "$fail"

@@ -4,7 +4,7 @@ Any script can show a notice in the Signpost island: when a build ends, a downlo
 
 ## signpost-notice
 
-The installer puts `signpost-notice` in `~/.local/bin`. It needs `jq` (`brew install jq`).
+The installer puts `signpost-notice` in `~/.local/bin`.
 
 ```sh
 signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle --accent green --seconds 4
@@ -90,7 +90,7 @@ Find an app's bundle id with `osascript -e 'id of app "Safari"'`.
 
 ## omniwmctl triggers
 
-`signpost-notice` is a wrapper around one `omniwmctl` call. You can send the triggers yourself, for example from a script that has no `jq`:
+`signpost-notice` is a wrapper around one `omniwmctl` call. You can send the triggers yourself:
 
 ```sh
 omniwmctl shell trigger signpost show '{"title":"Hello","text":"From a script","accent":"green"}'
