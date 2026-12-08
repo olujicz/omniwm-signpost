@@ -4,6 +4,8 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+- The update button no longer stays after you install: an update check answered for the version you had is dropped, and Signpost asks again a minute after loading.
+
 ## 0.1.0 (2026-12-08)
 
 Versions restart here. Signpost went through nine versions in its first week (tagged 0.1.0 to 0.8.0, now removed); from now on a release comes when a set of changes is worth it, and pushes to `main` between releases never reach you.

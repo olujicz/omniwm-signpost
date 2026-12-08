@@ -5,7 +5,8 @@
 -- signpost.updateAvailable: the island shows a notice, the signpost-update bar widget a button.
 -- signpost-update decides what is due (a newer release, or any release when the installed
 -- version is none, as after versions restarted at 0.1.0): this side only passes it on.
--- The last answer is kept, so a reload publishes it again without asking. Tested by
+-- The last answer is kept, so a reload publishes it again without asking, but only while this
+-- half is still the version that asked: after an install it's dropped and asked again. Tested by
 -- tests/updatecheck.test.luau.
 
 local updatecheck = {}
@@ -14,7 +15,8 @@ updatecheck.DAY = 24 * 60 * 60
 updatecheck.HOUR = 60 * 60
 updatecheck.STARTUP = 60 -- quiet for a minute after the config loads
 updatecheck.VAR = "signpost.updateAvailable"
--- { at = Unix seconds, latest = release due or nil } after an answer; { failedAt, failures } after none.
+-- { at = Unix seconds, latest = release due or nil, installed = this half's version } after an
+-- answer; { failedAt, failures, installed } after none.
 local KEY = "signpost.updateCheck"
 
 -- signpost-update with `flag`: from the folder install.sh recorded (line 3 of .signpost-source),
@@ -60,6 +62,13 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
     local logged = false
     local pending = false -- a check is running
 
+    -- The saved answer, if it was given to this version: one from before an install is stale.
+    local function saved(): any
+        local last = wm.store.get(KEY)
+        if type(last) == "table" and last.installed == current then return last end
+        return nil
+    end
+
     local function publish(latest: any)
         if type(latest) == "string" and version(latest) and latest ~= current then
             wm.dispatch("shell", "set", updatecheck.VAR, latest)
@@ -70,8 +79,8 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
 
     -- The last answer, from a callback (dispatch works only there), as the other switches.
     wm.timer({ afterSeconds = 1 }, function()
-        local saved = wm.store.get(KEY)
-        publish(type(saved) == "table" and saved.latest or nil)
+        local last = saved()
+        publish(last and last.latest or nil)
     end)
 
     -- When the next check is due: a day after an answer; after no answer (offline, a checkout
@@ -92,7 +101,7 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
     end
 
     local function check()
-        local last = wm.store.get(KEY)
+        local last = saved()
         if pending or not due(last) then return end
         pending = true
         wm.launch(updatecheck.ARGV, function(result: any)
@@ -107,11 +116,11 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
                 end
                 local failures = if type(last) == "table" and last.at == nil then (tonumber(last.failures) or 0) + 1 else 1
                 -- What was due before stays due.
-                wm.store.set(KEY, { failedAt = clock(), failures = failures,
+                wm.store.set(KEY, { failedAt = clock(), failures = failures, installed = current,
                     latest = if type(last) == "table" then last.latest else nil })
                 return
             end
-            wm.store.set(KEY, { at = clock(), latest = latest })
+            wm.store.set(KEY, { at = clock(), latest = latest, installed = current })
             publish(latest)
         end)
     end
