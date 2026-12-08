@@ -5,7 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 analyze() { if command -v mise >/dev/null 2>&1; then mise exec luau@0.748 -- luau-analyze "$@"; else luau-analyze "$@"; fi; }
-out=$(analyze config/signpost/*.luau shell/widgets/signpost/*.luau shell/widgets/signpost/sheet/*.luau shell/widgets/signpost-update/*.luau 2>&1 || true)
+out=$(analyze config/signpost/*.luau shell/widgets/signpost/*.luau shell/widgets/signpost/sheet/*.luau shell/widgets/signpost-update/*.luau shell/widgets/signpost-pomodoro/*.luau 2>&1 || true)
 left=$(printf '%s\n' "$out" | grep -v 'config/signpost/core\.luau([0-9]*,[0-9]*): TypeError: Unknown require: unsupported path' | grep -v '^$' || true)
 if [ -n "$left" ]; then
     printf '%s\n' "$left"

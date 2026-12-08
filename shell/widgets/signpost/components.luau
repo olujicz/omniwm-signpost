@@ -9,7 +9,7 @@
 
 local components = {}
 
-export type Mount = { id: string, title: string, compact: string, expanded: string? }
+export type Mount = { id: string, widget: string, title: string, compact: string, expanded: string?, overlay: string? }
 
 -- Views tried for the strip, best first; else the package's first view.
 local COMPACT = { "compact", "bar", "peek" }
@@ -39,9 +39,11 @@ function components.mounts(infos: { any }?, catalog: { any }?): { Mount }
         end
         table.insert(out, {
             id = info.id,
+            widget = info.widget,
             title = if type(info.title) == "string" and info.title ~= "" then info.title else info.widget,
             compact = compact,
             expanded = if has(declared, "expanded") and compact ~= "expanded" then "expanded" else nil,
+            overlay = if has(declared, "overlay") then "overlay" else nil,
         })
     end
     return out
@@ -56,6 +58,45 @@ function components.split(list: { Mount }, notched: boolean): ({ Mount }, { Moun
         table.insert(if i <= half then left else right, m)
     end
     return left, right
+end
+
+-- Hide until hover: setup{ componentsOnHover = true } sets shell var signpost.components to "hover".
+function components.onHover(vars: { [string]: string }?): boolean
+    return vars ~= nil and vars["signpost.components"] == "hover"
+end
+
+-- Where the pointer reveals hidden components: over the notch, else this wide in the top middle.
+components.ZONE_W = 200
+
+function components.zone(width: number, h: number, notch: { x: number, w: number, h: number }?): { x: number, w: number, h: number }
+    if notch then return { x = notch.x, w = notch.w, h = h } end
+    local w = math.min(components.ZONE_W, width)
+    return { x = math.floor((width - w) / 2), w = w, h = h }
+end
+
+-- Notes that the pointer entered (`inside`) or left the part `key` (the zone, a strip half, the
+-- panel) in `state.hoverIn`; true while it is on any of them.
+function components.track(state: { [string]: any }, key: string, inside: boolean): boolean
+    local set = state.hoverIn or {}
+    set[key] = if inside then true else nil
+    state.hoverIn = set
+    return next(set) ~= nil
+end
+
+-- True while the pointer is on any part (components.track).
+function components.inside(state: { [string]: any }): boolean
+    return state.hoverIn ~= nil and next(state.hoverIn) ~= nil
+end
+
+-- Components designed for the pure-black Dynamic Island panel (instead of a themed glass sheet).
+function components.isDarkPanel(widget: string?): boolean
+    return widget == "signpost-pomodoro"
+end
+
+-- True when a component's activity asks for its full-screen `overlay` view.
+function components.wantsOverlay(activity: any): boolean
+    if type(activity) ~= "table" or type(activity.views) ~= "table" then return false end
+    return table.find(activity.views, "overlay") ~= nil
 end
 
 return components

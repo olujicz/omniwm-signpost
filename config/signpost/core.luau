@@ -8,6 +8,7 @@ local bring = require("./bring")
 local meeting = require("./meeting")
 local VERSION = require("./version")
 local updatecheck = require("./updatecheck")
+local presence = require("./presence")
 
 local core = {}
 
@@ -340,6 +341,9 @@ function core.make(wm: any): (options: any?) -> ()
             end)
         end
 
+        -- Back at the Mac: tells the Pomodoro component (presence.luau).
+        if opts.pomodoroAutoStart then presence.start(wm) end
+
         -- Once a day: is a newer version out? (signpost-update --check; updatecheck.luau)
         if opts.updateCheck then
             updatecheck.start(wm, VERSION)
@@ -469,6 +473,12 @@ function core.make(wm: any): (options: any?) -> ()
                 wm.dispatch("shell", "unset", "signpost.columnMap")
             else
                 wm.dispatch("shell", "set", "signpost.columnMap", "off")
+            end
+            -- Island components hidden until the pointer reaches the notch (overlays.luau).
+            if opts.componentsOnHover then
+                wm.dispatch("shell", "set", "signpost.components", "hover")
+            else
+                wm.dispatch("shell", "unset", "signpost.components")
             end
             if opts.noticePosition == "top" then
                 wm.dispatch("shell", "set", "signpost.noticePosition", "top")

@@ -50,10 +50,12 @@ export type Options = {
     showWorkspaces: boolean?,
     showFloating: boolean?,
     updateCheck: boolean,
+    componentsOnHover: boolean,
+    pomodoroAutoStart: boolean,
 }
 
 local KNOWN = {
-    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", meetingMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean", updateCheck = "boolean",
+    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", meetingMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean", updateCheck = "boolean", componentsOnHover = "boolean", pomodoroAutoStart = "boolean",
     tint = "number", style = "string", noticePosition = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true, meeting = true }
@@ -77,7 +79,7 @@ function options.normalize(raw: any): (Options, { string })
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
         noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
         columnMap = true, followAppearance = true, bringHere = true, meetingMode = true, updateCheck = true,
-        noticePosition = "bottom" }
+        componentsOnHover = false, pomodoroAutoStart = false, noticePosition = "bottom" }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
         table.insert(problems, "options must be a table, got " .. type(raw))
@@ -110,6 +112,8 @@ function options.normalize(raw: any): (Options, { string })
     if ok("showWorkspaces") then out.showWorkspaces = raw.showWorkspaces end
     if ok("showFloating") then out.showFloating = raw.showFloating end
     if ok("updateCheck") then out.updateCheck = raw.updateCheck end
+    if ok("componentsOnHover") then out.componentsOnHover = raw.componentsOnHover end
+    if ok("pomodoroAutoStart") then out.pomodoroAutoStart = raw.pomodoroAutoStart end
     if ok("tint") then
         if finite(raw.tint) and raw.tint >= 0 and raw.tint <= 1 then
             out.tint = raw.tint

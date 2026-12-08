@@ -37,7 +37,7 @@ The cheat sheet adapts to what you are doing:
 - Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
 - Apps that aren't installed are left off the Workspaces card.
 
-**Island components.** Signpost takes over OmniWM's island, so it also hosts the island's components: small packages such as a clock or a timer. They show in a strip on the menu bar, split around the notch if your display has one. See [Island components](docs/configuration.md#island-components).
+**Island components.** Signpost takes over OmniWM's island, so it also hosts the island's components: small packages such as a clock or a timer. They show in a strip on the menu bar, split around the notch if your display has one, or stay hidden until you hover the notch. Signpost brings a Pomodoro timer of its own. See [Island components](docs/configuration.md#island-components).
 
 **Follows your theme.** Notices, the cheat sheet, the column map and the meeting chip use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark. The component strip stays black so it blends with the notch.
 
@@ -161,7 +161,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/olujicz/omniwm-s
 
 1. Remove the `require("./signpost/setup")` line from `init.luau`.
 2. Set your island root in `shell/shell.luau` back to what it was.
-3. Delete `signpost/`, `shell/widgets/signpost/` and `shell/widgets/signpost-update/` from your config folder, and `~/.local/bin/signpost-notice` and `~/.local/bin/signpost-update`. Take `"signpost-update"` out of your bar if you added it.
+3. Delete `signpost/`, `shell/widgets/signpost/`, `shell/widgets/signpost-update/` and `shell/widgets/signpost-pomodoro/` from your config folder, and `~/.local/bin/signpost-notice` and `~/.local/bin/signpost-update`. Take `"signpost-update"` out of your bar if you added it.
 4. OmniWM reloads on its own; restart it if the island still shows Signpost.
 
 ## License
