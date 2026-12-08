@@ -168,17 +168,19 @@ With `componentsOnHover = true` in `setup{}` (default `false`), the strip stays 
 
 ### Pomodoro
 
-Signpost installs one component of its own, `signpost-pomodoro`: focus and break sessions in the island.
+Signpost installs one component of its own, `signpost-pomodoro`: focus and break sessions in the island. It is off until you list it; take the line out of `components` to turn it off again (a running session stops showing, and its state is kept for next time).
 
 ```lua
 components = {
     { id = "pomodoro", widget = "signpost-pomodoro" },
-    -- or with your own lengths, in minutes:
-    -- { id = "pomodoro", widget = "signpost-pomodoro", focus = 50, shortBreak = 10, longBreak = 20, rounds = 3 },
+    -- or with your own lengths, in minutes, and the break screen's rules:
+    -- { id = "pomodoro", widget = "signpost-pomodoro", focus = 50, shortBreak = 10, discipline = "off" },
 },
 ```
 
-The strip shows the time left. The larger view has start or pause, skip and start over. When a session ends, a notice tells you, and the larger view offers the next one; nothing starts by itself. A session keeps running through a reload or a restart.
+The strip shows the time left. The larger view has start or pause, skip, start over, and a chip that switches between classic 25/5 and deep work 50/10 (a 30-minute long break after 2 rounds). When focus ends, a full-screen break screen offers the break; during it, a short line nudges you to rest. A session keeps running through a reload or a restart.
+
+Breaks you skip, cut short or put off count as strikes, and their time is added to the next break (up to 10 minutes). Each strike takes a way out off the break screen: first +5 min, then +2 min and End break early, then Skip and Pause. A break you keep to the end takes a strike off; a long one clears them all.
 
 | Option | Default | What it does |
 |---|---|---|
@@ -186,5 +188,9 @@ The strip shows the time left. The larger view has start or pause, skip and star
 | `shortBreak` | `5` | Minutes of a short break. |
 | `longBreak` | `15` | Minutes of the long break. |
 | `rounds` | `4` | Focus sessions before the long break. |
+| `breakTone` | `"gentle"` | The break screen's lines: `"gentle"` or `"firm"`. Firm from the first strike either way. |
+| `discipline` | `"escalating"` | `"escalating"` as above, `"strict"` (no way out from the start) or `"off"` (every button, always). |
+
+**Start when you're back.** With `pomodoroAutoStart = true` in `setup{}` (default `false`), focus starts by itself when the Mac is back in use after a lock, a sleep or 5 idle minutes, if nothing is running. Time away at least as long as a due break counts as that break. Leave it out and nothing starts by itself.
 
 OmniWM's Default profile ships no other components, so you add those packages to `shell/widgets/` yourself. See OmniWM's [component reference](https://github.com/OmniNull/OmniWM/blob/main/website/src/content/docs/omnishell/reference/components-configuration.mdx).
