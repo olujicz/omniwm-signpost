@@ -34,6 +34,16 @@ o, problems = options.normalize({ tint = 0.7 })
 check("tint kept", o.tint == 0.7 and #problems == 0)
 o, problems = options.normalize({ tint = 2 })
 check("tint out of range: dropped", o.tint == nil and #problems == 1, problems[1])
+o, problems = options.normalize({ tint = 0 / 0 })
+check("tint NaN: dropped", o.tint == nil and #problems == 1, problems[1])
+o, problems = options.normalize({ tint = math.huge })
+check("tint infinite: dropped", o.tint == nil and #problems == 1, problems[1])
+for _, bad in { math.huge, -math.huge, 0 / 0 } do
+    o, problems = options.normalize({ positions = { notice = { at = "top", x = bad, y = 0 }, hud = { at = "top", x = 0, y = bad } } })
+    check("positions: non-finite nudge dropped (" .. tostring(bad) .. ")",
+        o.positions ~= nil and o.positions.notice == nil and o.positions.hud == nil and #problems == 2, #problems)
+end
+check("finite", options.finite(1.5) and not options.finite(math.huge) and not options.finite(0 / 0) and not options.finite("1"))
 o, problems = options.normalize({ tint = "solid" })
 check("tint not a number: dropped", o.tint == nil and #problems == 1, problems[1])
 

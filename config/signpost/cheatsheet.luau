@@ -173,7 +173,7 @@ end
 
 -- Only well-typed prefs reach the widget: hide = {id}, labels = {id = text}, and booleans.
 function cheatsheet.prefs(raw: any): Prefs
-    local out: Prefs = { hide = {}, labels = {}, showWorkspaces = true, showFloating = true, followMode = true, followLayout = true,
+    local out: Prefs = { hide = {}, labels = json.object({}), showWorkspaces = true, showFloating = true, followMode = true, followLayout = true,
         runActions = true }
     if type(raw) ~= "table" then return out end
     for _, id in (if type(raw.hide) == "table" then raw.hide else {}) do
@@ -340,6 +340,45 @@ function cheatsheet.installedFrom(stdout: string): { [string]: boolean }?
     local any = false
     for line in string.gmatch(stdout, "[^\n]+") do
         local id = string.match(line, "kMDItemCFBundleIdentifier = ([A-Za-z0-9._-]+)[ \t\r\n]*$")
+        if id then
+            set[lowerAscii(id)] = true
+            any = true
+        end
+    end
+    return if any then set else nil
+end
+
+-- The ids in `ids` that `installed` (from installedFrom) doesn't have. Spotlight's index can be
+-- partial, so these get a second look in the app folders before they leave the sheet.
+function cheatsheet.unlisted(ids: { string }, installed: { [string]: boolean }): { string }
+    local out: { string } = {}
+    for _, id in ids do
+        if not installed[lowerAscii(id)] then table.insert(out, id) end
+    end
+    return out
+end
+
+-- The usual app folders, one level of subfolders included (/System/Applications/Utilities, a vendor's
+-- folder). A program that prints the bundle id of every app there, one per line.
+cheatsheet.APP_DIRS = { "/Applications", "/System/Applications", "$HOME/Applications" }
+function cheatsheet.appScanArgv(): { string }
+    local globs: { string } = {}
+    for _, dir in cheatsheet.APP_DIRS do
+        table.insert(globs, '"' .. dir .. '"/*.app')
+        table.insert(globs, '"' .. dir .. '"/*/*.app')
+    end
+    return { "/bin/sh", "-c", "for a in " .. table.concat(globs, " ")
+        .. '; do [ -f "$a/Contents/Info.plist" ] || continue; '
+        .. 'id=$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$a/Contents/Info.plist" 2>/dev/null) '
+        .. '&& printf \'%s\\n\' "$id"; done; exit 0' }  -- locale-safe: a shell printf format, not a Lua pattern
+end
+
+-- The bundle ids in appScanArgv's output, lower-cased; nil when it found none (unknown).
+function cheatsheet.idsFrom(stdout: string): { [string]: boolean }?
+    local set: { [string]: boolean } = {}
+    local any = false
+    for line in string.gmatch(stdout, "[^\n]+") do
+        local id = string.match(line, "^[ \t]*([A-Za-z0-9._-]+)[ \t\r]*$")
         if id then
             set[lowerAscii(id)] = true
             any = true

@@ -66,6 +66,12 @@ function options.isKey(v: string): boolean
     return string.match(v, "^[A-Za-z][A-Za-z0-9]*$") ~= nil
 end
 
+-- A real number: not NaN and not math.huge either way.
+local function finite(v: any): boolean
+    return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+options.finite = finite
+
 function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
@@ -105,7 +111,7 @@ function options.normalize(raw: any): (Options, { string })
     if ok("showFloating") then out.showFloating = raw.showFloating end
     if ok("updateCheck") then out.updateCheck = raw.updateCheck end
     if ok("tint") then
-        if raw.tint >= 0 and raw.tint <= 1 then
+        if finite(raw.tint) and raw.tint >= 0 and raw.tint <= 1 then
             out.tint = raw.tint
         else
             table.insert(problems, "tint must be from 0 to 1, got " .. tostring(raw.tint))
@@ -140,7 +146,7 @@ function options.normalize(raw: any): (Options, { string })
             local align = if type(at) == "string" then options.SPOTS[at] else nil
             if not align then
                 table.insert(problems, "positions." .. piece .. " must be " .. SPOT_LIST .. ", got " .. tostring(at))
-            elseif type(x) ~= "number" or type(y) ~= "number" or x ~= x or y ~= y then
+            elseif not finite(x) or not finite(y) then
                 table.insert(problems, "positions." .. piece .. ": x and y must be numbers (points)")
             else
                 positions[piece] = { at = align, x = x, y = y }

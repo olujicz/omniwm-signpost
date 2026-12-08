@@ -209,6 +209,17 @@ end
 check("update: started, quiet", not said("Can't update Signpost"))
 launched.fn({ status = "exited", code = 127 })
 check("update: didn't start, notice", said("Can't update Signpost") and has("log signpost: couldn't start signpost-update"))
+-- One launch at a time: a second request while the first runs starts nothing.
+reset()
+fresh()({ settings = settings, updateCheck = false })
+updateCmd = commands["Signpost: Update"]
+updateCmd({})
+updateCmd({})
+check("update: not launched twice while running", #launches == 1, #launches)
+check("update: second request logged", has("log signpost: signpost-update is already starting"))
+launches[1].fn({ status = "exited", code = 0 })
+updateCmd({})
+check("update: launched again once the first is done", #launches == 2, #launches)
 
 reset()
 fresh()({ settings = settings })
@@ -536,6 +547,173 @@ upd({ id = "w2", windows = { { id = "w1", manualOverride = "force-float" }, { id
 local afterFirst = #shown()
 upd({ id = "w1", windows = { { id = "w1", app = "Finder" }, { id = "w2", app = "Notes" } }, workspaces = {} })
 check("reload: un-toggle known as your own", #shown() == afterFirst, #shown())
+
+-- The bring key's window survives a reload (omniwm.store).
+reset()
+fresh()({ settings = settings })
+runTimers()
+handlers["window.open"](opened(false))
+check("bring memory: saved", stored["signpost.lastElsewhere"] == "n1", stored["signpost.lastElsewhere"])
+reset(stored)
+fresh()({ settings = settings })
+keyed["Control+Option+Command+G"](here)
+check("bring memory: brings after a reload", has("window summon-right n1"))
+check("bring memory: used up", stored["signpost.lastElsewhere"] == nil)
+-- A minimized window isn't brought, and is kept for when it's back; a closed one is forgotten.
+reset()
+fresh()({ settings = settings })
+runTimers()
+handlers["window.open"](opened(false))
+local minimizedHere = table.clone(here)
+minimizedHere.windows = { { id = "n1", app = "Slack", workspace = "3", minimized = true }, here.windows[2] }
+keyed["Control+Option+Command+G"](minimizedHere)
+said = shown()
+check("bring minimized: not brought, says so", not has("window summon-right n1")
+    and string.find(said[#said] or "", "minimized", 1, true) ~= nil, said[#said])
+check("bring minimized: kept", stored["signpost.lastElsewhere"] == "n1")
+handlers["window.close"]({ id = "n1" })
+check("bring: closed window forgotten", stored["signpost.lastElsewhere"] == nil)
+
+-- A meeting saved before a reload counts at once, before the 1 s timer: a toggle ends it
+-- (sending the call back) instead of starting another, and notices stay paused.
+reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}", bundle = "us.zoom.xos" } })
+fresh()({ settings = settings })
+local quiet = #shown()
+local withCall = state("force-float")
+table.insert(withCall.windows, { id = "z1", bundleId = "us.zoom.xos", workspace = "1" })
+handlers["window.update_state"](withCall)
+check("reload, before restore: notices paused", #shown() == quiet, #shown())
+check("reload, before restore: chip back", has("shell trigger signpost meeting {}"))
+commands["Signpost: Meeting Mode"](back)
+check("reload, before restore: toggle ends it and sends the call back", has("window move-to-workspace z1 5")
+    and stored["signpost.meeting"] == nil, stored["signpost.meeting"])
+reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
+fresh()({ settings = settings })
+commands["Signpost: Meeting Mode"](back)
+runTimers({ windows = back.windows, workspaces = back.workspaces })
+check("reload, toggled before the timer: stays off", stored["signpost.meeting"] == nil
+    and not has("window summon-right"), stored["signpost.meeting"])
+
+-- The from workspace is gone: the call stays where it is, and that is said.
+reset()
+fresh()({ settings = settings })
+runTimers()
+commands["Signpost: Meeting Mode"](call)
+local noWs5 = table.clone(back)
+noWs5.workspaces = { { id = "ws1", name = "1", focused = true } }
+commands["Signpost: Meeting Mode"](noWs5)
+check("from gone: nothing moved", not has("window move-to-workspace z1 5"))
+check("from gone: logged", has("log signpost: meeting mode: workspace 5 is gone"))
+check("from gone: meeting off", stored["signpost.meeting"] == nil and has("shell trigger signpost meeting off"))
+reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
+fresh()({ settings = settings })
+runTimers({ windows = { { id = "z1", workspace = "1" } }, workspaces = { { name = "1" } } })
+check("reload, from gone: logged and dropped", has("log signpost: meeting mode: workspace 5 is gone")
+    and stored["signpost.meeting"] ~= nil and stored["signpost.meeting"].from == nil)
+
+-- Zoom and Teams swap the pre-join window for the meeting's: meeting mode follows.
+reset()
+fresh()({ settings = settings })
+runTimers()
+commands["Signpost: Meeting Mode"](call)
+local swapped = { id = "z1", bundleId = "us.zoom.xos", windowId = "f1",
+    windows = { { id = "z2", bundleId = "us.zoom.xos", app = "zoom.us", title = "Zoom Meeting", workspace = "5" },
+        { id = "f1", app = "Code", workspace = "1" } },
+    workspaces = call.workspaces, monitors = call.monitors }
+local offsBefore = 0
+for _, c in calls do if c == "shell trigger signpost meeting off" then offsBefore += 1 end end
+local function offsNow(): number
+    local n = 0
+    for _, c in calls do if c == "shell trigger signpost meeting off" then n += 1 end end
+    return n
+end
+handlers["window.close"](swapped)
+check("swap: new call window brought here", has("window summon-right z2"))
+check("swap: meeting goes on with it", stored["signpost.meeting"] ~= nil and stored["signpost.meeting"].id == "z2"
+    and stored["signpost.meeting"].from == "5", stored["signpost.meeting"] and stored["signpost.meeting"].id)
+check("swap: chip not turned off", offsNow() == offsBefore)
+-- The new window isn't there yet: wait, then carry on with it.
+reset()
+fresh()({ settings = settings })
+runTimers()
+commands["Signpost: Meeting Mode"](call)
+local homeLeft = { id = "z1", bundleId = "us.zoom.xos",
+    windows = { { id = "h1", bundleId = "us.zoom.xos", title = "Zoom Workplace", workspace = "5" }, { id = "f1", workspace = "1" } },
+    workspaces = call.workspaces }
+local timersBefore = #timers
+offsBefore = offsNow()
+handlers["window.close"](homeLeft)
+check("swap pending: not ended yet", stored["signpost.meeting"] ~= nil and offsNow() == offsBefore)
+check("swap pending: a grace timer", #timers == timersBefore + 1, #timers - timersBefore)
+timers[#timers](swapped)
+check("swap late: carried on", stored["signpost.meeting"] ~= nil and stored["signpost.meeting"].id == "z2")
+-- Only the home window is left after the wait: the call ended.
+reset()
+fresh()({ settings = settings })
+runTimers()
+commands["Signpost: Meeting Mode"](call)
+offsBefore = offsNow()
+handlers["window.close"](homeLeft)
+timers[#timers](homeLeft)
+check("hung up: meeting off, home window left alone", stored["signpost.meeting"] == nil
+    and offsNow() == offsBefore + 1 and not has("window summon-right h1"))
+-- Toggled off during the wait: the timer does nothing.
+reset()
+fresh()({ settings = settings })
+runTimers()
+commands["Signpost: Meeting Mode"](call)
+handlers["window.close"](homeLeft)
+commands["Signpost: Meeting Mode"](back)
+local afterOff = #calls
+timers[#timers](swapped)
+check("toggled off during the wait: timer does nothing", #calls == afterOff and stored["signpost.meeting"] == nil, #calls - afterOff)
+
+-- A partial Spotlight index doesn't hide installed apps: what mdfind misses gets a look in the
+-- app folders, and when that can't tell either, every app stays on the sheet.
+local appSettings = { workspaces = { { name = "1" } }, appRules = {
+    { bundleId = "com.a", assignToWorkspace = "1" }, { bundleId = "com.B", assignToWorkspace = "1" },
+    { bundleId = "com.c", assignToWorkspace = "1" } } }
+local function onSheet(id: string): boolean
+    return string.find(published(), '"' .. id .. '"', 1, true) ~= nil
+end
+reset()
+fresh()({ settings = appSettings })
+runTimers()
+launches[1].fn({ status = "exited", code = 0, stdout = "/Applications/A.app kMDItemCFBundleIdentifier = com.a\n" })
+check("spotlight partial: app folders looked at", #launches == 2 and launches[2].argv[1] == "/bin/sh"
+    and string.find(launches[2].argv[3], "/Applications", 1, true) ~= nil, #launches)
+check("spotlight partial: nothing published before the second look", published() == "")
+launches[2].fn({ status = "exited", code = 0, stdout = "com.a\ncom.b\n" })
+check("spotlight partial: found in a folder, kept", onSheet("com.a") and onSheet("com.B"), published())
+check("spotlight partial: in neither, dropped", not onSheet("com.c"), published())
+reset()
+fresh()({ settings = appSettings })
+runTimers()
+launches[1].fn({ status = "exited", code = 0, stdout = "kMDItemCFBundleIdentifier = com.a\n" })
+launches[2].fn({ status = "exited", code = 0, stdout = "" })
+check("app folders unreadable: every app kept", onSheet("com.a") and onSheet("com.B") and onSheet("com.c"), published())
+check("app folders unreadable: logged", has("log signpost: couldn't look in the app folders"))
+reset()
+fresh()({ settings = appSettings })
+runTimers()
+launches[1].fn({ status = "exited", code = 0, stdout = "kMDItemCFBundleIdentifier = com.a\nkMDItemCFBundleIdentifier = com.b\n"
+    .. "kMDItemCFBundleIdentifier = com.c\n" })
+check("spotlight lists all: no second look", #launches == 1 and onSheet("com.c"), #launches)
+
+-- window.open fires for every window: it reads only what the opened-elsewhere notice needs;
+-- window.update_state keeps the full set (the notice describes columns, rules, displays).
+local eventReads: { [string]: { string } } = {}
+local plainOn = fake.on
+fake.on = function(event: string, fn, options)
+    plainOn(event, fn)
+    eventReads[event] = options and options.reads
+end
+reset()
+fresh()({ settings = settings })
+local openReads = table.concat(eventReads["window.open"] or {}, ",")
+check("open reads: windows and workspaces only", openReads == "windows,workspaces", openReads)
+check("update_state reads: the full set", #(eventReads["window.update_state"] or {}) == 7)
+fake.on = plainOn
 
 if failures > 0 then
     error(failures .. " failure(s)")

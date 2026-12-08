@@ -32,6 +32,8 @@ function bring.plan(e: any, id: string?): ({ Dispatch }?, string?)
     local w = row(e, id)
     if not w or not id then return nil, "gone" end
     if w.scratchpad then return nil, "scratchpad" end
+    -- Like meeting mode's usable(): a minimized window or one of a hidden app is left alone.
+    if w.minimized or w.appHidden then return nil, "hidden" end
     local ws = bring.focusedWorkspace(e)
     if not ws then return nil, "no workspace" end
     if w.workspace == ws.name then return { { "window", "focus", id } }, nil end
@@ -46,6 +48,7 @@ end
 function bring.why(reason: string?, id: string?): string
     if reason == "scratchpad" then return "it's in a scratchpad" end
     if reason == "no workspace" then return "no focused workspace" end
+    if reason == "hidden" then return "it's minimized or its app is hidden" end
     if id then return "that window has closed" end
     return "no window opened elsewhere"
 end
