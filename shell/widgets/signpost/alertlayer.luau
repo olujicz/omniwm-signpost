@@ -74,6 +74,26 @@ return function(deps)
         omniwm.run(OFF)
     end
 
+    -- Whether the alert (if any) is for this display.
+    local function here(ctx, a): boolean
+        local island = ctx.data.island
+        return not a.display or (island ~= nil and a.display == island.display)
+            or a.display == (ctx.data.bar and ctx.data.bar.monitorId)
+    end
+
+    -- Escape answers the alert as Dismiss does. True when there was one here to dismiss, so the
+    -- sheet under it (sheetlayer.luau) leaves the key alone: the alert comes first.
+    function layer.escape(ctx): boolean
+        local a = ctx.state.alert
+        if not a or alert.expired(a, ctx.data.seconds) or not here(ctx, a) then return false end
+        answer(ctx)
+        return true
+    end
+
+    local function onKey(next, e)
+        if e and e.key == "escape" then layer.escape(next) end
+    end
+
     local function titleLines(ctx, title: string, inner: number): number
         local measure = ctx.format and ctx.format.measure
         if not measure then return if #title > 28 then 2 else 1 end
@@ -102,9 +122,7 @@ return function(deps)
             layer.hide(ctx)
             return nil
         end
-        if a.display and a.display ~= island.display and a.display ~= (ctx.data.bar and ctx.data.bar.monitorId) then
-            return nil
-        end
+        if not here(ctx, a) then return nil end
         local accent = (a.accentName and C.accents and C.accents[a.accentName]) or a.accent
         -- What reads on the accent's disc, and the countdown's color (darker in light mode).
         local onAccent = colors.onAccentFor(C, a.accentName, a.accent)
@@ -142,7 +160,9 @@ return function(deps)
         local height = 2 * PAD + MARK + 2 * GAP + lines * math.ceil(TITLE * 1.2) + BUTTON_H
 
         local motion = { response = 0.34, bounce = 0.22 }
+        -- Escape dismisses it, as the Dismiss button does.
         local outer = { key = "card" .. ctx.state.alertSeq, align = "center",
+            focusable = true, keys = { "escape" }, onKey = onKey,
             appear = { opacity = 0, scale = 0.9, animate = motion }, exit = { opacity = 0, scale = 0.96, animate = 0.15 } }
         local card
         if C.style.liquidBlur then

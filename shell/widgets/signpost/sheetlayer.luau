@@ -3,6 +3,8 @@
 -- model from the published payload (sheet/data.luau), and the panel (sheet/view.luau). Click a
 -- row, or type and press Return, to run it.
 -- `deps` = { ui, omniwm, json }: OmniShell's globals in init.luau, fakes in tests.
+-- `hooks.escape(ctx)`, when given, takes Escape first and says whether it did (an alert over the
+-- sheet, alertlayer.escape).
 
 local message = require("./message")
 local context = require("./context")
@@ -13,8 +15,9 @@ local sheetData = require("./sheet/data")
 local run = require("./sheet/run")
 local updates = require("./updates")
 
-return function(deps)
+return function(deps, hooks)
     local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
+    hooks = hooks or {}
     local sheet = {}
 
     function sheet.close(ctx)
@@ -91,8 +94,9 @@ return function(deps)
         omniwm.run(command)
     end
 
-    -- Esc clears a non-empty query, else closes.
+    -- Esc clears a non-empty query, else closes; an alert over the sheet takes it first.
     local function escape(ctx)
+        if hooks.escape and hooks.escape(ctx) then return end
         local state = ctx.state
         if (state.query or "") ~= "" then
             state.query = ""
