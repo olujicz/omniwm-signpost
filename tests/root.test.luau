@@ -515,6 +515,10 @@ badCtx.state.sheet = true
 root.render(badCtx)
 check("bad sheet JSON: reason logged", omniwm.logs[#omniwm.logs] == "signpost: cheat-sheet data: bad JSON at 2",
     omniwm.logs[#omniwm.logs])
+local logged = #omniwm.logs
+root.render(badCtx)
+root.render(badCtx)
+check("bad sheet JSON: not decoded and logged again on every render", #omniwm.logs == logged, #omniwm.logs)
 
 if failures > 0 then
     error(failures .. " test(s) failed")
