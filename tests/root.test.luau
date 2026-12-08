@@ -323,6 +323,27 @@ check("sheet: search field", input ~= nil and input.onChange ~= nil)
 local shiftRow = fake.find(tree, function(n) return type(n.key) == "string" and string.sub(n.key, -1) == "s" and key(n, "action") ~= nil end)
 check("sheet: active Shift variant uses primary text color", shiftRow ~= nil and key(shiftRow, "action").color == "foreground",
     shiftRow and key(shiftRow, "action").color)
+-- Each line's action text is capped to the room its card leaves beside the keys, so a long one
+-- can't run into the next column (at 1512 pt, "Send window to monitor left/down/up/right" did).
+local function actionsFit(t: any): (boolean, string?)
+    local ok, why, seen = true, nil, 0
+    fake.walk(t, function(n)
+        if type(n.key) ~= "string" or string.sub(n.key, 1, 4) ~= "card" then return end
+        local inner = n.w - 2 * n.pad
+        fake.walk(n, function(a)
+            if a.key == "action" then seen += 1 end
+            if a.key == "action" and (type(a.maxWidth) ~= "number" or a.maxWidth > inner - 20) then
+                ok, why = false, a.text .. " " .. tostring(a.maxWidth) .. " in " .. inner
+            end
+        end)
+    end)
+    if seen == 0 then return false, "no action lines" end
+    return ok, why
+end
+check("sheet: action text capped to its card", actionsFit(tree))
+c.data.island.size = { w = 1512, h = 982 }
+check("sheet: action text capped on a 1512 pt display", actionsFit(root.render(c)))
+c.data.island.size = { w = 1920, h = 1080 }
 local escCap = key(tree, "esc")
 check("sheet: Esc cap is clickable text", escCap ~= nil and escCap.cursor == "pointer" and escCap.onClick ~= nil
     and escCap.hover ~= escCap.fill and escCap[1] ~= nil and escCap[1].text == "Esc",

@@ -37,6 +37,25 @@ local function cap(text: string, key: string, selected: boolean?, onClick: any?,
         U.text{ text = label, size = 12, weight = "semibold", color = color } }
 end
 
+-- Estimated widths of the key caps (message.estimateWidth errs wide), so a line's action text
+-- can be capped to the room left in its card: text never shrinks to fit on its own.
+local CAP_GAP = 3
+local function capWidth(text: string): number
+    return message.estimateWidth(if text == "Hyper" then "✦" else text, 12, "semibold") + 10
+end
+local function capsWidth(modifiers, key: string?): number
+    local w, n = 0, 0
+    for _, m in modifiers do
+        w += capWidth(m)
+        n += 1
+    end
+    if key and key ~= "" then
+        w += capWidth(key)
+        n += 1
+    end
+    return w + math.max(0, n - 1) * CAP_GAP
+end
+
 -- Key caps for modifiers plus key ("1–9" and "H/J/K/L" stay one cap).
 local function caps(modifiers, key: string?, prefix: string, selected: boolean?)
     local row = { key = prefix, gap = 3 }
@@ -96,13 +115,25 @@ local function decorate(props, click: Click?)
     return props
 end
 
--- `dim`: the key only works in the other layout; the whole line fades.
-local function line(key: string, keysEl, action: string, indent: number?, dim: boolean?, click: Click?)
+-- The room a line's parts take besides its action text: the indent box and the keys, a 10 pt
+-- gap after each, and the return mark (with its gap) on the row Return runs.
+local LINE_GAP, RETURN_W = 10, 21
+local function actionWidth(width: number, indent: number?, keysW: number, click: Click?): number
+    local used = (indent or 0) + LINE_GAP + keysW + LINE_GAP
+        + (if selected(click) then RETURN_W + LINE_GAP else 0)
+    return math.max(40, width - used)
+end
+
+-- `dim`: the key only works in the other layout; the whole line fades. `width`: the card's
+-- inner width; `keysW`: the keys' estimated width.
+local function line(key: string, keysEl, action: string, indent: number?, dim: boolean?, click: Click?,
+    width: number, keysW: number)
     local color = if filled(click) then C.onAccent else C.text
-    return U.row(decorate({ key = key, gap = 10, align = "leading", opacity = if dim then 0.35 else nil,
+    return U.row(decorate({ key = key, gap = LINE_GAP, align = "leading", opacity = if dim then 0.35 else nil,
         U.box{ key = "indent", w = indent or 0, h = 1 },
         keysEl,
-        U.text{ key = "action", text = action, size = 13, color = color, lines = 1 },
+        U.text{ key = "action", text = action, size = 13, color = color, lines = 1,
+            maxWidth = actionWidth(width, indent, keysW, click) },
     }, click))
 end
 
@@ -114,17 +145,19 @@ local function splitKeys(s: string)
     return out
 end
 
-local function entryLines(entry, i: number, out, env)
+-- `width`: the card's inner width, for each line's action text.
+local function entryLines(entry, i: number, out, env, width: number)
     local k = "e" .. i
     if entry.kind == "shortcut" then
         local r = entry.row
         local click = clickFor(env, r.actionID, r.inactive)
-        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c", filled(click)), r.action, nil, r.inactive, click))
+        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c", filled(click)), r.action, nil, r.inactive, click,
+            width, capsWidth(r.modifiers, r.key)))
         if entry.shifted then
             local s = entry.shifted
             local shiftClick = clickFor(env, s.actionID, s.inactive)
             table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc", filled(shiftClick)), s.action, 0,
-                s.inactive, shiftClick))
+                s.inactive, shiftClick, width, capsWidth(s.modifiers, s.key)))
         end
     elseif entry.kind == "pair" then
         -- The line runs the next action (or the previous one when Return picked it); each key
@@ -145,15 +178,20 @@ local function entryLines(entry, i: number, out, env)
             cap(entry.next, k .. "n", sel, nextRun, nextHelp),
             U.text{ text = "/", size = 11, color = if sel then C.onAccent else C.muted },
             cap(entry.previous, k .. "p", sel, previousRun, previousHelp) }
-        table.insert(out, line(k, keysEl, entry.action, nil, entry.inactive, click))
+        local mods = splitKeys(entry.modifiers)
+        local keysW = capsWidth(mods, nil) + capWidth(entry.next) + capWidth(entry.previous)
+            + message.estimateWidth("/", 11) + 3 * CAP_GAP
+        table.insert(out, line(k, keysEl, entry.action, nil, entry.inactive, click, width, keysW))
     elseif entry.kind == "family" then
         local head = U.row{ key = k .. "c", gap = 3, caps(splitKeys(entry.modifiers), nil, k .. "cm"),
             if entry.modifiers ~= "" then U.text{ text = "+", size = 11, color = C.muted } else nil }
-        table.insert(out, line(k, head, entry.name, nil, entry.inactive))
+        local headW = capsWidth(splitKeys(entry.modifiers), nil)
+            + (if entry.modifiers ~= "" then CAP_GAP + message.estimateWidth("+", 11) else 0)
+        table.insert(out, line(k, head, entry.name, nil, entry.inactive, nil, width, headW))
         for j, m in entry.members do
             local click = clickFor(env, m.actionID, m.inactive)
             table.insert(out, line(k .. "m" .. j, caps(m.modifiers, m.key, k .. "m" .. j .. "c", filled(click)), m.action,
-                14, m.inactive, click))
+                14, m.inactive, click, width, capsWidth(m.modifiers, m.key)))
         end
     end
 end
@@ -257,7 +295,7 @@ function view.render(model, env)
     for g, group in model.groups do
         local lines = {}
         for i, entry in entries.make(group.rows) do
-            entryLines(entry, i, lines, env)
+            entryLines(entry, i, lines, env, colW - 2 * CARD_PAD)
         end
         -- The active mode's card goes first, so it lands top left.
         local active = env.focus ~= nil and group.title == env.focus
