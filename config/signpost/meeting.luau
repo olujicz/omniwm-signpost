@@ -22,14 +22,29 @@ local function usable(w: any): boolean
     return not w.minimized and not w.scratchpad and not w.appHidden
 end
 
--- The call's window: the focused window if it belongs to a call app, else a call app's window
--- (one titled "...meeting..." first: Zoom keeps a home window too), else the focused window,
--- so a call in a browser tab works by focusing it first.
 -- Case folding for ASCII only: string.lower would mangle UTF-8 bytes in OmniWM's locale.
 local function lowerAscii(s: string): string
     return (string.gsub(s, "[A-Z]", string.lower))
 end
 
+-- Title words of a call in progress: Zoom's "Zoom Meeting", Teams' "Meeting with …" and
+-- "Call with … | Microsoft Teams", a webinar. An app's home window (Zoom Workplace, Teams'
+-- "Chat | Microsoft Teams" or "Calls | …") has none of them.
+local LIVE_WORDS = { "meeting", "call with", "| call", "call |", "webinar" }
+function meeting.looksLive(w: any): boolean
+    local title = lowerAscii(if type(w.title) == "string" then w.title else "")
+    for _, word in LIVE_WORDS do
+        if string.find(title, word, 1, true) then return true end
+    end
+    return false
+end
+
+-- The call's window, best first:
+-- 1. the focused window, if it belongs to a call app;
+-- 2. a call app's window whose title looks like a call in progress (looksLive);
+-- 3. the focused window, so a call in a browser tab works by focusing it first;
+-- 4. any call app's window.
+-- So an idle Teams or Zoom window elsewhere doesn't win over the Meet tab you're looking at.
 function meeting.find(e: any, apps: { string }): any?
     local set: { [string]: boolean } = {}
     for _, id in apps do set[lowerAscii(id)] = true end
@@ -41,11 +56,11 @@ function meeting.find(e: any, apps: { string }): any?
     local first = nil
     for _, w in e.windows or {} do
         if isCall(w) then
-            if string.find(lowerAscii(w.title or ""), "meeting", 1, true) then return w end
+            if meeting.looksLive(w) then return w end
             first = first or w
         end
     end
-    return first or focused
+    return focused or first
 end
 
 export type Started = { id: string, from: string?, dispatches: { bring.Dispatch } }

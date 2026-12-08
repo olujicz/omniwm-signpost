@@ -24,6 +24,23 @@ local focusedCall = table.clone(e); focusedCall.windowId = "home"
 check("find: a focused call-app window wins", meeting.find(focusedCall, apps).id == "home")
 local browser = table.clone(e); browser.windows = { e.windows[3] }
 check("find: no call app, the focused window", meeting.find(browser, apps).id == "f1")
+-- An idle call app elsewhere doesn't win over the browser call you're looking at.
+local meet = { windowId = "tab",
+    windows = { { id = "teams", bundleId = "com.microsoft.teams2", title = "Chat | Microsoft Teams", workspace = "4" },
+        { id = "zoom", bundleId = "us.zoom.xos", title = "Zoom Workplace", workspace = "5" },
+        { id = "tab", bundleId = "com.google.Chrome", title = "Meet - abc-defg-hij", workspace = "1" } },
+    workspaces = e.workspaces }
+check("find: focused browser call over idle call apps", meeting.find(meet, apps).id == "tab", meeting.find(meet, apps).id)
+local teamsCall = table.clone(meet)
+teamsCall.windows = table.clone(meet.windows)
+teamsCall.windows[1] = { id = "teams", bundleId = "com.microsoft.teams2", title = "Call with Ana | Microsoft Teams", workspace = "4" }
+check("find: a Teams call in progress over the focused window", meeting.find(teamsCall, apps).id == "teams")
+local nothingFocused = table.clone(meet); nothingFocused.windowId = nil
+check("find: nothing focused, any call-app window", meeting.find(nothingFocused, apps).id == "teams")
+check("looksLive: Zoom Meeting, Teams meeting, not home windows",
+    meeting.looksLive({ title = "Zoom Meeting" }) and meeting.looksLive({ title = "Meeting with Ana | Microsoft Teams" })
+    and not meeting.looksLive({ title = "Zoom Workplace" }) and not meeting.looksLive({ title = "Calls | Microsoft Teams" })
+    and not meeting.looksLive({}))
 local minimized = table.clone(e)
 minimized.windows = { { id = "m", bundleId = "us.zoom.xos", minimized = true, workspace = "5" } }
 minimized.windowId = nil
