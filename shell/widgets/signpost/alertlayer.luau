@@ -106,9 +106,11 @@ return function(deps)
         return if type(w) == "number" and w > inner then 2 else 1
     end
 
+    -- `hover`: a fill for the pointer on it (OmniShell's hover replaces the fill); without one the
+    -- button fades a little instead, so an accent button keeps its color.
     local function button(key: string, label: string, symbol: string?, fill: string, color: string, hover: string?, onClick)
         local row = { key = key, h = BUTTON_H, gap = 8, radius = BUTTON_H / 2, fill = fill, cursor = "pointer",
-            hover = hover, pressScale = 0.96, pressAnimate = { response = 0.25, bounce = 0.3 }, onClick = onClick,
+            hover = hover, hoverOpacity = if hover then nil else 0.88, pressScale = 0.96, pressAnimate = { response = 0.25, bounce = 0.3 }, onClick = onClick,
             ui.box{ key = "lead", w = 14, h = 1, decorative = true } }
         if symbol then
             row[#row + 1] = ui.symbol{ key = "symbol", name = symbol, size = 17, weight = "semibold", color = color }

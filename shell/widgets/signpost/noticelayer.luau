@@ -104,7 +104,7 @@ return function(deps)
     -- the inner body (as in frost.luau), so Reduce Transparency stays opaque.
     local function closeButton(C)
         return ui.stack{ key = "close", w = CLOSE, h = CLOSE, radius = CLOSE / 2, align = "topLeading",
-            dx = -3, dy = -3, material = "thin", shadow = C.shadow, shadowRadius = 4, help = "Dismiss",
+            dx = -3, dy = -3, material = "thin", blurRadius = C.style.blur, shadow = C.shadow, shadowRadius = 4, help = "Dismiss",
             appear = { opacity = 0, scale = 0.6, animate = 0.15 }, exit = { opacity = 0, animate = 0.12 },
             onClick = function(next) layer.hide(next) end,
             ui.stack{ key = "body", w = CLOSE, h = CLOSE, radius = CLOSE / 2,

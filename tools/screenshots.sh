@@ -83,17 +83,21 @@ while IFS="$(printf '\t')" read -r name value; do
     omniwmctl shell set "$name" "$value" >/dev/null
 done < "$tmp/sheet.vars"
 
-# The empty screen, taken just before each shot so little else changes in between.
+# The empty screen, taken just before each shot so little else changes in between, and again
+# just after it (`after`): a clock that ticks over between two captures would otherwise count
+# as part of the piece. It ticks at most once, so the shot matches one of the two there.
 empty() { screencapture -x -D1 "$tmp/empty.png"; }
+after() { screencapture -x -D1 "$tmp/after.png"; }
 
-# Crops `shot` to what differs from the empty screen, plus `margin` points around it for the
+# Crops `shot` to what differs from the empty screen both before and after it, plus `margin` points around it for the
 # shadow (never into the menu bar), into `name`, at most `width` pixels wide. A pixel counts as
 # changed past `threshold`: a higher one leaves out a faint shadow.
 crop() {
     shot=$1 name=$2 width=$3 margin=$4 threshold=$5
     scale=$(( $(magick identify -format '%w' "$shot") / points ))
     bar=$(( menubar * scale ))
-    box=$(magick "$tmp/empty.png" "$shot" -compose difference -composite -colorspace gray \
+    box=$(magick "$tmp/empty.png" "$shot" -compose difference -composite \
+        \( "$tmp/after.png" "$shot" -compose difference -composite \) -compose darken -composite -colorspace gray \
         -fill black -draw "rectangle 0,0 100000,$bar" -threshold "$threshold" -trim -format '%w %h %X %Y' info:)
     # shellcheck disable=SC2086 # split into width, height, x, y
     set -- $box
@@ -121,6 +125,7 @@ notice() {
     screencapture -x -D1 "$tmp/shot.png"
     trigger hide
     sleep 0.8
+    after
     crop "$tmp/shot.png" "$name" 900 24 4% # the glass shadow is faint: room for it
 }
 
@@ -143,6 +148,7 @@ take() {
         screencapture -x -D1 "$tmp/shot.png"
         trigger sheet close
         sleep 1
+        after
         # The sheet nearly fills the screen: its edge only, so what's beside it stays out.
         crop "$tmp/shot.png" "$mode-$style-sheet" 1600 2 15%
     done

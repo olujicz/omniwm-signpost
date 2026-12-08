@@ -102,7 +102,8 @@ local function decorate(props, click: Click?)
     props.onClick = function(ctx) env.onRun(ctx, command) end
     if selected(click) and not C.style.returnFill then
         props.fill = colors.alpha(C.hyper, "1f")
-        props.hover = colors.alpha(C.hyper, "33")
+        -- A step up from the fill, short of the return mark's own 33, so the mark stays apart.
+        props.hover = colors.alpha(C.hyper, "2b")
         props[#props + 1] = U.box{ key = "return", h = 18, pad = 5, radius = 5, fill = colors.alpha(C.hyper, "33"), center = true,
             U.symbol{ name = "return", size = 11, weight = "bold", color = C.hyper } }
     elseif selected(click) then
@@ -242,23 +243,35 @@ local function iconRows(apps, width: number, indent: number, key: string, out)
     end
 end
 
+-- A workspace row's display tag is at most this wide; its label takes the rest.
+local DISPLAY_MAX = 90
+local WS_GAP = 8
+
 local function workspacesCard(model, w: number, env)
-    local inner = w - 24
+    local inner = w - 2 * CARD_PAD
     local lines = {}
     for i, ws in model.workspaces do
         local command = if env.runs then run.workspace(ws.name) else nil
         local click = if command then { command = command, id = "workspace:" .. ws.name, env = env } else nil
         local sel = filled(click)
-        local head = { key = "w" .. i, gap = 8, align = "leading",
+        local label = if ws.displayName ~= "" then ws.displayName else "Workspace " .. ws.name
+        -- The room for the label and display tag (estimated, as for the shortcut lines): the
+        -- row's width less the name cap, the gaps and the return mark on the row Return runs.
+        local displayW = if ws.display ~= "" then math.min(DISPLAY_MAX, message.estimateWidth(ws.display, 11)) else 0
+        local fixed = capWidth(ws.name) + (if selected(click) then WS_GAP + RETURN_W else 0)
+            + (if ws.display ~= "" then WS_GAP + displayW else 0)
+        local labelW = math.max(40, inner - fixed - WS_GAP)
+        local head = { key = "w" .. i, gap = WS_GAP, align = "leading",
             cap(ws.name, "name", sel),
-            U.text{ key = "label", text = if ws.displayName ~= "" then ws.displayName else "Workspace " .. ws.name,
-                size = 13, color = if sel then C.onAccent else C.text, lines = 1 } }
+            U.text{ key = "label", text = label, size = 13, color = if sel then C.onAccent else C.text, lines = 1,
+                maxWidth = labelW } }
         if ws.display ~= "" then
             head[#head + 1] = U.text{ key = "display", text = ws.display, size = 11,
-                color = if sel then C.onAccent else C.muted, lines = 1 }
+                color = if sel then C.onAccent else C.muted, lines = 1, maxWidth = displayW }
         end
-        local inlineFit = math.floor((inner - 190) / ICON_STEP)
-        if #ws.apps <= inlineFit then
+        -- The apps go on the row when they fit beside the label as drawn; else on rows below.
+        local used = fixed + WS_GAP + math.min(labelW, message.estimateWidth(label, 13))
+        if used + #ws.apps * (ICON + WS_GAP) <= inner then
             for j, app in ws.apps do
                 head[#head + 1] = icon(app, "a" .. j)
             end
@@ -326,7 +339,7 @@ function view.render(model, env)
     if empty then
         body = U.stack{ key = "emptyBox", w = inner, h = math.min(EMPTY_H, scrollH), align = "center",
             U.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
-                else "No cheat-sheet data yet", size = 15, color = C.muted } }
+                else "No cheat-sheet data yet", size = 15, color = C.muted, lines = 1, maxWidth = inner - 40 } }
     else
         local row = { key = "cols", gap = S.gap, center = false }
         for c = 1, columns do

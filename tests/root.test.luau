@@ -65,6 +65,8 @@ piece(here).onHover(here, { phase = "began" })
 local closeBtn = close(here)
 local closeBody = closeBtn and key(closeBtn, "body")
 check("hover: close button", closeBtn ~= nil and closeBtn.help == "Dismiss")
+check("hover: close button blurs like the style's frosted surfaces", closeBtn ~= nil and closeBtn.blurRadius == 30,
+    closeBtn and closeBtn.blurRadius)
 check("hover: close button has no wash-out hover fill", closeBtn ~= nil and closeBtn.hover == nil
     and closeBody ~= nil and closeBody.hover == nil)
 check("hover: close button splits material and fill for Reduce Transparency", closeBtn ~= nil and closeBtn.material == "thin"
@@ -320,7 +322,8 @@ check("sheet: opens on the focused display", c.state.sheet == true and away.stat
 tree = root.render(c)
 local input = fake.find(tree, function(n) return n.kind == "input" end)
 check("sheet: search field", input ~= nil and input.onChange ~= nil)
-local shiftRow = fake.find(tree, function(n) return type(n.key) == "string" and string.sub(n.key, -1) == "s" and key(n, "action") ~= nil end)
+-- A Shift variant's line is keyed e<n>s (sheet/view.luau, entryLines).
+local shiftRow = fake.find(tree, function(n) return type(n.key) == "string" and string.match(n.key, "^e%d+s$") ~= nil and key(n, "action") ~= nil end)
 check("sheet: active Shift variant uses primary text color", shiftRow ~= nil and key(shiftRow, "action").color == "foreground",
     shiftRow and key(shiftRow, "action").color)
 -- Each line's action text is capped to the room its card leaves beside the keys, so a long one
@@ -343,6 +346,27 @@ end
 check("sheet: action text capped to its card", actionsFit(tree))
 c.data.island.size = { w = 1512, h = 982 }
 check("sheet: action text capped on a 1512 pt display", actionsFit(root.render(c)))
+-- Workspace rows: a long label and display tag are capped too, inside the card's padding.
+do
+    local wsPayload = cheatsheet.payload({ general = settings.general, hotkeys = settings.hotkeys, workspaces = {
+        { name = "1", displayName = string.rep("A very long workspace name ", 4),
+            monitorAssignment = { type = "specificDisplay", output = { name = "A display with a long name" } } },
+    }, appRules = { { bundleId = "com.example.editor", assignToWorkspace = "1" } } },
+        { hotkeys = {}, sheetHotkey = "Hyper+Slash" })
+    local wc = context("1")
+    for i, chunk in cheatsheet.chunks(wsPayload, 4000) do
+        wc.data.vars["signpost.sheet." .. i] = chunk
+        wc.data.vars["signpost.sheet.count"] = tostring(i)
+    end
+    wc.data.vars["signpost.sheet.version"] = cheatsheet.version(wsPayload)
+    wc.data.island.size = { w = 1512, h = 982 }
+    root.trigger(wc, { name = "sheet", value = "open" })
+    local wsCard = key(root.render(wc), "card-workspaces")
+    local wsLabel, wsDisplay = wsCard and key(wsCard, "label"), wsCard and key(wsCard, "display")
+    check("sheet: workspace label and display capped to the card", wsLabel ~= nil and wsDisplay ~= nil
+        and type(wsLabel.maxWidth) == "number" and type(wsDisplay.maxWidth) == "number"
+        and wsLabel.maxWidth + wsDisplay.maxWidth < wsCard.w - 2 * wsCard.pad, wsLabel and wsLabel.maxWidth)
+end
 c.data.island.size = { w = 1920, h = 1080 }
 local escCap = key(tree, "esc")
 check("sheet: Esc cap is clickable text", escCap ~= nil and escCap.cursor == "pointer" and escCap.onClick ~= nil
@@ -400,6 +424,9 @@ input = fake.find(root.render(c), function(n) return n.kind == "input" end)
 input.onChange(c, { text = "zzzzzz" })
 local emptySolid = key(root.render(c), "emptyBox")
 check("empty search (solid): keeps minimum height", emptySolid ~= nil and emptySolid.h == 160, emptySolid and emptySolid.h)
+local emptyText = key(emptySolid, "empty")
+check("empty search: a long query stays on one capped line", emptyText ~= nil and emptyText.lines == 1
+    and emptyText.maxWidth ~= nil and emptyText.maxWidth <= emptySolid.w, emptyText and emptyText.maxWidth)
 root.trigger(c, { name = "style", value = "glass" })
 local emptyGlassTree = root.render(c)
 local emptyGlass = key(emptyGlassTree, "emptyBox")
@@ -550,6 +577,7 @@ local open = key(root.render(d1), "open")
 local dismissWithUrl = key(root.render(d1), "dismiss")
 check("alert: has its button", open ~= nil and open.onClick ~= nil)
 check("alert: primary button has no wash-out hover fill", open ~= nil and open.hover == nil)
+check("alert: primary button fades a little on hover", open ~= nil and open.hoverOpacity ~= nil and open.hoverOpacity < 1)
 check("alert: primary button label capped", open ~= nil and key(open, "label").maxWidth == 256)
 check("alert: dismiss keeps hover fill", dismissWithUrl ~= nil and dismissWithUrl.hover ~= nil)
 if open then open.onClick(d1) end
