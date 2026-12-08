@@ -141,5 +141,21 @@ root.render(c)
 for _, t in omniwm.timers do if not t.cancelled and t.seconds == 1 then timersAfter += 1 end end
 check("both shown: no more tries", timersAfter == 0, timersAfter)
 
+-- A display that stops rendering (unplugged) is dropped: a notice isn't counted as shown there.
+fresh()
+local gone = context({ ["signpost.updateAvailable"] = NEXT })
+local other = context({ ["signpost.updateAvailable"] = NEXT })
+other.data.island.display = "DELL"
+other.data.island.navigation.workspace = "2"
+other.data.bar = { monitorId = "display:2", workspaces = { { id = "2" } } }
+root.render(gone)
+for _ = 1, updates.STALE_RENDERS + 1 do root.render(other) end
+omniwm.fire()
+check("gone display: no notice there", gone.state.notice == nil)
+check("gone display: not kept as shown", omniwm.stored.updateNotified == nil)
+root.render(gone)
+omniwm.fire()
+check("back again: notice shown", gone.state.notice ~= nil and omniwm.stored.updateNotified == NEXT)
+
 if failures > 0 then error(failures .. " test(s) failed") end
 print("ok: updates")

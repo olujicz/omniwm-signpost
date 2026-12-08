@@ -20,6 +20,11 @@ updates.COMMAND = "Signpost: Update"
 -- Key in omniwm.store: the newer version a notice was shown for.
 local NOTIFIED = "updateNotified"
 
+-- A display that hasn't rendered while the others rendered this many times is taken as gone
+-- (unplugged, lid closed): its ctx is dropped, so a notice isn't "shown" where no one sees it. A
+-- display still there comes back with its next render.
+updates.STALE_RENDERS = 100
+
 -- Runs init.luau command `name` from a click. OmniWM 0.9 takes such a click only from a bar,
 -- popout or drawer, not from an island, and raises an error: then the click opens the command
 -- palette's commands instead, where the command is.
@@ -90,6 +95,8 @@ function updates.checker(deps, present)
     local omniwm = deps.omniwm
     local s = {
         ctxs = {}, -- the latest ctx of each display, to show a notice from a timer
+        seen = {}, -- the render count at each display's latest render
+        renders = 0,
         logged = nil, -- the config version a mismatch was logged for
         mismatch = nil, -- the config version a mismatch notice was shown for
         announced = nil, -- the newer version already looked at this session
@@ -125,7 +132,18 @@ function updates.checker(deps, present)
     function checker.render(ctx): any
         local vars = ctx.data.vars or {}
         local island = ctx.data.island
-        if island then s.ctxs[tostring(island.display)] = ctx end
+        s.renders += 1
+        if island then
+            local display = tostring(island.display)
+            s.ctxs[display] = ctx
+            s.seen[display] = s.renders
+        end
+        for display, at in s.seen do
+            if s.renders - at > updates.STALE_RENDERS then
+                s.seen[display] = nil
+                s.ctxs[display] = nil
+            end
+        end
 
         local latest = updates.available(vars)
         if latest and s.announced ~= latest then
