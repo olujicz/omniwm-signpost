@@ -263,6 +263,17 @@ local search = require("../shell/widgets/signpost/sheet/search")
 check("default Hyper: same in the widget", cheatsheet.DEFAULT_HYPER == search.DEFAULT_HYPER, search.DEFAULT_HYPER)
 check("modifier aliases: same in the widget", same(cheatsheet.MODIFIER_ALIASES, search.MODIFIER_ALIASES))
 
+-- Apps Spotlight didn't list get a second look in the app folders.
+local listed = { ["com.a"] = true }
+local un = cheatsheet.unlisted({ "com.A", "com.b" }, listed)
+check("unlisted: only what's missing, case ignored", #un == 1 and un[1] == "com.b", #un)
+local scanned = cheatsheet.idsFrom("com.apple.Safari\n  us.zoom.xos \n\nnot an id!\n")
+check("idsFrom: lower-cased ids", scanned ~= nil and scanned["com.apple.safari"] and scanned["us.zoom.xos"] and not scanned["not"])
+check("idsFrom: nothing found is unknown", cheatsheet.idsFrom("") == nil)
+local argv = cheatsheet.appScanArgv()
+check("appScanArgv: sh over the app folders", argv[1] == "/bin/sh" and string.find(argv[3], '"/System/Applications"/*/*.app', 1, true) ~= nil
+    and string.find(argv[3], '"$HOME/Applications"/*.app', 1, true) ~= nil, argv[3])
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

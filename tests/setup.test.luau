@@ -548,6 +548,38 @@ local afterFirst = #shown()
 upd({ id = "w1", windows = { { id = "w1", app = "Finder" }, { id = "w2", app = "Notes" } }, workspaces = {} })
 check("reload: un-toggle known as your own", #shown() == afterFirst, #shown())
 
+-- A partial Spotlight index doesn't hide installed apps: what mdfind misses gets a look in the
+-- app folders, and when that can't tell either, every app stays on the sheet.
+local appSettings = { workspaces = { { name = "1" } }, appRules = {
+    { bundleId = "com.a", assignToWorkspace = "1" }, { bundleId = "com.B", assignToWorkspace = "1" },
+    { bundleId = "com.c", assignToWorkspace = "1" } } }
+local function onSheet(id: string): boolean
+    return string.find(published(), '"' .. id .. '"', 1, true) ~= nil
+end
+reset()
+fresh()({ settings = appSettings })
+runTimers()
+launches[1].fn({ status = "exited", code = 0, stdout = "/Applications/A.app kMDItemCFBundleIdentifier = com.a\n" })
+check("spotlight partial: app folders looked at", #launches == 2 and launches[2].argv[1] == "/bin/sh"
+    and string.find(launches[2].argv[3], "/Applications", 1, true) ~= nil, #launches)
+check("spotlight partial: nothing published before the second look", published() == "")
+launches[2].fn({ status = "exited", code = 0, stdout = "com.a\ncom.b\n" })
+check("spotlight partial: found in a folder, kept", onSheet("com.a") and onSheet("com.B"), published())
+check("spotlight partial: in neither, dropped", not onSheet("com.c"), published())
+reset()
+fresh()({ settings = appSettings })
+runTimers()
+launches[1].fn({ status = "exited", code = 0, stdout = "kMDItemCFBundleIdentifier = com.a\n" })
+launches[2].fn({ status = "exited", code = 0, stdout = "" })
+check("app folders unreadable: every app kept", onSheet("com.a") and onSheet("com.B") and onSheet("com.c"), published())
+check("app folders unreadable: logged", has("log signpost: couldn't look in the app folders"))
+reset()
+fresh()({ settings = appSettings })
+runTimers()
+launches[1].fn({ status = "exited", code = 0, stdout = "kMDItemCFBundleIdentifier = com.a\nkMDItemCFBundleIdentifier = com.b\n"
+    .. "kMDItemCFBundleIdentifier = com.c\n" })
+check("spotlight lists all: no second look", #launches == 1 and onSheet("com.c"), #launches)
+
 -- window.open fires for every window: it reads only what the opened-elsewhere notice needs;
 -- window.update_state keeps the full set (the notice describes columns, rules, displays).
 local eventReads: { [string]: { string } } = {}

@@ -253,7 +253,7 @@ function core.make(wm: any): (options: any?) -> ()
                 return
             end
             updating = true
-            wm.launch(core.UPDATE_ARGV, function(result: any)
+            local ok, err = pcall(wm.launch, core.UPDATE_ARGV, function(result: any)
                 updating = false
                 if result.status ~= "exited" or result.code ~= 0 then
                     wm.log("signpost: couldn't start signpost-update: " .. tostring(result.error or result.code))
@@ -262,6 +262,10 @@ function core.make(wm: any): (options: any?) -> ()
                         symbol = "arrow.triangle.branch", accent = "gray", seconds = 8 }))
                 end
             end)
+            if not ok then
+                updating = false -- refused outright: no callback will come
+                error(err, 0)
+            end
         end, { fromWidgets = true })
 
         local actions: { [string]: (ctx: any) -> () } = {}
@@ -437,22 +441,43 @@ function core.make(wm: any): (options: any?) -> ()
                 runActions = opts.sheetRunsActions,
             },
         }
-        -- Spotlight says which of the rules' apps are installed; the rest stay off the sheet.
-        -- If it can't tell (no answer, Spotlight off), the sheet shows every app.
+        -- Spotlight says which of the rules' apps are installed. Its index can be partial, so an
+        -- app it doesn't list gets a second look in the usual app folders; only an app neither
+        -- finds leaves the sheet. If either can't tell (no answer, Spotlight off), every app stays.
         wm.timer({ afterSeconds = 1 }, function()
             wm.dispatch("shell", "unset", "signpost.chip") -- from 0.3.0's pause chip
-            local query = cheatsheet.spotlightQuery(cheatsheet.appIds(settings))
+            local ids = cheatsheet.appIds(settings)
+            local query = cheatsheet.spotlightQuery(ids)
             if not query then
                 publish(settings, extra)
                 return
             end
             wm.launch({ "/usr/bin/mdfind", "-attr", "kMDItemCFBundleIdentifier", query }, function(result: any)
+                local installed = nil
                 if result.status == "exited" and result.code == 0 and not result.stdoutTruncated then
-                    extra.installed = cheatsheet.installedFrom(result.stdout)
+                    installed = cheatsheet.installedFrom(result.stdout)
                 else
                     wm.log("signpost: couldn't ask Spotlight for installed apps (" .. tostring(result.status) .. ")")
                 end
-                publish(settings, extra)
+                local unlisted = if installed then cheatsheet.unlisted(ids, installed) else {}
+                if not installed or #unlisted == 0 then
+                    extra.installed = installed
+                    publish(settings, extra)
+                    return
+                end
+                wm.launch(cheatsheet.appScanArgv(), function(scan: any)
+                    local found = if scan.status == "exited" and scan.code == 0 and not scan.stdoutTruncated
+                        then cheatsheet.idsFrom(scan.stdout) else nil
+                    if found then
+                        for id in found do (installed :: any)[id] = true end
+                        extra.installed = installed
+                    else
+                        wm.log("signpost: couldn't look in the app folders (" .. tostring(scan.status)
+                            .. "); the sheet shows every app")
+                        extra.installed = nil
+                    end
+                    publish(settings, extra)
+                end)
             end)
         end)
     end
