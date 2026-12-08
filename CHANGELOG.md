@@ -36,3 +36,16 @@ git pull && ./install.sh
 - `install.sh` builds the new copy first and swaps it in, widget halves before the config half. A copy that fails halfway leaves the installed one as it was, and OmniWM's reload never finds a folder missing.
 - Finder's `.DS_Store` no longer counts as a change of yours (no more backups on every update), and a file you added, even an empty one, is now backed up instead of deleted.
 - `signpost-notice` no longer needs `jq`.
+
+#### Meeting mode
+- A call in a browser tab: meeting mode takes the focused window, not an idle Zoom or Teams window open somewhere else. A call app's window that looks like a live call still wins.
+- A call app that swaps windows (waiting room, then the meeting) keeps meeting mode on: the new call window is brought here. With no call window after 4 seconds, meeting mode ends.
+- Right after a reload, a running meeting is picked up at once, so a toggle ends it instead of starting another, and notices stay paused.
+- Ending a meeting whose workspace was removed meanwhile leaves the window where it is and says so.
+
+#### Other fixes
+- Hyper+G remembers the window to bring across a config reload, and skips a window that is minimized or whose app is hidden.
+- The cheat sheet no longer drops apps that Spotlight's index missed: it also looks in the Applications folders.
+- "Signpost: Update" can't start twice at once.
+- Numbers in options must be finite: `math.huge` is refused like NaN.
+- Opening a window reads less from OmniWM when it only needs windows and workspaces.

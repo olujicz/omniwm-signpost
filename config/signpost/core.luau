@@ -37,8 +37,7 @@ local SETTINGS_APP = "com.apple.systempreferences"
 -- "Signpost: Update" runs signpost-update in the background. It detaches itself: installing
 -- reloads this config, which stops the programs it started.
 core.UPDATE_COMMAND = "Signpost: Update"
-core.UPDATE_ARGV = { "/bin/sh", "-c",
-    'p="$HOME/.local/bin/signpost-update"; [ -x "$p" ] || p=signpost-update; exec "$p" --background' }
+core.UPDATE_ARGV = updatecheck.argv("--background")
 
 -- The shell var value for the macOS glass setting from a `defaults read` result: the amount
 -- (0 Clear … 1 Tinted), "0" when the key isn't there (never changed: Clear), nil when unreadable.
