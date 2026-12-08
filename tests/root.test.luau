@@ -606,7 +606,7 @@ local emptyGlassTree = root.render(c)
 local emptyGlass = key(emptyGlassTree, "emptyBox")
 local glassSheet = key(emptyGlassTree, "sheet")
 check("empty search (glass): keeps minimum height", emptyGlass ~= nil and emptyGlass.h == 160
-    and glassSheet ~= nil and glassSheet.h >= 242, glassSheet and glassSheet.h)
+    and glassSheet ~= nil and glassSheet.h >= 238, glassSheet and glassSheet.h)
 escCap = key(emptyGlassTree, "esc")
 escCap.onClick(c)
 escCap = key(root.render(c), "esc")
@@ -651,7 +651,7 @@ c.format = { measure = function(_text: string, _) return 200, 14 end }
 root.trigger(c, { name = "show", value = '{"title":"Opened","text":"Messages","look":"banner"}' })
 tree = key(root.render(c), "notice")
 local glassBannerNode = fake.find(tree, function(n) return n.w ~= nil and n.h == 64 end)
-check("glass banner: no stray +20 trailing slack", glassBannerNode ~= nil and glassBannerNode.w == 280,
+check("glass banner: no stray +20 trailing slack", glassBannerNode ~= nil and glassBannerNode.w == 274,
     glassBannerNode and glassBannerNode.w)
 c.format = nil
 root.trigger(c, { name = "show", value = '{"title":"T","text":"in glass","look":"hud","accent":"green"}' })

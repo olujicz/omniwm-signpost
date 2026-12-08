@@ -20,6 +20,9 @@ local message = require("../message")
 
 local view = {}
 
+-- The header row's height: the search field and the tags beside it.
+local HEADER_H = 36
+
 local colors = require("../colors")
 -- Set by view.render from env.colors and env.ui (OmniShell's `ui`, or a test's constructors) for
 -- the tree being built.
@@ -332,7 +335,7 @@ function view.render(model, env)
         heights[c] += S.gap + view.cardHeight(sizes[i] - 2)
     end
 
-    local scrollH = panelH - 2 * S.sheetPad - 40 - S.sheetGap
+    local scrollH = panelH - 2 * S.sheetPad - HEADER_H - S.sheetGap
     local EMPTY_H = 160
     local body
     local empty = #model.groups == 0 and #model.workspaces == 0 and #model.floating == 0
@@ -348,26 +351,31 @@ function view.render(model, env)
         body = U.row(row)
     end
 
-    -- Search: one rounded field with the glass inside, no system focus ring; Hyper as a badge.
-    local search = U.row{ key = "search", h = 40, gap = 10, pad = 12, radius = S.fieldRadius, grow = 1,
+    -- Search: one field with the glass inside, no system focus ring; Hyper as a badge. Sized as
+    -- the macOS 27 UI Kit's XL search field: 36 high, the glass 10 in, text from 34, SF Pro 13.
+    local search = U.row{ key = "search", h = HEADER_H, gap = 8, pad = 10, radius = S.fieldRadius, grow = 1,
         fill = C.field, border = C.fieldBorder, borderWidth = 1,
-        U.symbol{ key = "glass", name = "magnifyingglass", size = 14, weight = "medium", color = C.muted },
+        U.symbol{ key = "glass", name = "magnifyingglass", size = 13, weight = "medium", color = C.muted, w = 16 },
         U.input{ key = env.inputKey, placeholder = if env.runs then "Search shortcuts, keys or apps · click or ↩ to run" else "Search shortcuts, keys or apps",
             -- multiline: the editor behind it draws no system focus ring (the one-line field
             -- does, and the shell can't turn it off). A typed Return is removed by sheetlayer.luau,
             -- which remounts the field with `text` (the shell applies it only when not editing).
             text = env.query, multiline = true, wrap = false, focus = true, focusRing = false,
-            size = 15, color = C.text, grow = 1, h = 24,
+            size = 13, color = C.text, grow = 1, h = 24, -- shorter shows the editor's scroller
             onChange = env.onChange, onCancel = env.onCancel },
-        U.box{ key = "esc", h = 20, pad = 6, radius = 5, fill = C.esc, hover = C.cap, center = true,
+        -- A capsule, like the field's own clear button, so it nests in the field's round end.
+        U.box{ key = "esc", h = 20, pad = 7, radius = 10, fill = C.esc, hover = C.cap, center = true,
             cursor = "pointer", help = "Esc clears, then closes", onClick = env.onCancel,
             U.text{ text = "Esc", size = 11, weight = "semibold", color = C.muted } },
     }
-    local hyper = U.row{ key = "hyper", h = 40, gap = 6, pad = 12, radius = S.fieldRadius, fill = colors.alpha(C.hyper, "1f"),
-        U.text{ text = "✦ Hyper", size = 13, weight = "semibold", color = C.hyper },
-        U.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = colors.alpha(C.hyper, "cc") } }
+    -- Neutral, as the kit's toolbar items on glass are: the label in the text color, the accent
+    -- only on the ✦ (as on the key caps), so it doesn't read as a selected control.
+    local hyper = U.row{ key = "hyper", h = HEADER_H, gap = 6, pad = 12, radius = S.fieldRadius, fill = C.tag,
+        U.text{ text = "✦", size = 13, weight = "semibold", color = C.hyper },
+        U.text{ text = "Hyper", size = 13, weight = "medium", color = C.text },
+        U.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = C.muted } }
     -- The focused workspace's layout, when the sheet dims keys for the other one.
-    local layoutTag = if env.layout then U.row{ key = "layout", h = 40, gap = 6, pad = 12, radius = S.fieldRadius, fill = C.tag,
+    local layoutTag = if env.layout then U.row{ key = "layout", h = HEADER_H, gap = 6, pad = 12, radius = S.fieldRadius, fill = C.tag,
         U.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",
             size = 13, color = C.muted },
         U.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
@@ -379,7 +387,7 @@ function view.render(model, env)
         local color = (C.accents and C.accents[env.tag.accent]) or (accent and accent.hex) or C.hyper
         -- As text on the sheet, darker in light mode so it reads.
         if accent then color = colors.accentText(C, env.tag.accent, accent.hex, color) end
-        updateTag = U.row{ key = "update", h = 40, gap = 6, pad = 12, radius = S.fieldRadius,
+        updateTag = U.row{ key = "update", h = HEADER_H, gap = 6, pad = 12, radius = S.fieldRadius,
             fill = colors.alpha(color, "1f"), help = env.tag.help,
             onClick = env.onTag, cursor = if env.onTag then "pointer" else nil,
             U.symbol{ key = "symbol", name = env.tag.symbol, size = 13, weight = "medium", color = color },
@@ -392,7 +400,7 @@ function view.render(model, env)
     if S.sheetBlur then
         -- Native glass needs the sheet's height: the tallest column, or the scroll area's limit.
         local contentH = if empty then EMPTY_H else math.max(table.unpack(heights))
-        local h = 2 * S.sheetPad + 40 + S.sheetGap + math.min(contentH, scrollH)
+        local h = 2 * S.sheetPad + HEADER_H + S.sheetGap + math.min(contentH, scrollH)
         local look = colors.liquidLook(C, C.sheet, S.sheetBlur)
         look.shadow, look.shadowRadius, look.shadowOffset = C.sheetShadow, 20, { x = 0, y = S.sheetShadowY }
         return liquid({ key = "sheet", appear = appear, exit = exit }, panelW, h, S.sheetRadius, look, U.column,

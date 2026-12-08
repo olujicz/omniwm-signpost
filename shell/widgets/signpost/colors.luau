@@ -68,8 +68,9 @@ local STYLES: { [string]: Style } = {
     glass = {
         name = "glass", defaultLook = "glass",
         sheetMaterial = "glass", overlayMaterial = "glass",
-        -- Concentric corners: the sheet's radius is its padding plus the cards' radius.
-        sheetPad = 14, sheetRadius = 30, sheetGap = 14, gap = 12, cardRadius = 16, fieldRadius = 16, activeBorder = 1,
+        -- Concentric corners: the sheet's radius is its padding plus the cards' radius. The search
+        -- field and the tags beside it (36 high) are capsules, as macOS 27's search fields are.
+        sheetPad = 14, sheetRadius = 30, sheetGap = 14, gap = 12, cardRadius = 16, fieldRadius = 18, activeBorder = 1,
         sheetShadowRadius = 24, sheetShadowY = 8, sheetBounce = 0.05,
         accentTitles = false, cardOutline = false, returnFill = true,
         motion = { response = 0.32, bounce = 0.08 },
@@ -137,20 +138,22 @@ colors.NIGHT_BLUR = 1.5
 colors.NIGHT_OPTICS = { saturation = 1.6, rim = 0.1, light = { x = 0, y = -1 } }
 
 local GLASS_DARK = {
-    text = "#f2f2f4", muted = "#a7a9b2", hyper = "#ffb340", onAccent = "#1c1c1e",
-    bannerBorder = "#ffffff14", shadow = "#00000040", shadowStrong = "#00000059",
+    -- Neutral labels as the macOS 27 UI Kit draws them over glass: white 96%, secondary #8a8a8a.
+    text = "#f5f5f5", muted = "#8a8a8a", hyper = "#ffb340", onAccent = "#1c1c1e",
+    -- The kit's notification shadow: black 10%, blur 16, 4 down (liquid.luau's default).
+    bannerBorder = "#ffffff14", shadow = "#0000001a", shadowStrong = "#00000059",
     sheetBorder = "#ffffff1a", sheetShadow = "#00000059", cap = "#ffffff1f", card = "#ffffff0d",
-    cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff12", fieldBorder = "#ffffff1a", esc = "#ffffff14",
+    cardBorder = "#ffffff0f", hover = "#ffffff14", field = "#ffffff12", fieldBorder = "#ffffff0a", esc = "#ffffff14",
     tag = "#ffffff0d",
     segment = "#f2f2f4", segmentView = "#ffffffa6", segmentDim = "#ffffff4d", segmentTabs = "#ffffff8c",
 }
 
 local GLASS_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "accentForeground",
-    bannerBorder = "foreground/0.08", shadow = "shadow/0.25", shadowStrong = "shadow/0.32",
+    bannerBorder = "foreground/0.08", shadow = "shadow/0.1", shadowStrong = "shadow/0.32",
     sheetBorder = "foreground/0.1", sheetShadow = "shadow/0.32", cap = "foreground/0.12",
     card = "foreground/0.05", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.07",
-    fieldBorder = "foreground/0.1", esc = "foreground/0.08", tag = "foreground/0.06",
+    fieldBorder = "foreground/0.04", esc = "foreground/0.08", tag = "foreground/0.06",
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55",
 }
 

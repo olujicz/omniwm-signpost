@@ -28,8 +28,9 @@ local TEXT = "#ffffff"
 local SECONDARY = "#ffffffb8"
 local MUTED = "#ffffff66"
 local STRIP_IDLE = "#ffffff99"
-local SURFACE = "#ffffff14"
-local SURFACE_HOVER = "#ffffff26"
+-- Buttons as the macOS 27 UI Kit's push buttons on glass: white 12% + 5%, pressed 12% + 13%.
+local SURFACE = "#ffffff2a"
+local SURFACE_HOVER = "#ffffff3d"
 local TRACK = "#ffffff1c"
 local DARK_INK = "#09120c"
 local PRESS = { response = 0.24, bounce = 0.28 }
@@ -282,21 +283,21 @@ return function(deps)
     end
 
     local function phaseBar(record)
-        local seg = { key = "phases", pad = 3, gap = 2, radius = 14, fill = "#ffffff12", center = true }
+        -- A segmented control as the macOS 27 UI Kit draws one on glass: the track white 12% + 5%,
+        -- the selected segment solid in its accent with its ink, the others' labels in the text color.
+        local seg = { key = "phases", pad = 3, gap = 2, radius = 14, fill = "#ffffff2a", center = true }
         for _, p in PHASES do
             local active = record.phase == p.id
             local accent = phaseAccent(p.id)
             seg[#seg + 1] = ui.stack{ key = "phase-" .. p.id, w = 52, h = 22, radius = 11,
                 cursor = "pointer",
-                fill = if active then accent .. "38" else nil,
-                border = if active then accent .. "73" else nil,
-                borderWidth = if active then 1 else nil,
+                fill = if active then accent else nil,
                 hover = if active then nil else "#ffffff18",
                 hoverOpacity = if active then 0.9 else nil,
                 pressScale = 0.95, pressAnimate = PRESS,
                 onClick = phaseHandlers[p.id],
                 ui.text{ text = p.label, size = 11, weight = if active then "semibold" else "medium",
-                    color = if active then TEXT else "#ffffff80" } }
+                    color = if active then onAccent(p.id) else "#fffffff5" } }
         end
         return ui.row(seg)
     end
@@ -411,13 +412,12 @@ return function(deps)
             local running = record.status == "running"
             local paused = record.status == "paused"
             local primaryLabel = if running then "Pause" elseif paused then "Resume" else "Start"
-            local primaryFill = if running then accent .. "2e" else accent
+            local primaryFill = if running then accent .. "38" else accent
             local primaryInk = if running then accent else onAccent(record.phase)
             controls[#controls + 1] = ui.stack{ key = "toggle", w = RIGHT_W - 88, h = 36, radius = 18,
                 cursor = "pointer", help = primaryLabel,
+                -- No outline: the kit's buttons on glass have none, the tint alone sets it apart.
                 fill = primaryFill,
-                border = if running then accent .. "88" else nil,
-                borderWidth = if running then 1 else nil,
                 hoverOpacity = 0.88, pressScale = 0.96, pressAnimate = PRESS, onClick = toggle,
                 ui.row{ gap = 6, center = true,
                     ui.symbol{ name = if running then "pause.fill" else "play.fill",

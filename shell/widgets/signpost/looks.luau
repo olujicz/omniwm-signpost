@@ -205,12 +205,13 @@ function LOOKS.glass(t, m)
     return onLiquid(t, U.row, props, w, h, NOTICE_H / 2)
 end
 
--- The glass style's banner, like a macOS notification on native glass: the app's icon (or the
--- symbol), a bold title and the text below it; accent only on the symbol,
--- which sits as a badge on the app's icon.
-local BANNER_H, BANNER_MAX = 64, 420
-local BANNER_MARK_W = 38
-local BANNER_CHROME = 2 * 14 + BANNER_MARK_W + 12
+-- The glass style's banner, like a macOS notification on native glass (macOS 27 UI Kit,
+-- Notifications: radius 20, a 32 pt app icon 14 pt in, text from 58 pt, title SF Pro Bold 13
+-- and the text Regular 13, both in the label color): the app's icon (or the symbol), the
+-- title and the text below it; accent only on the symbol, which sits as a badge on the icon.
+local BANNER_H, BANNER_MAX, BANNER_RADIUS = 64, 420, 20
+local BANNER_ICON, BANNER_MARK_W, BANNER_PAD, BANNER_GAP = 32, 34, 14, 10
+local BANNER_CHROME = 2 * BANNER_PAD + BANNER_MARK_W + BANNER_GAP
 
 -- The banner's second line: text and detail.
 local function subtitleOf(m): string
@@ -220,7 +221,7 @@ end
 
 -- The glass banner's parts: (width, text width).
 local function glassBannerSize(m): (number, number)
-    local textW = textWidth(m, { { m.title, 13, "semibold" }, { subtitleOf(m), 13 } }, BANNER_MAX - BANNER_CHROME)
+    local textW = textWidth(m, { { m.title, 13, "bold" }, { subtitleOf(m), 13 } }, BANNER_MAX - BANNER_CHROME)
     return math.max(240, BANNER_CHROME + textW), textW
 end
 
@@ -230,27 +231,28 @@ local function glassBanner(t, m, subtitle: string)
     local chrome = BANNER_CHROME
     local w, textW = glassBannerSize(m)
     local lines = push({ key = "lines", gap = 2, align = "leading", center = false, w = w - chrome,
-        U.text{ key = "title", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1,
+        U.text{ key = "title", text = m.title, size = 13, weight = "bold", color = C.text, lines = 1,
             maxWidth = textW },
     }, if subtitle ~= "" then U.text{ key = "subtitle", text = subtitle, size = 13, color = C.text, lines = 1,
         maxWidth = textW } else nil)
     local mark = if m.bundle
         then U.stack{ key = "mark", w = markW, h = markW,
-            icon(t, m, 36),
-            U.stack{ key = "badge", w = 18, h = 18, radius = 9, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
-                U.symbol{ name = m.symbol, size = 9, weight = "bold", color = m.onAccent or C.onAccent } } }
-        else U.stack{ key = "mark", w = markW, h = markW, radius = 9,
+            icon(t, m, BANNER_ICON),
+            U.stack{ key = "badge", w = 16, h = 16, radius = 8, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
+                U.symbol{ name = m.symbol, size = 8, weight = "bold", color = m.onAccent or C.onAccent } } }
+        -- The symbol on a tile the size of an app icon, with an app icon's corners (6 at 32 pt).
+        else U.stack{ key = "mark", w = BANNER_ICON, h = BANNER_ICON, radius = 7,
             -- On dark glass the faint tile turns muddy: give it more of the accent.
             fill = colors.alpha(m.accent, if C.night then "47" else "2e"),
             U.symbol{ name = m.symbol, size = 18, weight = "semibold", color = m.accent } }
-    local props = { key = "banner", gap = 12,
+    local props = { key = "banner", gap = BANNER_GAP,
         appear = { opacity = 0, dy = -16, scale = 0.96, animate = MOTION },
         exit = { opacity = 0, dy = -10, animate = 0.18 },
-        U.box{ key = "start", w = 14 - 12, h = 1 },
+        U.box{ key = "start", w = BANNER_PAD - BANNER_GAP, h = 1 },
         mark,
         U.column(lines),
     }
-    return onLiquid(t, U.row, props, w, BANNER_H, 18)
+    return onLiquid(t, U.row, props, w, BANNER_H, BANNER_RADIUS)
 end
 
 -- The solid banner's text lines are at most this wide; the title's row has its symbol too.
