@@ -13,6 +13,7 @@ local catalog = {
     { widget = "world-clock", views = { "compact", "expanded" } },
     { widget = "media", views = { "peek", "bar", "expanded" } },
     { widget = "note", views = { "expanded" } },
+    { widget = "signpost-pomodoro", views = { "compact", "expanded", "overlay" } },
     { widget = "broken", views = { "compact" }, error = "syntax error" },
     { widget = "empty", views = {} },
 }
@@ -30,6 +31,13 @@ local infos = {
 local list = components.mounts(infos, catalog)
 eq("count", #list, 3)
 eq("order", list[1].id, "tokyo")
+eq("widget", list[1].widget, "world-clock")
+eq("dark panel: pomodoro", components.isDarkPanel("signpost-pomodoro"), true)
+eq("dark panel: other", components.isDarkPanel("world-clock"), false)
+eq("wantsOverlay: true", components.wantsOverlay({ views = { "overlay" } }), true)
+eq("wantsOverlay: false", components.wantsOverlay({ priority = 60 }), false)
+local withOv = components.mounts({ { id = "pomodoro", widget = "signpost-pomodoro", enabled = true } }, catalog)
+eq("overlay view picked up", withOv[1].overlay, "overlay")
 eq("compact view", list[1].compact, "compact")
 eq("expanded view", list[1].expanded, "expanded")
 eq("title", list[1].title, "Tokyo")

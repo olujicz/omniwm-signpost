@@ -273,6 +273,37 @@ check("components: press elsewhere closes", c.state.component == nil)
 check("components: shown at once without hover mode", key(root.render(c), "zone") == nil
     and fake.find(root.render(c), function(n) return n.kind == "component" end) ~= nil)
 
+-- Pomodoro opens in a pure black notch with concave ears and top-anchored spring animations.
+fresh()
+local pcDark = context("1")
+pcDark.data.components = { { id = "pomodoro", widget = "signpost-pomodoro" } }
+pcDark.data.catalog = { { widget = "signpost-pomodoro", views = { "compact", "expanded" } } }
+local pomoChipDark = fake.find(root.render(pcDark), function(n) return n.kind == "component" and n.id == "pomodoro" end)
+pomoChipDark.onClick(pcDark)
+local pomoTree = root.render(pcDark)
+local pomoPanel = fake.find(pomoTree, function(n) return n.onOutsidePress ~= nil end)
+local pomoBody = key(pomoPanel, "notchBody-pomodoro")
+local pomoShape = key(pomoPanel, "shape")
+check("components: pomodoro uses pure black notch anchored to top with exit on direct panel child",
+    pomoPanel ~= nil and pomoPanel.dy == 0 and pomoBody ~= nil and pomoBody.fill == "#000000" and pomoBody.material == nil
+    and pomoShape ~= nil and pomoShape.mask == true
+    and pomoPanel.appear and pomoPanel.appear.anchor and pomoPanel.appear.anchor.y == 0
+    and pomoPanel.exit and pomoPanel.exit.anchor and pomoPanel.exit.anchor.y == 0
+    and type(pomoPanel.exit.animate) == "table" and type(pomoPanel.exit.animate.duration) == "number",
+    pomoPanel and pomoPanel.key)
+-- In hover mode with Pomodoro alone, the unified notch replaces the separate strip pill,
+-- and the panel wrapper stays mounted when hidden so `exit` can play.
+pcDark.data.vars["signpost.components"] = "hover"
+pcDark.state.revealed = true
+local hoverNotchTree = root.render(pcDark)
+check("components: hover mode single pomodoro hides separate strip",
+    key(hoverNotchTree, "middle") == nil and key(hoverNotchTree, "left") == nil
+    and key(hoverNotchTree, "panel")[1].key == "notch-pomodoro")
+pcDark.state.revealed = nil
+local hiddenNotchTree = root.render(pcDark)
+check("components: hidden hover keeps empty panel wrapper mounted for exit animation",
+    key(hiddenNotchTree, "panel") ~= nil and #key(hiddenNotchTree, "panel") == 0)
+
 -- Hide until hover: only a clear zone over the notch until the pointer reaches it.
 fresh()
 c = context("1")
@@ -381,6 +412,37 @@ root.render(focused)
 check("alert: a bad one is logged, once", #omniwm.logs == 1 and #omniwm.timers == before, table.concat(omniwm.logs, " | "))
 root.render(focused)
 check("alert: bad one not retried", #omniwm.logs == 1)
+
+-- Full-screen component takeover: mounts across every display when activity asks for "overlay",
+-- keeps the wrapper mounted when inactive (for exit animation), and suppresses duplicate toast notices.
+fresh()
+local ov1, ov2 = context("1"), context("2")
+for _, d in { ov1, ov2 } do
+    d.data.components = { { id = "pomodoro", widget = "signpost-pomodoro", title = "Pomodoro" } }
+    d.data.catalog = { { widget = "signpost-pomodoro", views = { "compact", "expanded", "overlay" } } }
+end
+ov2.data.island.display = "DELL"
+local idleOvTree = root.render(ov1)
+check("takeover: empty wrapper kept mounted while idle",
+    key(idleOvTree, "takeover") ~= nil and #key(idleOvTree, "takeover") == 0)
+omniwm.activities.pomodoro = {
+    priority = 80,
+    views = { "overlay" },
+    alert = { id = "9", title = "Focus done", text = "Start break", symbol = "cup.and.saucer.fill", accent = "green" },
+}
+local activeOv1, activeOv2 = root.render(ov1), root.render(ov2)
+local ovWrap1 = key(activeOv1, "overlay-pomodoro")
+local ovComp1 = key(ovWrap1, "card-pomodoro")
+local ovBlur1 = key(ovWrap1, "blur")
+local ovWrap2 = key(activeOv2, "overlay-pomodoro")
+check("takeover: mounts edge-to-edge blur + overlay component on every display",
+    ovWrap1 ~= nil and ovWrap1.w == 1920 and ovWrap1.h == 1080
+    and ovBlur1 ~= nil and ovBlur1.w == 1920 and ovBlur1.h == 1080 and ovBlur1.blurRadius == 64
+    and ovComp1 ~= nil and ovComp1.view == "overlay"
+    and ovWrap2 ~= nil and key(ovWrap2, "card-pomodoro") ~= nil)
+check("takeover: has timed exit animation on direct child",
+    ovWrap1 ~= nil and ovWrap1.exit ~= nil and type(ovWrap1.exit.animate) == "table" and ovWrap1.exit.animate.duration > 0)
+check("takeover: suppresses duplicate small toast notice", #omniwm.timers == 0)
 
 -- Look and style triggers: saved, and read from the store only once.
 fresh()

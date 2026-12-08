@@ -7,6 +7,7 @@
 --   deps = { omniwm }; present(ctx, notice) = noticelayer.present
 
 local message = require("./message")
+local components = require("./components")
 
 local KEY = "componentAlerts"
 local SECONDS = 8
@@ -17,14 +18,12 @@ return function(deps, present)
     local asked = {} -- "<component>@<display>" -> the alert id this display was asked to show
     local alerts = {}
 
-    local function alertOf(id: string): any
-        local components = omniwm.components
-        if not components or not components.activity then return nil end
-        local ok, activity = pcall(components.activity, id)
-        if not ok or type(activity) ~= "table" or type(activity.alert) ~= "table" then return nil end
-        local alert = activity.alert
-        if type(alert.id) ~= "string" and type(alert.id) ~= "number" then return nil end
-        return alert
+    local function activityOf(id: string): any
+        local comps = omniwm.components
+        if not comps or not comps.activity then return nil end
+        local ok, activity = pcall(comps.activity, id)
+        if not ok or type(activity) ~= "table" then return nil end
+        return activity
     end
 
     -- Called on every render with the shown components (components.mounts). Not from inside
@@ -33,8 +32,12 @@ return function(deps, present)
         local island = ctx.data.island
         if not island then return end
         for _, m in list do
-            local alert = alertOf(m.id)
-            if not alert then continue end
+            local activity = activityOf(m.id)
+            if not activity or type(activity.alert) ~= "table" then continue end
+            -- Skip the small toast when Signpost is already showing the component's full-screen overlay.
+            if m.overlay and components.wantsOverlay(activity) then continue end
+            local alert = activity.alert
+            if type(alert.id) ~= "string" and type(alert.id) ~= "number" then continue end
             local alertId = tostring(alert.id)
             if seen == nil then
                 local stored = omniwm.store.get(KEY)

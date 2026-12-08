@@ -184,6 +184,52 @@ return function(deps)
 
     local STRIP_FILL = "#000000"
     local PANEL_W = 360
+    local ISLAND_CONTENT_W = 336
+    local ISLAND_CONTENT_H = 160
+    local ISLAND_EAR = 16
+    local ISLAND_NOTCH_W = ISLAND_CONTENT_W + 32 + 2 * ISLAND_EAR
+    local ISLAND_NOTCH_RADIUS = 26
+    local ISLAND_PANEL_BORDER = "#ffffff1a"
+    local ISLAND_PANEL_SHADOW = "#00000099"
+    local NOTCH_OPEN = { response = 0.38, bounce = 0.18 }
+    local NOTCH_CLOSE = { duration = 0.26, curve = "easeInOut" }
+    local NOTCH_CONTENT_OPEN = { response = 0.30, bounce = 0.06 }
+
+    -- True MacBook notch silhouette: concave top ears flaring into y = 0, smooth rounded bottom.
+    local function notchPath(w: number, h: number, ear: number, radius: number): string
+        local e = math.min(ear, w / 4, h / 2)
+        local r = math.min(radius, (w - 2 * e) / 2, h - e)
+        local right = w - e
+        return string.format(
+            "M0 0 Q%.2f 0 %.2f %.2f L%.2f %.2f Q%.2f %.2f %.2f %.2f L%.2f %.2f Q%.2f %.2f %.2f %.2f L%.2f %.2f Q%.2f 0 %.2f 0 Z",
+            e, e, e,
+            e, h - r,
+            e, h, e + r, h,
+            right - r, h,
+            right, h, right, h - r,
+            right, e,
+            right, w
+        )
+    end
+
+    -- Subtle side/bottom/ear contour inside the masked notch (open along y = 0 so the top bezel stays seamless).
+    local function notchRimPath(w: number, h: number, ear: number, radius: number): string
+        local e = math.min(ear, w / 4, h / 2)
+        local r = math.min(radius, (w - 2 * e) / 2, h - e)
+        local right = w - e
+        local i = 0.5
+        return string.format(
+            "M%.2f %.2f Q%.2f %.2f %.2f %.2f L%.2f %.2f Q%.2f %.2f %.2f %.2f L%.2f %.2f Q%.2f %.2f %.2f %.2f L%.2f %.2f Q%.2f %.2f %.2f %.2f",
+            i, i,
+            e + i, i, e + i, e + i,
+            e + i, h - r - i,
+            e + i, h - i, e + r + i, h - i,
+            right - r - i, h - i,
+            right - i, h - i, right - i, h - r - i,
+            right - i, e + i,
+            right - i, i, w - i, i
+        )
+    end
 
     local function toggleComponent(ctx, id: string)
         ctx.state.component = if ctx.state.component == id then nil else id
@@ -273,13 +319,14 @@ return function(deps)
         local notch = island.notch
         local h = math.max(island.menuBar or 0, if notch then notch.h else 0, 24)
         local layer = { key = "components", w = width, h = height, align = "topLeading" }
+        -- Kept mounted across show/hide so the panel's own `exit` animation always runs when removed.
+        local panelLayer = { key = "panel", w = width, h = height, align = "top" }
         local hover = components.onHover(ctx.data.vars)
         local zoneLayer = nil
         if hover then
             local zone = components.zone(width, h, notch)
             -- The offset goes on the wrapper: a box moved by its own dx in a wider stack isn't drawn.
-            -- Added after the strip, so the strip never covers it: OmniShell would end its hover
-            -- under a still pointer, and the strip would go up and down.
+            -- Added last, so neither strip nor notch covers it under a still pointer.
             zoneLayer = ui.stack{ key = "hoverZone", w = zone.w, h = zone.h, dx = zone.x, align = "topLeading",
                 ui.box{ key = "zone", w = zone.w, h = zone.h, fill = ZONE_FILL,
                     hoverDelay = HOVER_DELAY, hoverGrace = HOVER_GRACE, onHover = hoverPart("zone") } }
@@ -292,32 +339,50 @@ return function(deps)
             end
             if not ctx.state.revealed then
                 ctx.state.component = nil
+                layer[#layer + 1] = ui.stack(panelLayer)
                 layer[#layer + 1] = zoneLayer
                 return ui.stack(layer)
             end
         else
             ctx.state.revealed, ctx.state.hoverIn = nil, nil
         end
-        local left, right = components.split(list, notch ~= nil)
-        if notch then
-            layer[#layer + 1] = ui.stack{ key = "left", w = notch.x, h = h, align = "topLeading",
-                stripItems(left, h, "left", MOTION, hover) }
-            if #right > 0 then
-                layer[#layer + 1] = ui.stack{ key = "right", w = math.max(0, width - notch.x - notch.w), h = h,
-                    dx = notch.x + notch.w, align = "topLeading", stripItems(right, h, "right", MOTION, hover) }
-            end
-        else
-            layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "topLeading", stripItems(left, h, nil, MOTION, hover) }
-        end
-        if zoneLayer then layer[#layer + 1] = zoneLayer end
         local open = ctx.state.component
         local shown = nil
         for _, m in list do
             if m.id == open then shown = m end
         end
+        local darkNotch = shown ~= nil and shown.expanded ~= nil and components.isDarkPanel(shown.widget)
+        -- In hover mode with a single notch-style component (e.g. Pomodoro alone), the unified
+        -- notch replaces the separate strip pill so one solid black notch drops out of the bezel.
+        local hideStrip = hover and darkNotch and #list == 1
         if shown and shown.expanded then
-            layer[#layer + 1] = ui.stack{ key = "panel", w = width, h = height, align = "top",
-                frost(ui.component, { key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
+            local panelNode
+            if darkNotch then
+                local topInset = if notch then notch.h + 8 elseif hideStrip then math.max(h, 24) + 6 else h + 8
+                local notchH = topInset + ISLAND_CONTENT_H + 18
+                local notchDx = if notch then (notch.x + notch.w / 2 - width / 2) else 0
+                local notchBody = ui.stack{ key = "notchBody-" .. shown.id, w = ISLAND_NOTCH_W, h = notchH,
+                    fill = STRIP_FILL,
+                    ui.path{ key = "shape", w = ISLAND_NOTCH_W, h = notchH, viewBox = { 0, 0, ISLAND_NOTCH_W, notchH },
+                        d = notchPath(ISLAND_NOTCH_W, notchH, ISLAND_EAR, ISLAND_NOTCH_RADIUS), mask = true },
+                    ui.path{ key = "rim", w = ISLAND_NOTCH_W, h = notchH, viewBox = { 0, 0, ISLAND_NOTCH_W, notchH },
+                        d = notchRimPath(ISLAND_NOTCH_W, notchH, ISLAND_EAR, ISLAND_NOTCH_RADIUS),
+                        border = ISLAND_PANEL_BORDER, borderWidth = 1, decorative = true },
+                    ui.component{ key = "panel-" .. shown.id, id = shown.id, view = shown.expanded,
+                        w = ISLAND_CONTENT_W, align = "top", dy = topInset,
+                        appear = { opacity = 0, dy = -8, scale = 0.95, delay = 0.06, animate = NOTCH_CONTENT_OPEN },
+                        exit = { opacity = 0, dy = -6, scale = 0.95, animate = 0.10 } } }
+                panelNode = ui.stack{ key = "notch-" .. shown.id, w = ISLAND_NOTCH_W, h = notchH,
+                    align = "top", dx = notchDx, dy = 0,
+                    shadow = ISLAND_PANEL_SHADOW, shadowRadius = 26, shadowOffset = { x = 0, y = 10 },
+                    appear = { opacity = 0, scale = 0.2, anchor = { x = 0.5, y = 0 }, animate = NOTCH_OPEN },
+                    exit = { opacity = 0, scale = 0.2, anchor = { x = 0.5, y = 0 }, animate = NOTCH_CLOSE },
+                    onOutsidePress = closeComponent,
+                    hoverGrace = if hover then HOVER_GRACE else nil,
+                    onHover = if hover then hoverPart("panel") else nil,
+                    notchBody }
+            else
+                panelNode = frost(ui.component, { key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
                     align = "top", dy = h + 8, pad = 14, radius = 20, material = C.style.overlayMaterial, fill = C.panel,
                     border = C.rim or C.bannerBorder, borderWidth = if C.rim then colors.HAIRLINE else 1,
                     shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
@@ -325,9 +390,66 @@ return function(deps)
                     exit = { opacity = 0, dy = -8, animate = 0.16 },
                     onOutsidePress = closeComponent,
                     hoverGrace = if hover then HOVER_GRACE else nil,
-                    onHover = if hover then hoverPart("panel") else nil }, C.style.blur, ui.stack) }
+                    onHover = if hover then hoverPart("panel") else nil }, C.style.blur, ui.stack)
+            end
+            panelLayer[#panelLayer + 1] = panelNode
         else
             ctx.state.component = nil
+        end
+        -- Panel stays first in `layer` (and mounted even when empty) so strip chips sit above the
+        -- notch bezel when both show, and `panelNode.exit` plays whenever the panel closes.
+        layer[#layer + 1] = ui.stack(panelLayer)
+        if not hideStrip then
+            local left, right = components.split(list, notch ~= nil)
+            if notch then
+                layer[#layer + 1] = ui.stack{ key = "left", w = notch.x, h = h, align = "topLeading",
+                    stripItems(left, h, "left", MOTION, hover) }
+                if #right > 0 then
+                    layer[#layer + 1] = ui.stack{ key = "right", w = math.max(0, width - notch.x - notch.w), h = h,
+                        dx = notch.x + notch.w, align = "topLeading", stripItems(right, h, "right", MOTION, hover) }
+                end
+            else
+                layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "topLeading", stripItems(left, h, nil, MOTION, hover) }
+            end
+        end
+        -- Zone stays on top at y = 0..h so the notch/strip never covers it under a still pointer.
+        if zoneLayer then layer[#layer + 1] = zoneLayer end
+        return ui.stack(layer)
+    end
+
+    local TAKEOVER_OPEN = { response = 0.44, bounce = 0 }
+    local TAKEOVER_CLOSE = { duration = 0.28, curve = "easeInOut" }
+
+    -- Full-screen component takeover (e.g. Pomodoro's break screen) across every display.
+    -- Keeps an empty wrapper mounted whenever a component supports `overlay`, so `exit` plays smoothly.
+    function overlays.takeover(_ctx, island, list)
+        local hasOverlay = false
+        local active = nil
+        local comps = omniwm.components
+        for _, m in list or {} do
+            if not m.overlay then continue end
+            hasOverlay = true
+            if active == nil and comps and comps.activity then
+                local ok, activity = pcall(comps.activity, m.id)
+                if ok and components.wantsOverlay(activity) then
+                    active = m
+                end
+            end
+        end
+        if not hasOverlay then return nil end
+        local width, height = island.size.w, island.size.h
+        local layer = { key = "takeover", w = width, h = height, align = "center" }
+        if active then
+            layer[#layer + 1] = ui.stack{ key = "overlay-" .. active.id, w = width, h = height, align = "center",
+                appear = { opacity = 0, animate = TAKEOVER_OPEN },
+                exit = { opacity = 0, animate = TAKEOVER_CLOSE },
+                -- Edge-to-edge heavy blur + deep neutral scrim so nothing on any display is readable.
+                ui.box{ key = "blur", w = width, h = height, material = "regular", blurRadius = 64, saturation = 1.25 },
+                ui.box{ key = "veil", w = width, h = height, fill = "#080a10cc" },
+                ui.component{ key = "card-" .. active.id, id = active.id, view = active.overlay,
+                    align = "center", props = { w = width, h = height },
+                    appear = { opacity = 0, scale = 0.96, animate = TAKEOVER_OPEN },
+                    exit = { opacity = 0, scale = 0.97, animate = TAKEOVER_CLOSE } } }
         end
         return ui.stack(layer)
     end

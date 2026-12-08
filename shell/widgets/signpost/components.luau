@@ -9,7 +9,7 @@
 
 local components = {}
 
-export type Mount = { id: string, title: string, compact: string, expanded: string? }
+export type Mount = { id: string, widget: string, title: string, compact: string, expanded: string?, overlay: string? }
 
 -- Views tried for the strip, best first; else the package's first view.
 local COMPACT = { "compact", "bar", "peek" }
@@ -39,9 +39,11 @@ function components.mounts(infos: { any }?, catalog: { any }?): { Mount }
         end
         table.insert(out, {
             id = info.id,
+            widget = info.widget,
             title = if type(info.title) == "string" and info.title ~= "" then info.title else info.widget,
             compact = compact,
             expanded = if has(declared, "expanded") and compact ~= "expanded" then "expanded" else nil,
+            overlay = if has(declared, "overlay") then "overlay" else nil,
         })
     end
     return out
@@ -84,6 +86,17 @@ end
 -- True while the pointer is on any part (components.track).
 function components.inside(state: { [string]: any }): boolean
     return state.hoverIn ~= nil and next(state.hoverIn) ~= nil
+end
+
+-- Components designed for the pure-black Dynamic Island panel (instead of a themed glass sheet).
+function components.isDarkPanel(widget: string?): boolean
+    return widget == "signpost-pomodoro"
+end
+
+-- True when a component's activity asks for its full-screen `overlay` view.
+function components.wantsOverlay(activity: any): boolean
+    if type(activity) ~= "table" or type(activity.views) ~= "table" then return false end
+    return table.find(activity.views, "overlay") ~= nil
 end
 
 return components

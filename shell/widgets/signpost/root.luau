@@ -91,7 +91,8 @@ return function(deps)
         end
         local width, height = island.size.w, island.size.h
         local layers = { w = width, h = height, align = "center" }
-        alertsFromComponents.render(ctx, components.mounts(ctx.data.components, ctx.data.catalog))
+        local mounts = components.mounts(ctx.data.components, ctx.data.catalog)
+        alertsFromComponents.render(ctx, mounts)
         local strip = overlays.components(ctx, island, C)
         if strip then layers[#layers + 1] = strip end
         if ctx.state.sheet then
@@ -107,6 +108,10 @@ return function(deps)
         local notice = notices.render(ctx, island, C,
             if chip then { h = overlays.CHIP_H, align = overlays.meetingPosition(ctx).align } else nil)
         if notice then layers[#layers + 1] = notice end
+        -- Full-screen component takeovers (such as Pomodoro's break screen) cover the display;
+        -- urgent Signpost alerts still sit above them.
+        local takeover = overlays.takeover(ctx, island, mounts)
+        if takeover then layers[#layers + 1] = takeover end
         -- An alert sits above everything else.
         local card = alerts.render(ctx, island, C)
         if card then layers[#layers + 1] = card end
