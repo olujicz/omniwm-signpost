@@ -44,6 +44,15 @@ check("key: changes with a chunk", data.key(v2) ~= k1)
 local v3 = table.clone(v1); v3["signpost.sheet.version"] = "9-2"
 check("key: changes with the stamp", data.key(v3) ~= k1)
 check("key: no data", data.key({}) == data.key({}))
+-- A huge count (a stray or hostile var) is not looped over.
+local huge = { ["signpost.sheet.count"] = "1e12", ["signpost.sheet.version"] = "9-1", ["signpost.sheet.1"] = "abc" }
+local started = os.clock()
+check("huge count: not read", data.assemble(huge) == nil)
+local hugeKey = data.key(huge)
+check("huge count: key stops at the first missing chunk", select(2, string.gsub(hugeKey, "|", "")) == 3, hugeKey)
+check("huge count: quick", os.clock() - started < 0.5)
+local many = publish(string.rep("x", 4000 * (data.MAX_CHUNKS + 1)))
+check("past the most chunks: not read", data.assemble(many) == nil)
 
 if failures > 0 then
     error(failures .. " test(s) failed")
