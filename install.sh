@@ -56,49 +56,73 @@ untouched() { # untouched SRC DEST: DEST is SRC, or the copy an install left the
     [ "$(sum "$2")" = "$rec" ] || [ "$(oldsum "$2")" = "$rec" ]
 }
 
-# Everything is built in a staging folder first (on the same disk, so the moves below are
-# renames): a copy that fails halfway leaves the installed one as it was. Then each piece is
-# swapped in with two renames, so OmniWM, which reloads on any file change, never finds a
-# folder missing for longer than that.
+# Everything is copied to a staging folder first: a copy that fails halfway leaves the installed
+# one as it was. Then the installed folders are brought in step file by file, each file written
+# in place. OmniWM reloads when a file it loaded changes, and it watches the files themselves:
+# a folder moved or deleted under it leaves it watching nothing, stuck on the old version (and
+# a reload that lands while a folder is missing fails). Writing in place keeps every watched
+# file where it is, and the last write is followed by a reload of the whole new version.
 staging="$dir/.signpost-staging.$$"
 trap 'rm -rf "$staging"' EXIT
 trap 'exit 1' HUP INT TERM
-rm -rf "$staging"; mkdir -p "$staging/new" "$staging/old"
+rm -rf "$staging"; mkdir -p "$staging"
 
-stage() { # stage SRC REL: put what goes at $dir/REL in $staging/new/REL
-    new="$staging/new/$2"
-    mkdir -p "$(dirname "$new")"
-    if [ "$link" = 1 ]; then
-        ln -s "$1" "$new"
-    else
-        cp -R "$1" "$new"
-        sum "$new" > "$new/.installed"
-    fi
+stage() { # stage SRC REL: copy SRC to $staging/REL
+    mkdir -p "$(dirname "$staging/$2")"
+    cp -R "$1" "$staging/$2"
+    sum "$staging/$2" > "$staging/$2/.installed"
 }
-swap() { # swap SRC REL: replace $dir/REL with the staged copy; a changed one goes to $backup
-    dest="$dir/$2"
-    if [ -L "$dest" ]; then
-        rm "$dest"
-    elif [ -e "$dest" ]; then
-        if untouched "$1" "$dest"; then
-            mkdir -p "$(dirname "$staging/old/$2")"
-            mv "$dest" "$staging/old/$2"
-        else
-            mkdir -p "$(dirname "$backup/$2")"
-            mv "$dest" "$backup/$2"
+# sync FROM DEST: make folder DEST hold what FROM holds, writing each changed file in place,
+# then removing files FROM doesn't have. `last` (a file name in FROM) is written last of all.
+sync() {
+    from=$1 to=$2
+    (cd "$from" && find . -type f ! -name "$last" | LC_ALL=C sort) | while IFS= read -r f; do
+        if ! cmp -s "$from/$f" "$to/$f"; then
+            mkdir -p "$(dirname "$to/$f")"
+            cat "$from/$f" > "$to/$f"
         fi
+    done
+    (cd "$to" && find . -type f ! -name .DS_Store | LC_ALL=C sort) | while IFS= read -r f; do
+        [ -e "$from/$f" ] || rm -f "$to/$f"
+    done
+    find "$to" -mindepth 1 -type d -empty -delete 2>/dev/null || :
+    if [ -n "$last" ] && [ -f "$from/$last" ]; then cat "$from/$last" > "$to/$last"; fi
+}
+place() { # place SRC REL: install SRC at $dir/REL; a copy the user changed goes to $backup first
+    dest="$dir/$2"
+    if [ "$link" = 1 ]; then
+        if [ -L "$dest" ]; then rm "$dest"
+        elif [ -e "$dest" ]; then
+            untouched "$1" "$dest" || { mkdir -p "$(dirname "$backup/$2")"; cp -R "$dest" "$backup/$2"; }
+            rm -rf "$dest"
+        fi
+        mkdir -p "$(dirname "$dest")"
+        ln -s "$1" "$dest"
+        return
     fi
-    mkdir -p "$(dirname "$dest")"
-    mv "$staging/new/$2" "$dest"
+    if [ -L "$dest" ] || [ ! -d "$dest" ]; then
+        # Nothing there yet, or a link: a fresh folder.
+        rm -f "$dest"
+        mkdir -p "$(dirname "$dest")"
+        mv "$staging/$2" "$dest"
+        return
+    fi
+    untouched "$1" "$dest" || { mkdir -p "$(dirname "$backup/$2")"; cp -R "$dest" "$backup/$2"; }
+    sync "$staging/$2" "$dest"
 }
 
-# The widget halves first and the config half last: a reload in between still runs the old config.
-stage "$here/shell/widgets/signpost" "shell/widgets/signpost"
-stage "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
-stage "$here/config/signpost" "signpost"
-swap "$here/shell/widgets/signpost" "shell/widgets/signpost"
-swap "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
-swap "$here/config/signpost" "signpost"
+# The widget halves first and the config half last, its entry point (setup.luau, which
+# init.luau requires) written after every other file, so the final reload sees all of it.
+if [ "$link" = 0 ]; then
+    stage "$here/shell/widgets/signpost" "shell/widgets/signpost"
+    stage "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
+    stage "$here/config/signpost" "signpost"
+fi
+last=init.luau
+place "$here/shell/widgets/signpost" "shell/widgets/signpost"
+place "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
+last=setup.luau
+place "$here/config/signpost" "signpost"
 # The commands get the same care: each one's checksum is kept next to the config (a bin folder
 # is no place for extra files), and a copy changed since is backed up before it is replaced.
 mkdir -p "$bin"

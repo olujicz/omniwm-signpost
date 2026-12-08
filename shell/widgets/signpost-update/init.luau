@@ -14,9 +14,10 @@ local button = require("@self/button")
 -- only as a statement of its own (inside pcall it refuses with "require is only available to
 -- widgets in the shell folder").
 local look = require("../lib/look")
--- The installed version: the Signpost widget's, next to this one in shell/widgets.
-local VERSION = require("./signpost/version")
+-- No installed version to compare with: OmniShell lets a widget require only its own files and
+-- lib/, not the signpost widget's version.luau. The config half publishes a version only when
+-- an update is due, so the button trusts it.
 
 function render(ctx)
-    return button.render(ctx, ui, omniwm, look, VERSION)
+    return button.render(ctx, ui, omniwm, look, nil)
 end

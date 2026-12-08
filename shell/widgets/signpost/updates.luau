@@ -23,7 +23,6 @@ local NOTIFIED = "updateNotified"
 -- A display that hasn't rendered while the others rendered this many times is taken as gone
 -- (unplugged, lid closed): its ctx is dropped, so a notice isn't "shown" where no one sees it. A
 -- display still there comes back with its next render.
-updates.STALE_RENDERS = 100
 
 -- Runs init.luau command `name` from a click. OmniWM 0.9 takes such a click only from a bar,
 -- popout or drawer, not from an island, and raises an error: then the click opens the command
@@ -93,63 +92,44 @@ end
 function updates.checker(deps, present)
     local omniwm = deps.omniwm
     local s = {
-        ctxs = {}, -- the latest ctx of each display, to show a notice from a timer
-        seen = {}, -- the render count at each display's latest render
-        renders = 0,
         logged = nil, -- the config version a mismatch was logged for
         mismatch = nil, -- the config version a mismatch notice was shown for
         announced = nil, -- the update version already looked at this session
-        pending = {}, -- notices waiting for their timer, by kind
+        pending = {}, -- notices waiting for their timer, by kind and display
     }
     local checker = {}
 
-    -- Shows `notice` on every display it is for whose island can be seen (a fullscreen app may
-    -- hide it). True when one showed it.
-    local function showAll(notice): boolean
-        local shown = false
-        for _, c in s.ctxs do
-            local island = c.data and c.data.island
-            if island and island.visible ~= false and present(c, notice) then shown = true end
-        end
-        return shown
-    end
-
-    -- Not from inside render: a moment later, on whichever display it is for. `done(shown)` then;
-    -- a notice no one could see is tried again on a later render.
-    local function later(kind: string, notice, done: (boolean) -> ())
-        if s.pending[kind] then return end
-        s.pending[kind] = true
+    -- Not from inside render: a moment later, on this render's display, if its island can be seen
+    -- (a fullscreen app may hide it) and the notice is for it. Each display arms its own timer
+    -- and touches only its own ctx: OmniShell lets an instance read no other display's data. A
+    -- gone display's timer never comes back, so nothing is kept for it. `due()` is asked again
+    -- when the timer fires (another display may have shown it meanwhile); `done(shown)` then.
+    local function later(ctx, kind: string, notice, due: () -> boolean, done: (boolean) -> ())
+        local island = ctx.data.island
+        if not island then return end
+        local key = kind .. "@" .. tostring(island.display)
+        if s.pending[key] then return end
+        s.pending[key] = true
         local timer = omniwm.after(1, function()
-            s.pending[kind] = nil
-            done(showAll(notice))
+            s.pending[key] = nil
+            if not due() then return end
+            local now = ctx.data and ctx.data.island
+            done(now ~= nil and now.visible ~= false and present(ctx, notice))
         end)
-        if not timer then s.pending[kind] = nil end
+        if not timer then s.pending[key] = nil end
     end
 
     -- Called on every render: remembers the display, shows a notice once for an update and
     -- for a version mismatch, and returns the sheet's tag (or nil).
     function checker.render(ctx): any
         local vars = ctx.data.vars or {}
-        local island = ctx.data.island
-        s.renders += 1
-        if island then
-            local display = tostring(island.display)
-            s.ctxs[display] = ctx
-            s.seen[display] = s.renders
-        end
-        for display, at in s.seen do
-            if s.renders - at > updates.STALE_RENDERS then
-                s.seen[display] = nil
-                s.ctxs[display] = nil
-            end
-        end
 
         local latest = updates.available(vars)
         if latest and s.announced ~= latest then
             if omniwm.store.get(NOTIFIED) == latest then
                 s.announced = latest
             else
-                later("update", updates.updateNotice(latest), function(shown)
+                later(ctx, "update", updates.updateNotice(latest), function() return s.announced ~= latest end, function(shown)
                     if shown then
                         s.announced = latest
                         omniwm.store.set(NOTIFIED, latest)
@@ -167,7 +147,7 @@ function updates.checker(deps, present)
                     .. " differ; run install.sh again")
             end
             local version = configVersion
-            later("mismatch", updates.mismatchNotice(version), function(shown)
+            later(ctx, "mismatch", updates.mismatchNotice(version), function() return s.mismatch ~= version end, function(shown)
                 if shown then s.mismatch = version end
             end)
         end

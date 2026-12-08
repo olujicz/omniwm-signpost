@@ -21,7 +21,7 @@ function button.available(vars: any, current: string?): string?
     return v
 end
 
--- `current`: the installed version (init.luau reads the signpost widget's version.luau).
+-- `current`: the installed version when known (tests); init.luau has none to give.
 function button.render(ctx, ui, omniwm, look: any?, current: string?)
     local version = button.available(ctx.data.vars, current)
     if not version then

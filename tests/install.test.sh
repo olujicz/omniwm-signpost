@@ -114,5 +114,22 @@ check "failed copy: old install intact" '[ -f "$cfg/signpost/setup.luau" ] && [ 
 check "failed copy: not marked complete" '[ "$(cat "$cfg/.signpost-installed")" != 9.9.9 ]'
 check "failed copy: no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
 
+# OmniWM watches the files it loaded: an update writes them in place, never a new file or folder.
+ino() { ls -i "$1" | awk '{print $1}'; }
+rm -rf "$cfg/.backups"; run "$cfg"
+before=$(ino "$cfg/signpost/setup.luau"); wbefore=$(ino "$cfg/shell/widgets/signpost/init.luau")
+co2="$tmp/next checkout"; mkdir "$co2"
+(cd "$here" && tar cf - --exclude .git --exclude docs/images .) | (cd "$co2" && tar xf -)
+echo "-- next version" >> "$co2/config/signpost/setup.luau"
+echo "-- next version" >> "$co2/shell/widgets/signpost/init.luau"
+touch "$co2/config/signpost/added.luau"; rm "$co2/config/signpost/json.luau"
+"$co2/install.sh" "$cfg" >"$tmp/out" 2>&1
+check "in place: same files" '[ "$(ino "$cfg/signpost/setup.luau")" = "$before" ] && [ "$(ino "$cfg/shell/widgets/signpost/init.luau")" = "$wbefore" ]'
+check "in place: new content" 'grep -q "next version" "$cfg/signpost/setup.luau" && grep -q "next version" "$cfg/shell/widgets/signpost/init.luau"'
+check "in place: added and removed files" '[ -f "$cfg/signpost/added.luau" ] && [ ! -e "$cfg/signpost/json.luau" ]'
+check "in place: no backup of an untouched copy" '[ ! -d "$cfg/.backups" ]'
+run "$cfg"
+check "back again: same folder still" '[ "$(ino "$cfg/signpost/setup.luau")" = "$before" ] && [ -f "$cfg/signpost/json.luau" ] && [ ! -e "$cfg/signpost/added.luau" ]'
+
 [ "$fail" = 0 ] && echo "ok: install"
 exit "$fail"

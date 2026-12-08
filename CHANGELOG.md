@@ -33,7 +33,7 @@ git pull && ./install.sh
 - With `git config signpost.verifyTags true` in your checkout, the update refuses a release without a valid signature.
 
 #### Install
-- `install.sh` builds the new copy first and swaps it in, widget halves before the config half. A copy that fails halfway leaves the installed one as it was, and OmniWM's reload never finds a folder missing.
+- `install.sh` copies everything to a staging folder first, then writes each changed file in place, config half last. A copy that fails halfway leaves the installed one as it was. Before, it deleted and re-copied the folders: a reload in between failed, and OmniWM could stay on the old config, since it watches the files themselves.
 - Finder's `.DS_Store` no longer counts as a change of yours (no more backups on every update), and a file you added, even an empty one, is now backed up instead of deleted.
 - `signpost-notice` no longer needs `jq`.
 
@@ -49,3 +49,14 @@ git pull && ./install.sh
 - "Signpost: Update" can't start twice at once.
 - Numbers in options must be finite: `math.huge` is refused like NaN.
 - Opening a window reads less from OmniWM when it only needs windows and workspaces.
+
+#### Notices, alerts and the cheat sheet
+- A notice no longer disappears while the pointer is still on it.
+- Window notices are measured at the width they really draw, so a long one isn't cut off at the display's edge.
+- Light mode: text and symbols on the amber, green and other light accents are dark where white would be hard to read, and accent-colored titles use a darker shade.
+- Escape dismisses an alert, also while the cheat sheet is open.
+- The "is out" and "needs a reinstall" notices are shown by each display on itself. Before, a timer read another display's data, which OmniWM refuses, and logged an error every second until it gave up.
+- The update button in the bar no longer fails to load.
+- Clicking a notice over the cheat sheet no longer closes the sheet too.
+- Return runs the row marked for what you typed, even when you type fast.
+- A notice that fails to draw is logged and taken down instead of breaking the island, and a bad payload can't make the sheet read without end.
