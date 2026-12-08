@@ -50,6 +50,13 @@ return function(deps)
         state.alertTimer = timer
     end
 
+    -- Whether the alert for this display.
+    local function here(ctx, a): boolean
+        local island = ctx.data.island
+        return not a.display or (island ~= nil and a.display == island.display)
+            or a.display == (ctx.data.bar and ctx.data.bar.monitorId)
+    end
+
     function layer.trigger(ctx, value: string?)
         local raw = value or ""
         if raw == "off" or raw == "" then
@@ -59,6 +66,11 @@ return function(deps)
         local a, err = alert.parse(raw, json.decode)
         if not a then
             omniwm.log("signpost: alert: " .. tostring(err))
+            return
+        end
+        -- One for another display (or one that isn't there): nothing to keep, or to tick for.
+        if not here(ctx, a) then
+            layer.hide(ctx)
             return
         end
         local state = ctx.state
@@ -72,13 +84,6 @@ return function(deps)
         if command then command() end
         layer.hide(next)
         omniwm.run(OFF)
-    end
-
-    -- Whether the alert (if any) is for this display.
-    local function here(ctx, a): boolean
-        local island = ctx.data.island
-        return not a.display or (island ~= nil and a.display == island.display)
-            or a.display == (ctx.data.bar and ctx.data.bar.monitorId)
     end
 
     -- Escape answers the alert as Dismiss does. True when there was one here to dismiss, so the

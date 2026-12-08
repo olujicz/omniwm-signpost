@@ -537,6 +537,33 @@ local okShow = pcall(root.trigger, broken, { name = "show", value = '{"title":"H
 check("throwing decoder: logged, not raised", okShow and string.find(omniwm.logs[#omniwm.logs] or "", "decoder broke", 1, true) ~= nil,
     omniwm.logs[#omniwm.logs])
 
+-- The column map keeps a run start per workspace only while the workspace is there.
+fresh()
+local mc = context("1")
+mc.data.visibleContainers = 2
+local cols = { { id = "a", column = 1 }, { id = "b", column = 2 }, { id = "c", column = 3 } }
+for _, ws in { "1", "2", "old", "3" } do
+    mc.data.island.navigation = { workspace = ws, layout = "niri", focused = "a", windows = cols }
+    if ws == "old" then
+        mc.data.workspaces = { { id = "1", focused = true }, { id = "2" }, { id = "old" } }
+    else
+        mc.data.workspaces = { { id = "1", focused = true }, { id = "2" }, { id = "3" } }
+    end
+    root.render(mc)
+end
+check("column map: a gone workspace's start is dropped", mc.state.mapStarts.old == nil and mc.state.mapStarts["1"] ~= nil
+    and mc.state.mapStarts["2"] ~= nil and mc.state.mapStarts["3"] ~= nil)
+
+-- An alert for a display that isn't this one: not kept, and no ticker for it.
+fresh()
+local elsewhere = context("1")
+elsewhere.data.seconds = 900
+root.trigger(elsewhere, { name = "alert", value = '{"title":"Far","display":"display:9"}' })
+check("alert for another display: not kept", elsewhere.state.alert == nil)
+check("alert for another display: no ticker", #omniwm.timers == 0, #omniwm.timers)
+root.trigger(elsewhere, { name = "alert", value = '{"title":"Here","display":"display:1"}' })
+check("alert for this display: kept", elsewhere.state.alert ~= nil and #omniwm.timers == 1)
+
 -- Bad JSON: the log gives json.decode's reason (OmniShell's returns nil and the reason).
 omniwm = fake.omniwm()
 local quiet = { decode = function(_text: string): (any, string?) return nil, "bad JSON at 2" end }
