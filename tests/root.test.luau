@@ -62,7 +62,13 @@ local function close(c) return fake.find(root.render(c), function(n) return n.ke
 root.trigger(here, { name = "show", value = '{"title":"Hello","seconds":20}' })
 check("hover: no close button before", close(here) == nil)
 piece(here).onHover(here, { phase = "began" })
-check("hover: close button", close(here) ~= nil and close(here).help == "Dismiss")
+local closeBtn = close(here)
+local closeBody = closeBtn and key(closeBtn, "body")
+check("hover: close button", closeBtn ~= nil and closeBtn.help == "Dismiss")
+check("hover: close button has no wash-out hover fill", closeBtn ~= nil and closeBtn.hover == nil
+    and closeBody ~= nil and closeBody.hover == nil)
+check("hover: close button splits material and fill for Reduce Transparency", closeBtn ~= nil and closeBtn.material == "thin"
+    and closeBtn.fill == nil and closeBody ~= nil and closeBody.fill ~= nil and closeBody.material == nil)
 omniwm.fire()
 check("hover: stays up past its time", key(root.render(here), "notice") ~= nil)
 piece(here).onHover(here, { phase = "changed" })
@@ -112,6 +118,12 @@ mc.format = { measure = function(text: string, _) return 120, 14 end }
 root.trigger(mc, { name = "meeting", value = '{"app":"zoom.us"}' })
 local chipText = key(root.render(mc), "text")
 check("meeting: chip text measured", chipText ~= nil and chipText.maxWidth == 122, chipText and chipText.maxWidth)
+mc.format = { measure = function(_text: string, _) return 180, 14 end }
+chipText = key(root.render(mc), "text")
+check("meeting: wider measured text isn't clipped at 156", chipText ~= nil and chipText.maxWidth == 182, chipText and chipText.maxWidth)
+mc.format = { measure = function(_text: string, _) return 300, 14 end }
+chipText = key(root.render(mc), "text")
+check("meeting: measured text capped at 240", chipText ~= nil and chipText.maxWidth == 240, chipText and chipText.maxWidth)
 check("notice: host events ignored", (function()
     root.trigger(here, { source = "host", name = "show", value = '{"title":"x"}' })
     return here.state.notice == nil
@@ -289,6 +301,7 @@ local settings = { general = { hyperKeyModifiers = "Control+Option+Command" }, h
     { id = "switchWorkspace.1", binding = "Hyper+2" },
     { id = "switchWorkspace.2", binding = "Hyper+3" },
     { id = "toggleFocusedWindowFloating", binding = "Hyper+F" },
+    { id = "toggleFloatingFocus", binding = "Hyper+Shift+F" },
 } }
 local payload = cheatsheet.payload(settings, { hotkeys = {}, sheetHotkey = "Hyper+Slash" })
 local function withSheet(ctx)
@@ -307,6 +320,13 @@ check("sheet: opens on the focused display", c.state.sheet == true and away.stat
 tree = root.render(c)
 local input = fake.find(tree, function(n) return n.kind == "input" end)
 check("sheet: search field", input ~= nil and input.onChange ~= nil)
+local shiftRow = fake.find(tree, function(n) return type(n.key) == "string" and string.sub(n.key, -1) == "s" and key(n, "action") ~= nil end)
+check("sheet: active Shift variant uses primary text color", shiftRow ~= nil and key(shiftRow, "action").color == "foreground",
+    shiftRow and key(shiftRow, "action").color)
+local escCap = key(tree, "esc")
+check("sheet: Esc cap is clickable text", escCap ~= nil and escCap.cursor == "pointer" and escCap.onClick ~= nil
+    and escCap.hover ~= escCap.fill and escCap[1] ~= nil and escCap[1].text == "Esc",
+    escCap and escCap[1] and escCap[1].text)
 
 -- The row Return runs is marked and clickable, with Return's command: a pair line too.
 local function marked(t: any): any
@@ -342,15 +362,49 @@ input.onCancel(c)
 check("esc: clears", c.state.query == "" and c.state.sheet == true)
 input.onCancel(c)
 check("esc twice: closes", c.state.sheet == false)
+-- Solid style: Return row hover keeps an accent tint instead of swapping to neutral gray.
+root.trigger(c, { name = "style", value = "solid" })
+root.trigger(c, { name = "sheet", value = "open" })
+input = fake.find(root.render(c), function(n) return n.kind == "input" end)
+input.onChange(c, { text = "float" })
+row = marked(root.render(c))
+check("solid return row: hover keeps accent tint", row ~= nil and row.hover ~= nil and string.find(row.hover, "accent", 1, true) ~= nil,
+    row and row.hover)
+-- Clicking the Esc cap clears a query, then closes the sheet.
+escCap = key(root.render(c), "esc")
+escCap.onClick(c)
+check("esc cap click: clears query", c.state.query == "" and c.state.sheet == true)
+-- Empty search keeps a minimum body height in both solid and glass styles.
+input = fake.find(root.render(c), function(n) return n.kind == "input" end)
+input.onChange(c, { text = "zzzzzz" })
+local emptySolid = key(root.render(c), "emptyBox")
+check("empty search (solid): keeps minimum height", emptySolid ~= nil and emptySolid.h == 160, emptySolid and emptySolid.h)
+root.trigger(c, { name = "style", value = "glass" })
+local emptyGlassTree = root.render(c)
+local emptyGlass = key(emptyGlassTree, "emptyBox")
+local glassSheet = key(emptyGlassTree, "sheet")
+check("empty search (glass): keeps minimum height", emptyGlass ~= nil and emptyGlass.h == 160
+    and glassSheet ~= nil and glassSheet.h >= 242, glassSheet and glassSheet.h)
+escCap = key(emptyGlassTree, "esc")
+escCap.onClick(c)
+escCap = key(root.render(c), "esc")
+escCap.onClick(c)
+check("esc cap click twice: closes sheet", c.state.sheet == false)
 
 -- Look details: the solid banner's lines start at the left (as the glass banner's do); the
 -- glass look's second line is as legible as its title.
 fresh()
 c = context("1")
 root.trigger(c, { name = "style", value = "solid" })
-root.trigger(c, { name = "show", value = '{"title":"Banner","text":"a longer line under the title","look":"banner"}' })
-local lines = key(key(root.render(c), "notice"), "lines")
+root.trigger(c, { name = "show", value = '{"title":"Banner","text":"a longer line under the title","look":"banner","accent":"amber"}' })
+local bannerTree = key(root.render(c), "notice")
+local lines = key(bannerTree, "lines")
 check("solid banner: lines start at the left", lines ~= nil and lines.center == false and lines.align == "leading")
+local bannerSub = lines and lines[2]
+check("solid banner: subtitle capped to 1 line", bannerSub ~= nil and bannerSub.lines == 1, bannerSub and bannerSub.lines)
+local bannerTitleRow = lines and lines[1]
+check("solid banner: light-mode symbol uses darkened ink", bannerTitleRow ~= nil and bannerTitleRow[1].color == bannerTitleRow[2].color
+    and string.sub(bannerTitleRow[1].color, 1, 1) == "#", bannerTitleRow and bannerTitleRow[1].color)
 -- The solid style has only the banner and the HUD: glass and pill notices are drawn as its banner.
 for _, look in { "glass", "pill" } do
     root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"' .. look .. '"}' })
@@ -363,6 +417,26 @@ tree = key(root.render(c), "notice")
 local bar = key(tree, "bar")
 check("solid hud: opaque, accent bar on top", bar ~= nil and bar.align == "top" and bar.w > bar.h
     and fake.find(tree, function(n) return n.kind == "glass" end) == nil)
+check("solid hud: light-mode symbol uses darkened ink", key(tree, "mark").color == key(tree, "label").color
+    and string.sub(key(tree, "mark").color, 1, 1) == "#", key(tree, "mark").color)
+check("solid hud: text allows 2 lines when there is no detail", key(tree, "text").lines == 2, key(tree, "text").lines)
+root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","detail":"extra","look":"hud","accent":"green"}' })
+tree = key(root.render(c), "notice")
+check("solid hud: text and detail capped to 1 line when both show", key(tree, "text").lines == 1 and key(tree, "detail").lines == 1)
+-- Glass banner hugs its measured text without extra trailing slack; glass HUD keeps accent symbol.
+root.trigger(c, { name = "style", value = "glass" })
+c.format = { measure = function(_text: string, _) return 200, 14 end }
+root.trigger(c, { name = "show", value = '{"title":"Opened","text":"Messages","look":"banner"}' })
+tree = key(root.render(c), "notice")
+local glassBannerNode = fake.find(tree, function(n) return n.w ~= nil and n.h == 64 end)
+check("glass banner: no stray +20 trailing slack", glassBannerNode ~= nil and glassBannerNode.w == 280,
+    glassBannerNode and glassBannerNode.w)
+c.format = nil
+root.trigger(c, { name = "show", value = '{"title":"T","text":"in glass","look":"hud","accent":"green"}' })
+tree = key(root.render(c), "notice")
+check("glass hud: unbadged symbol keeps accent role", key(tree, "mark").color == "green", key(tree, "mark").color)
+check("glass hud: text allows 2 lines when there is no detail", key(tree, "text").lines == 2, key(tree, "text").lines)
+root.trigger(c, { name = "style", value = "solid" })
 -- The solid meeting chip is an opaque card (no material to blur what's behind it).
 root.trigger(c, { name = "meeting", value = '{"app":"zoom.us","bundle":"us.zoom.xos"}' })
 local solidChip = key(root.render(c), "chip")
@@ -452,7 +526,11 @@ check("alert: counts down", lead ~= nil and lead.text == "Starts in 2 min", lead
 omniwm.fire()
 check("alert: stays when its ticker fires", key(root.render(d1), "alert") ~= nil)
 local open = key(root.render(d1), "open")
+local dismissWithUrl = key(root.render(d1), "dismiss")
 check("alert: has its button", open ~= nil and open.onClick ~= nil)
+check("alert: primary button has no wash-out hover fill", open ~= nil and open.hover == nil)
+check("alert: primary button label capped", open ~= nil and key(open, "label").maxWidth == 256)
+check("alert: dismiss keeps hover fill", dismissWithUrl ~= nil and dismissWithUrl.hover ~= nil)
 if open then open.onClick(d1) end
 check("alert: button opens the URL", omniwm.opened[1] == "https://meet.google.com/abc-defg-hij", omniwm.opened[1])
 check("alert: button takes it off here", key(root.render(d1), "alert") == nil)
@@ -465,8 +543,12 @@ fresh()
 local d3 = context("1")
 d3.data.seconds = 900
 root.trigger(d3, { name = "alert", value = '{"title":"No link"}' })
-check("alert: no URL, no button", key(root.render(d3), "open") == nil)
-check("alert: always a Dismiss", key(root.render(d3), "dismiss") ~= nil)
+local noLinkTree = root.render(d3)
+local noLinkButtons = key(noLinkTree, "buttons")
+check("alert: no URL, no button", key(noLinkTree, "open") == nil)
+check("alert: always a Dismiss", key(noLinkTree, "dismiss") ~= nil)
+check("alert: no URL puts Dismiss on the trailing side", noLinkButtons ~= nil and noLinkButtons[1].key == "space"
+    and noLinkButtons[2].key == "dismiss")
 root.trigger(d3, { name = "alert", value = meeting })
 d3.data.seconds = 4000
 check("alert: gone once its time is up", key(root.render(d3), "alert") == nil)

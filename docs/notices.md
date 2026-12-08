@@ -40,7 +40,7 @@ A notice at the top of the display (or wherever `positions` puts it) stays up wh
 
 ## Clickable notices
 
-With `--command`, a click on the notice runs a command from your `init.luau`. Export the command for widgets with `fromWidgets`:
+With `--command`, a click on the notice runs a command from your `init.luau` (display notices only: window-anchored notices are click-through and ignore `command`). Export the command for widgets with `fromWidgets`:
 
 ```lua
 omniwm.command("Open Build Log", function()
@@ -109,7 +109,7 @@ The `show` trigger takes a JSON object of at most 4 KB. Only `title` is required
 | `look` | string | `pill`, `glass`, `banner` or `hud` |
 | `seconds` | number | From 0.5 to 30, default 1.8 |
 | `display` | string | A display id or name |
-| `command` | string | An `init.luau` command to run on a click |
+| `command` | string | An `init.luau` command to run on a click (ignored on window-anchored notices, which are click-through) |
 
 The other triggers:
 

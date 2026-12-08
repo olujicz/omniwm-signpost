@@ -122,12 +122,13 @@ return function(deps)
     -- measured when OmniShell can, so the chip's padding is even on both sides.
     local CHIP_TEXT = "Meeting · notices paused"
     local CHIP_TEXT_W = 156
+    local CHIP_TEXT_MAX = 240
     local function chipTextWidth(ctx): number
         local measure = ctx.format and ctx.format.measure
         if not measure then return CHIP_TEXT_W end
         local w = measure(CHIP_TEXT, { size = 12, weight = "semibold" })
         if type(w) ~= "number" then return CHIP_TEXT_W end
-        return math.min(CHIP_TEXT_W, math.ceil(w) + 2)
+        return math.min(CHIP_TEXT_MAX, math.ceil(w) + 2)
     end
 
     -- Where the meeting chip sits: under the menu bar, or where shell var

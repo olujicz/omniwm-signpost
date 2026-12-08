@@ -36,13 +36,14 @@ end
 local function muted(t, text: string, size: number, maxWidth: number)
     local U, C = t.ui, t.C
     if text == "" then return nil end
-    return U.text{ key = "detail", text = text, size = size, color = C.muted, maxWidth = maxWidth }
+    return U.text{ key = "detail", text = text, size = size, color = C.muted, lines = 1, maxWidth = maxWidth }
 end
 
-local function body(t, text: string, size: number, weight: string, maxWidth: number)
+local function body(t, text: string, size: number, weight: string, maxWidth: number, lines: number?)
     local U, C = t.ui, t.C
     if text == "" then return nil end
-    return U.text{ key = "text", text = text, size = size, weight = weight, color = C.text, maxWidth = maxWidth }
+    return U.text{ key = "text", text = text, size = size, weight = weight, color = C.text, lines = lines or 1,
+        maxWidth = maxWidth }
 end
 
 -- Append the non-nil items of `items` to `t` (nil holes would end the child list).
@@ -219,8 +220,8 @@ end
 
 -- The glass banner's parts: (width, text width).
 local function glassBannerSize(m): (number, number)
-    local textW = textWidth(m, { { m.title, 13, "semibold" }, { subtitleOf(m), 13 } }, BANNER_MAX - BANNER_CHROME - 20)
-    return math.max(240, BANNER_CHROME + textW + 20), textW
+    local textW = textWidth(m, { { m.title, 13, "semibold" }, { subtitleOf(m), 13 } }, BANNER_MAX - BANNER_CHROME)
+    return math.max(240, BANNER_CHROME + textW), textW
 end
 
 local function glassBanner(t, m, subtitle: string)
@@ -271,9 +272,9 @@ function LOOKS.banner(t, m)
     -- center = false: a column centres its children by default; the title starts at the left.
     local lines = push({ key = "lines", gap = 3, align = "leading", center = false,
         U.row{ gap = 6,
-            U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
+            U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.ink or m.accent },
             U.text{ text = m.title, size = 15, weight = "bold", color = m.ink or m.accent, lines = 1, maxWidth = SOLID_TITLE_MAX } },
-    }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = C.text, maxWidth = SOLID_TEXT_MAX } else nil)
+    }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = C.text, lines = 1, maxWidth = SOLID_TEXT_MAX } else nil)
     return U.row, push({
         key = "banner", h = 64, gap = 12, pad = 12, radius = 16, fill = C.banner,
         border = C.bannerBorder, borderWidth = 1,
@@ -285,14 +286,15 @@ function LOOKS.banner(t, m)
 end
 
 -- The HUD's mark: the app's icon with the symbol as a badge, else the symbol, large.
-local function hudMark(t, m)
+-- `ink`: darker symbol color on a light solid card (nil on glass).
+local function hudMark(t, m, ink: string?)
     local U, C = t.ui, t.C
     return if m.bundle
         then U.stack{ key = "mark", w = 52, h = 52,
             icon(t, m, 46),
             U.stack{ w = 22, h = 22, radius = 11, fill = m.accent, align = "bottomTrailing",
                 U.symbol{ name = m.symbol, size = 11, weight = "bold", color = m.onAccent or C.onAccent } } }
-        else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = m.accent }
+        else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = ink or m.accent }
 end
 
 -- The solid style's HUD: an opaque card like its banner (even with a tint set by hand: on a card
@@ -309,9 +311,9 @@ local function solidHud(t, m)
         U.box{ key = "bar", w = 36, h = 4, radius = 2, fill = m.accent, align = "top", dy = 12 },
         U.column(push({
             key = "body", gap = 5, align = "center",
-            hudMark(t, m),
+            hudMark(t, m, m.ink),
             U.text{ key = "label", text = m.title, size = 15, weight = "bold", color = m.ink or m.accent, lines = 1, maxWidth = 176 },
-        }, body(t, m.text, 13, "regular", 176), muted(t, m.detail, 11, 176))),
+        }, body(t, m.text, 13, "regular", 176, if m.detail == "" then 2 else 1), muted(t, m.detail, 11, 176))),
     }
 end
 
@@ -329,7 +331,7 @@ function LOOKS.hud(t, m)
             key = "body", gap = 6, align = "center",
             hudMark(t, m),
             U.text{ key = "label", text = m.title, size = 16, weight = "semibold", color = C.text, lines = 1, maxWidth = 166 },
-        }, body(t, m.text, 12, "regular", 166), muted(t, m.detail, 11, 166))),
+        }, body(t, m.text, 12, "regular", 166, if m.detail == "" then 2 else 1), muted(t, m.detail, 11, 166))),
     }, 200, 150, 28, "center")
 end
 

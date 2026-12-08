@@ -100,14 +100,16 @@ return function(deps)
     end
 
     -- The close button, shown while the pointer is on the notice: a small round button on the
-    -- card's top left corner, as on macOS's notifications.
+    -- card's top left corner, as on macOS's notifications. Material on the outer stack and tint on
+    -- the inner body (as in frost.luau), so Reduce Transparency stays opaque.
     local function closeButton(C)
         return ui.stack{ key = "close", w = CLOSE, h = CLOSE, radius = CLOSE / 2, align = "topLeading",
-            dx = -3, dy = -3, material = "thin", fill = C.banner, border = C.bannerBorder, borderWidth = 0.5,
-            shadow = C.shadow, shadowRadius = 4, hover = C.hover, help = "Dismiss",
+            dx = -3, dy = -3, material = "thin", shadow = C.shadow, shadowRadius = 4, help = "Dismiss",
             appear = { opacity = 0, scale = 0.6, animate = 0.15 }, exit = { opacity = 0, animate = 0.12 },
             onClick = function(next) layer.hide(next) end,
-            ui.symbol{ name = "xmark", size = 9, weight = "bold", color = C.muted } }
+            ui.stack{ key = "body", w = CLOSE, h = CLOSE, radius = CLOSE / 2,
+                fill = C.banner, border = C.bannerBorder, borderWidth = 0.5,
+                ui.symbol{ name = "xmark", size = 9, weight = "bold", color = C.muted } } }
     end
 
     -- The notice's tree (layer.render guards it).

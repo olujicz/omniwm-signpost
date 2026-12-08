@@ -106,14 +106,16 @@ return function(deps)
         return if type(w) == "number" and w > inner then 2 else 1
     end
 
-    local function button(key: string, label: string, symbol: string?, fill: string, color: string, C, onClick)
+    local function button(key: string, label: string, symbol: string?, fill: string, color: string, hover: string?, onClick)
         local row = { key = key, h = BUTTON_H, gap = 8, radius = BUTTON_H / 2, fill = fill, cursor = "pointer",
-            hover = C.hover, pressScale = 0.96, pressAnimate = { response = 0.25, bounce = 0.3 }, onClick = onClick,
+            hover = hover, pressScale = 0.96, pressAnimate = { response = 0.25, bounce = 0.3 }, onClick = onClick,
             ui.box{ key = "lead", w = 14, h = 1, decorative = true } }
         if symbol then
             row[#row + 1] = ui.symbol{ key = "symbol", name = symbol, size = 17, weight = "semibold", color = color }
         end
-        row[#row + 1] = ui.text{ key = "label", text = label, size = 18, weight = "semibold", color = color, lines = 1 }
+        -- 256: Dismiss (~110), two gaps and this button's symbol and padding still fit the 464 inside.
+        row[#row + 1] = ui.text{ key = "label", text = label, size = 18, weight = "semibold", color = color, lines = 1,
+            maxWidth = 256 }
         row[#row + 1] = ui.box{ key = "trail", w = 14, h = 1, decorative = true }
         return ui.row(row)
     end
@@ -145,14 +147,19 @@ return function(deps)
             heading[#heading + 1] = ui.text{ key = "detail", text = a.detail, size = 14, color = C.muted,
                 lines = 1, maxWidth = inner - MARK - 16 }
         end
-        local buttons = { key = "buttons", w = inner, gap = 12,
-            button("dismiss", "Dismiss", nil, C.field, C.text, C, function(next) answer(next) end),
-            ui.box{ key = "space", grow = 1, h = 1, decorative = true } }
+        local buttons
         if a.url then
             local url = a.url
             local fill, label = colors.accentButton(C, a.accentName, a.accent, accent)
-            buttons[#buttons + 1] = button("open", a.button, a.symbol, fill, label, C,
-                function(next) answer(next, function() omniwm.open(url) end) end)
+            buttons = { key = "buttons", w = inner, gap = 12,
+                button("dismiss", "Dismiss", nil, C.field, C.text, C.hover, function(next) answer(next) end),
+                ui.box{ key = "space", grow = 1, h = 1, decorative = true },
+                button("open", a.button, a.symbol, fill, label, nil,
+                    function(next) answer(next, function() omniwm.open(url) end) end) }
+        else
+            buttons = { key = "buttons", w = inner, gap = 12,
+                ui.box{ key = "space", grow = 1, h = 1, decorative = true },
+                button("dismiss", "Dismiss", nil, C.field, C.text, C.hover, function(next) answer(next) end) }
         end
         local content = { key = "body", w = WIDTH, gap = GAP, pad = PAD, center = false, radius = RADIUS,
             ui.row{ key = "top", w = inner, gap = 16,

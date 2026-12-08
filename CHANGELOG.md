@@ -4,6 +4,7 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+- Notices, alerts and the cheat sheet read better: the alert's button keeps its color under the pointer, and Dismiss sits on the right when it is the only button; symbols on solid cards are darker in light mode; long text no longer runs out of banners and HUDs; the glass banner no longer has extra room on the right; Shift shortcuts on the sheet are no longer greyed out, and its Esc key can be clicked.
 - The update button no longer stays after you install: an update check answered for the version you had is dropped, and Signpost asks again a minute after loading.
 
 ## 0.1.0 (2026-12-08)

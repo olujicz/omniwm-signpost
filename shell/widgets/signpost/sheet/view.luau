@@ -83,6 +83,7 @@ local function decorate(props, click: Click?)
     props.onClick = function(ctx) env.onRun(ctx, command) end
     if selected(click) and not C.style.returnFill then
         props.fill = colors.alpha(C.hyper, "1f")
+        props.hover = colors.alpha(C.hyper, "33")
         props[#props + 1] = U.box{ key = "return", h = 18, pad = 5, radius = 5, fill = colors.alpha(C.hyper, "33"), center = true,
             U.symbol{ name = "return", size = 11, weight = "bold", color = C.hyper } }
     elseif selected(click) then
@@ -96,8 +97,8 @@ local function decorate(props, click: Click?)
 end
 
 -- `dim`: the key only works in the other layout; the whole line fades.
-local function line(key: string, keysEl, action: string, indent: number?, muted: boolean?, dim: boolean?, click: Click?)
-    local color = if filled(click) then C.onAccent elseif muted then C.muted else C.text
+local function line(key: string, keysEl, action: string, indent: number?, dim: boolean?, click: Click?)
+    local color = if filled(click) then C.onAccent else C.text
     return U.row(decorate({ key = key, gap = 10, align = "leading", opacity = if dim then 0.35 else nil,
         U.box{ key = "indent", w = indent or 0, h = 1 },
         keysEl,
@@ -118,12 +119,11 @@ local function entryLines(entry, i: number, out, env)
     if entry.kind == "shortcut" then
         local r = entry.row
         local click = clickFor(env, r.actionID, r.inactive)
-        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c", filled(click)), r.action, nil, nil, r.inactive,
-            click))
+        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c", filled(click)), r.action, nil, r.inactive, click))
         if entry.shifted then
             local s = entry.shifted
             local shiftClick = clickFor(env, s.actionID, s.inactive)
-            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc", filled(shiftClick)), s.action, 0, true,
+            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc", filled(shiftClick)), s.action, 0,
                 s.inactive, shiftClick))
         end
     elseif entry.kind == "pair" then
@@ -145,15 +145,15 @@ local function entryLines(entry, i: number, out, env)
             cap(entry.next, k .. "n", sel, nextRun, nextHelp),
             U.text{ text = "/", size = 11, color = if sel then C.onAccent else C.muted },
             cap(entry.previous, k .. "p", sel, previousRun, previousHelp) }
-        table.insert(out, line(k, keysEl, entry.action, nil, nil, entry.inactive, click))
+        table.insert(out, line(k, keysEl, entry.action, nil, entry.inactive, click))
     elseif entry.kind == "family" then
         local head = U.row{ key = k .. "c", gap = 3, caps(splitKeys(entry.modifiers), nil, k .. "cm"),
             if entry.modifiers ~= "" then U.text{ text = "+", size = 11, color = C.muted } else nil }
-        table.insert(out, line(k, head, entry.name, nil, nil, entry.inactive))
+        table.insert(out, line(k, head, entry.name, nil, entry.inactive))
         for j, m in entry.members do
             local click = clickFor(env, m.actionID, m.inactive)
             table.insert(out, line(k .. "m" .. j, caps(m.modifiers, m.key, k .. "m" .. j .. "c", filled(click)), m.action,
-                14, nil, m.inactive, click))
+                14, m.inactive, click))
         end
     end
 end
@@ -281,11 +281,14 @@ function view.render(model, env)
         heights[c] += S.gap + view.cardHeight(sizes[i] - 2)
     end
 
+    local scrollH = panelH - 2 * S.sheetPad - 40 - S.sheetGap
+    local EMPTY_H = 160
     local body
     local empty = #model.groups == 0 and #model.workspaces == 0 and #model.floating == 0
     if empty then
-        body = U.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
-            else "No cheat-sheet data yet", size = 15, color = C.muted }
+        body = U.stack{ key = "emptyBox", w = inner, h = math.min(EMPTY_H, scrollH), align = "center",
+            U.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
+                else "No cheat-sheet data yet", size = 15, color = C.muted } }
     else
         local row = { key = "cols", gap = S.gap, center = false }
         for c = 1, columns do
@@ -305,8 +308,9 @@ function view.render(model, env)
             text = env.query, multiline = true, wrap = false, focus = true, focusRing = false,
             size = 15, color = C.text, grow = 1, h = 24,
             onChange = env.onChange, onCancel = env.onCancel },
-        U.box{ key = "esc", h = 20, pad = 6, radius = 5, fill = C.esc, center = true, help = "Esc clears, then closes",
-            U.symbol{ name = "escape", size = 11, weight = "medium", color = C.muted } },
+        U.box{ key = "esc", h = 20, pad = 6, radius = 5, fill = C.esc, hover = C.cap, center = true,
+            cursor = "pointer", help = "Esc clears, then closes", onClick = env.onCancel,
+            U.text{ text = "Esc", size = 11, weight = "semibold", color = C.muted } },
     }
     local hyper = U.row{ key = "hyper", h = 40, gap = 6, pad = 12, radius = S.fieldRadius, fill = colors.alpha(C.hyper, "1f"),
         U.text{ text = "✦ Hyper", size = 13, weight = "semibold", color = C.hyper },
@@ -332,12 +336,11 @@ function view.render(model, env)
     end
     local header = U.row{ key = "header", gap = 10, w = inner, search, updateTag, layoutTag, hyper }
 
-    local scrollH = panelH - 2 * S.sheetPad - 40 - S.sheetGap
     local appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = S.sheetBounce } }
     local exit = { opacity = 0, scale = 0.98, animate = 0.15 }
     if S.sheetBlur then
         -- Native glass needs the sheet's height: the tallest column, or the scroll area's limit.
-        local contentH = if empty then 24 else math.max(table.unpack(heights))
+        local contentH = if empty then EMPTY_H else math.max(table.unpack(heights))
         local h = 2 * S.sheetPad + 40 + S.sheetGap + math.min(contentH, scrollH)
         local look = colors.liquidLook(C, C.sheet, S.sheetBlur)
         look.shadow, look.shadowRadius, look.shadowOffset = C.sheetShadow, 20, { x = 0, y = S.sheetShadowY }
