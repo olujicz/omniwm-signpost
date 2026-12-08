@@ -73,10 +73,11 @@ stage() { # stage SRC REL: copy SRC to $staging/REL
     sum "$staging/$2" > "$staging/$2/.installed"
 }
 # sync FROM DEST: make folder DEST hold what FROM holds, writing each changed file in place,
-# then removing files FROM doesn't have. `last` (a file name in FROM) is written last of all.
+# then removing files FROM doesn't have. `last` (a file at the top of FROM) is written last of all;
+# a file of that name deeper down is synced like any other.
 sync() {
     from=$1 to=$2
-    (cd "$from" && find . -type f ! -name "$last" | LC_ALL=C sort) | while IFS= read -r f; do
+    (cd "$from" && find . -type f ! -path "./$last" | LC_ALL=C sort) | while IFS= read -r f; do
         if ! cmp -s "$from/$f" "$to/$f"; then
             mkdir -p "$(dirname "$to/$f")"
             cat "$from/$f" > "$to/$f"
@@ -129,22 +130,19 @@ mkdir -p "$bin"
 for name in signpost-notice signpost-update; do
     cli="$bin/$name"
     cli_sum="$dir/.$name.installed"
-    if [ -L "$cli" ]; then
-        rm "$cli"
-    elif [ -e "$cli" ]; then
-        if cmp -s "$here/bin/$name" "$cli" ||
-            { [ -f "$cli_sum" ] && [ "$(cksum < "$cli")" = "$(cat "$cli_sum")" ]; }; then
-            rm -f "$cli"
-        else
-            mkdir -p "$backup/bin"
-            mv "$cli" "$backup/bin/$name"
-        fi
+    # An untouched copy or a link stays until the new one replaces it: a copy that fails leaves
+    # a working command (signpost-update can then still repair the install).
+    if [ ! -L "$cli" ] && [ -e "$cli" ] && ! cmp -s "$here/bin/$name" "$cli" &&
+        ! { [ -f "$cli_sum" ] && [ "$(cksum < "$cli")" = "$(cat "$cli_sum")" ]; }; then
+        mkdir -p "$backup/bin"
+        mv "$cli" "$backup/bin/$name"
     fi
     if [ "$link" = 1 ]; then
-        ln -s "$here/bin/$name" "$cli"
+        ln -s "$here/bin/$name" "$cli.new.$$"
+        mv -f "$cli.new.$$" "$cli"
         rm -f "$cli_sum"
     else
-        # Copied next to it, then renamed: never half a command.
+        # Copied next to it, then renamed over it: never half a command, and never none.
         cp "$here/bin/$name" "$cli.new.$$"
         chmod +x "$cli.new.$$"
         mv "$cli.new.$$" "$cli"

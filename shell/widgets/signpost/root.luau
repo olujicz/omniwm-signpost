@@ -24,7 +24,12 @@ return function(deps)
 
     function root.trigger(ctx, event)
         if event.source == "host" then return end
-        if event.name == "show" then
+        if event.name == "toggle" then
+            -- OmniShell's island toggle (`shell toggle signpost`, the island shortcut), with the
+            -- display it is for: the cheat sheet there.
+            local display = if type(event.value) == "string" and event.value ~= "" then event.value else nil
+            sheet.command(ctx, if display then "toggle " .. display else "toggle")
+        elseif event.name == "show" then
             notices.show(ctx, event.value or "")
         elseif event.name == "look" then
             local look = event.value or ""

@@ -32,6 +32,9 @@ local ELSEWHERE_KEY = "signpost.lastElsewhere" -- the bring key's window, kept a
 -- How long meeting mode waits, after the call's window closes, for the app's next call window.
 core.MEETING_GRACE = 4
 local MEETING_READS = { "windows", "workspaces", "monitors" }
+-- What moves the meeting chip with the call (core.luau's followCall).
+core.MEETING_FOLLOW = { "window.move_to_workspace", "window.moved", "workspace.move_to_monitor", "monitor.added",
+    "monitor.removed", "monitor.layout_changed" }
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
 local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
 local SETTINGS_APP = "com.apple.systempreferences"
@@ -58,6 +61,7 @@ function core.make(wm: any): (options: any?) -> ()
     -- that needs it (loadMeeting), not while init.luau loads.
     local inMeeting: { id: string, from: string?, bundle: string? }? = nil
     local meetingLoaded = false
+    local sheetMayBeOpen = false -- the sheet key was pressed since the last close sent
 
     local function run(dispatches: { { string } })
         for _, d in dispatches do
@@ -239,6 +243,26 @@ function core.make(wm: any): (options: any?) -> ()
                 endMeeting()
             end, { reads = MEETING_READS })
         end
+        -- The chip follows the call: to the display its window is on now, after it moved to
+        -- another workspace or display, or displays came, went or were renumbered (the saved
+        -- chip's display may no longer exist after a reload, too).
+        local function followCall(e: any)
+            loadMeeting(e)
+            local m = inMeeting
+            if not m then return end
+            local w = bring.row(e, m.id)
+            if not w or not w.monitor then return end
+            local chip = meeting.chip(w, notices.displayId(w.monitor))
+            local saved = wm.store.get(MEETING_KEY)
+            if type(saved) == "table" and saved.chip == chip then return end
+            wm.store.set(MEETING_KEY, { id = m.id, from = m.from, bundle = m.bundle, chip = chip })
+            wm.dispatch("shell", "trigger", WIDGET, "meeting", chip)
+        end
+        if opts.meetingMode then
+            for _, event in core.MEETING_FOLLOW do
+                wm.on(event, followCall, { reads = MEETING_READS })
+            end
+        end
 
         -- The last override seen per window tells your own float/tile toggle (override set or
         -- cleared) from a rule's change. After a reload nothing has been seen yet, so every event
@@ -358,8 +382,19 @@ function core.make(wm: any): (options: any?) -> ()
             -- The focused display goes along, so the sheet opens there even without a workspace bar.
             actions["signpost.cheatSheet"] = function(ctx: any)
                 local display: string? = notices.currentDisplay(ctx)
+                sheetMayBeOpen = true
                 wm.dispatch("shell", "trigger", WIDGET, "sheet", if display then "toggle " .. display else "toggle")
             end
+            -- Another window or app taking focus (a swipe to a fullscreen Space, Cmd-Tab) closes
+            -- the sheet: a hidden island keeps it, and it would pop up again later, unasked.
+            -- The island is a non-activating panel, so opening the sheet moves neither.
+            local function leave()
+                if not sheetMayBeOpen then return end
+                sheetMayBeOpen = false
+                wm.dispatch("shell", "trigger", WIDGET, "sheet", "close")
+            end
+            wm.on("window.active", leave)
+            wm.on("app.activated", leave)
         end
         if opts.bringHere then
             local function bringIt(ctx: any)
@@ -463,9 +498,11 @@ function core.make(wm: any): (options: any?) -> ()
             else
                 wm.dispatch("shell", "unset", "signpost.tint")
             end
-            -- The saved meeting, unless an earlier callback already brought it back.
+            -- The saved meeting, unless an earlier callback already brought it back, its chip
+            -- on the display the call is on now.
             loadMeeting(ctx)
-        end, { reads = { "windows", "workspaces" } })
+            if ctx and opts.meetingMode then followCall(ctx) end
+        end, { reads = MEETING_READS })
 
         -- Without a tint of its own, Signpost follows macOS's Liquid Glass setting: read it at
         -- start, and again when System Settings loses focus (where it is changed) or after wake.

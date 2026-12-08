@@ -11,7 +11,7 @@ local entries = {}
 
 -- `inactive`: the key only works in the other layout (search.forLayout); the sheet dims it.
 type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string },
-    seriesIDs: { string }?, inactive: boolean? }
+    seriesIDs: { string }?, seriesWords: { string }?, inactive: boolean? }
 
 -- A row from shown keys: "Hyper ⇧ R" -> modifiers {"Hyper", "⇧"}, key "R".
 function entries.row(keys: string, action: string, actionID: string?): Row
@@ -92,7 +92,7 @@ local function family(name: string, rows: { Row }): any
         local mods = table.move(r.modifiers, shared + 1, #r.modifiers, 1, {})
         local action = if string.sub(r.action, 1, #prefix) == prefix then string.sub(r.action, #prefix + 1) else r.action
         table.insert(members, { modifiers = mods, key = r.key, action = action, actionID = r.actionID,
-            seriesKeys = r.seriesKeys, seriesIDs = r.seriesIDs, inactive = r.inactive })
+            seriesKeys = r.seriesKeys, seriesIDs = r.seriesIDs, seriesWords = r.seriesWords, inactive = r.inactive })
     end
     return { kind = "family", name = name, modifiers = table.concat(first, " ", 1, shared), members = members,
         inactive = allInactive or nil }

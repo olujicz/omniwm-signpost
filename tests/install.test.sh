@@ -123,13 +123,24 @@ co2="$tmp/next checkout"; mkdir "$co2"
 echo "-- next version" >> "$co2/config/signpost/setup.luau"
 echo "-- next version" >> "$co2/shell/widgets/signpost/init.luau"
 touch "$co2/config/signpost/added.luau"; rm "$co2/config/signpost/json.luau"
+# A file named like an entry point, deeper down, is synced like any other.
+echo "-- nested" > "$co2/shell/widgets/signpost/sheet/init.luau"
 "$co2/install.sh" "$cfg" >"$tmp/out" 2>&1
+check "nested init.luau: installed" 'grep -q "nested" "$cfg/shell/widgets/signpost/sheet/init.luau"'
 check "in place: same files" '[ "$(ino "$cfg/signpost/setup.luau")" = "$before" ] && [ "$(ino "$cfg/shell/widgets/signpost/init.luau")" = "$wbefore" ]'
 check "in place: new content" 'grep -q "next version" "$cfg/signpost/setup.luau" && grep -q "next version" "$cfg/shell/widgets/signpost/init.luau"'
 check "in place: added and removed files" '[ -f "$cfg/signpost/added.luau" ] && [ ! -e "$cfg/signpost/json.luau" ]'
 check "in place: no backup of an untouched copy" '[ ! -d "$cfg/.backups" ]'
 run "$cfg"
 check "back again: same folder still" '[ "$(ino "$cfg/signpost/setup.luau")" = "$before" ] && [ -f "$cfg/signpost/json.luau" ] && [ ! -e "$cfg/signpost/added.luau" ]'
+
+# A command that fails to copy: the installed one stays.
+co3="$tmp/cli checkout"; mkdir "$co3"
+(cd "$here" && tar cf - --exclude .git --exclude docs/images .) | (cd "$co3" && tar xf -)
+echo "# next" >> "$co3/bin/signpost-update"; chmod 000 "$co3/bin/signpost-update"
+if "$co3/install.sh" "$cfg" >"$tmp/out" 2>&1; then echo "FAIL unreadable command accepted"; fail=1; fi
+chmod 755 "$co3/bin/signpost-update"
+check "failed command copy: old command kept" '[ -x "$tmp/bin/signpost-update" ]'
 
 [ "$fail" = 0 ] && echo "ok: install"
 exit "$fail"

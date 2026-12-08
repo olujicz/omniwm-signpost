@@ -168,15 +168,34 @@ function run.workspace(name: string?): string?
 end
 
 -- A row's command for the query's terms: its own, or for a series row ("Go to workspace 1–9",
--- id "switchWorkspace") the member whose key the query names ("hyper 2" -> switchWorkspace.1).
+-- id "switchWorkspace") the member the query names. Its key names it ("hyper 2" ->
+-- switchWorkspace.1), and so does a name of its key that no other member's key has ("left" for
+-- ←, not "arrow"), or the word the row shows for it ("left" in "Focus left/down/up/right", "3"
+-- in "Move column to index 1–9" on F1–F9). The key itself wins over the other two.
 local function rowCommand(r: any, terms: { string }): string?
     local own = run.command(r.actionID)
     if own or not r.seriesIDs then return own end
-    for i, key in r.seriesKeys or {} do
-        local folded = search.fold(key)
-        for _, t in terms do
-            if t == folded then return run.command(r.seriesIDs[i]) end
+    local keys = r.seriesKeys or {}
+    local has: { [string]: boolean } = {}
+    for _, t in terms do
+        has[t] = true
+    end
+    for i, key in keys do
+        if has[search.fold(key)] then return run.command(r.seriesIDs[i]) end
+    end
+    local count: { [string]: number } = {}
+    for _, key in keys do
+        local seen: { [string]: boolean } = {}
+        for _, n in search.names(key) do
+            if not seen[n] then count[n] = (count[n] or 0) + 1; seen[n] = true end
         end
+    end
+    for i, key in keys do
+        for _, n in search.names(key) do
+            if count[n] == 1 and has[n] then return run.command(r.seriesIDs[i]) end
+        end
+        local word = r.seriesWords and r.seriesWords[i]
+        if word and has[search.fold(word)] then return run.command(r.seriesIDs[i]) end
     end
     return nil
 end

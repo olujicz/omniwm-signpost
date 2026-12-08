@@ -10,7 +10,7 @@ export type Hotkey = { id: string, binding: string }
 -- `seriesIDs`: the action id behind each of `seriesKeys`, for a row that stands for several
 -- (its own actionID is then the series' base, which runs nothing by itself).
 export type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string },
-    seriesIDs: { string }? }
+    seriesIDs: { string }?, seriesWords: { string }? }
 export type Group = { title: string, rows: { Row } }
 export type Options = { hide: { string }?, labels: { [string]: string }?, hotkey: string? }
 
@@ -153,6 +153,7 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
     local action: string
     local seriesKeys: { string } = {}
     local seriesIDs: { string } = {}
+    local seriesWords: { string } = {}
     for _, item in bucket.items do
         table.insert(seriesKeys, item.key)
         table.insert(seriesIDs, item.id)
@@ -165,12 +166,13 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
             if item.suffix == "0" then offset = 1 end
         end
         local runs = numberedRuns(bucket.items)
-        seriesKeys, seriesIDs = {}, {}
+        seriesKeys, seriesIDs, seriesWords = {}, {}, {}
         local keyParts: { string }, numberParts: { string } = {}, {}
         for _, run in runs do
             for _, item in run do
                 table.insert(seriesKeys, item.key)
                 table.insert(seriesIDs, item.id)
+                table.insert(seriesWords, tostring((number(item.suffix) or 0) + offset))
             end
             table.insert(keyParts, runKeys(run))
             local a = (number(run[1].suffix) or 0) + offset
@@ -184,13 +186,14 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
         table.sort(sorted, function(a: Item, b: Item): boolean
             return (table.find(DIRECTIONS, a.suffix) or 5) < (table.find(DIRECTIONS, b.suffix) or 5)
         end)
-        seriesKeys, seriesIDs = {}, {}
+        seriesKeys, seriesIDs, seriesWords = {}, {}, {}
         local suffixes: { string } = {}
         local compact = true
         for _, item in sorted do
             table.insert(seriesKeys, item.key)
             table.insert(seriesIDs, item.id)
             table.insert(suffixes, item.suffix)
+            table.insert(seriesWords, item.suffix)
             if not isLetter(item.key) then compact = false end
         end
         key = table.concat(seriesKeys, if compact then "/" else "")
@@ -209,6 +212,7 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
         actionID = if #bucket.items > 1 then bucket.base else first.id,
         seriesKeys = seriesKeys,
         seriesIDs = if #bucket.items > 1 then seriesIDs else nil,
+        seriesWords = if #bucket.items > 1 and #seriesWords == #seriesKeys then seriesWords else nil,
     }
 end
 

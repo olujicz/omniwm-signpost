@@ -255,6 +255,30 @@ toggle(call) -- starts again (it was off), rather than stopping
 local moves2 = 0
 for _, c in calls do if string.find(c, "move-to-workspace", 1, true) then moves2 += 1 end end
 check("meeting: closing the call ends it, nothing sent back", moves2 == moves)
+-- The chip follows the call: to the display its window is on after it moved there.
+local function chipSent(): string?
+    local last = nil
+    for _, c in calls do
+        local chip = string.match(c, "^shell trigger signpost meeting (%{.*)$")
+        if chip then last = chip end
+    end
+    return last
+end
+reset()
+fresh()({ settings = settings })
+runTimers()
+commands["Signpost: Meeting Mode"](call)
+local moved = table.clone(call)
+moved.windows = { { id = "z1", bundleId = "us.zoom.xos", app = "zoom.us", workspace = "1", monitor = "3" } }
+local sentBefore = #calls
+handlers["window.move_to_workspace"](moved)
+check("meeting: chip follows the call to its display", (chipSent() or ""):find("display:3", 1, true) ~= nil, chipSent())
+check("meeting: chip saved where it is", stored["signpost.meeting"].chip == chipSent())
+local sentAfter = #calls
+handlers["monitor.layout_changed"](moved)
+check("meeting: same display, nothing sent again", #calls == sentAfter and sentAfter > sentBefore)
+handlers["window.moved"]({ windows = moved.windows }) -- no meeting change: still quiet
+check("meeting: a move on the same display is quiet", #calls == sentAfter)
 reset()
 fresh()({ settings = settings, meetingMode = false, keys = { meeting = "Y" } })
 check("meeting off switch: no command, no key", not has("command Signpost: Meeting Mode") and not has("key Control+Option+Command+Y"))
@@ -716,6 +740,21 @@ local openReads = table.concat(eventReads["window.open"] or {}, ",")
 check("open reads: rows, monitors and their details", openReads == "windows,workspaces,monitors,details", openReads)
 check("update_state reads: the full set", #(eventReads["window.update_state"] or {}) == 7)
 fake.on = plainOn
+
+-- The sheet closes when another window or app takes focus (a swipe to a fullscreen Space),
+-- once per opening.
+reset()
+fake.keymap.set = function(chord: string, fn) table.insert(calls, "key " .. chord); keyed[chord] = fn end
+fresh()({ settings = settings })
+check("sheet: focus hooks", has("on window.active") and has("on app.activated"))
+handlers["window.active"]({})
+check("sheet: never opened, nothing to close", not has("shell trigger signpost sheet close"))
+keyed["Control+Option+Command+/"]({ monitors = { { id = "1", current = true } } })
+handlers["app.activated"]({ bundleId = "com.apple.Safari" })
+check("sheet: focus moved, closed", has("shell trigger signpost sheet close"))
+local closes = #calls
+handlers["window.active"]({})
+check("sheet: closed once", #calls == closes)
 
 if failures > 0 then
     error(failures .. " failure(s)")

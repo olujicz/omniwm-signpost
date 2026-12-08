@@ -111,6 +111,30 @@ eq("workspace non-ASCII", run.workspace("Čet"), "workspace focus-name Čet")
 eq("workspace quote", run.workspace("a'b"), nil)
 eq("workspace empty", run.workspace(""), nil)
 
+-- Series rows built from real bindings: a member runs by its key's name or the word the row shows.
+local groups = require("../shell/widgets/signpost/sheet/groups")
+local function built(pairs: { { string } }): { any }
+    local hk = {}
+    for _, p in pairs do
+        table.insert(hk, { id = p[1], binding = p[2] })
+    end
+    return groups.build(hk, {}, {}, "Control+Option+Command")
+end
+local arrows = built({ { "focus.left", "Hyper+Left Arrow" }, { "focus.down", "Hyper+Down Arrow" },
+    { "focus.up", "Hyper+Up Arrow" }, { "focus.right", "Hyper+Right Arrow" } })
+eq("arrows: the shown word", (run.first(arrows, {}, nil, "focus left")), "focus left")
+eq("arrows: the key's name", (run.first(arrows, {}, nil, "hyper right")), "focus right")
+eq("arrows: the glyph", (run.first(arrows, {}, nil, "↓")), "focus down")
+eq("arrows: a name every member has, nothing", (run.first(arrows, {}, nil, "arrow")), nil)
+local letters = built({ { "focus.left", "Hyper+H" }, { "focus.down", "Hyper+J" }, { "focus.up", "Hyper+K" }, { "focus.right", "Hyper+L" } })
+eq("letters: the shown word", (run.first(letters, {}, nil, "up")), "focus up")
+eq("letters: the key", (run.first(letters, {}, nil, "hyper l")), "focus right")
+local fkeys = built({ { "moveColumnToIndex.1", "Hyper+F1" }, { "moveColumnToIndex.2", "Hyper+F2" }, { "moveColumnToIndex.3", "Hyper+F3" } })
+eq("F keys: the shown number", (run.first(fkeys, {}, nil, "position 3")), "move-column-to-index 3")
+eq("F keys: the key", (run.first(fkeys, {}, nil, "f2")), "move-column-to-index 2")
+local digits = built({ { "switchWorkspace.0", "Hyper+1" }, { "switchWorkspace.1", "Hyper+2" }, { "switchWorkspace.2", "Hyper+3" } })
+eq("digits: the key", (run.first(digits, {}, nil, "hyper 2")), "switch-workspace 2")
+
 if failures > 0 then
     error(failures .. " failure(s) in sheet-run")
 end

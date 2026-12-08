@@ -131,7 +131,12 @@ return function(deps)
             layer.hide(ctx)
             return nil
         end
-        if not here(ctx, a) then return nil end
+        -- Its display went away (or was renumbered) since it came: take it down, or its ticker
+        -- would run and Escape would go to it for good, with nothing drawn.
+        if not here(ctx, a) then
+            layer.hide(ctx)
+            return nil
+        end
         local accent = (a.accentName and C.accents and C.accents[a.accentName]) or a.accent
         -- What reads on the accent's disc, and the countdown's color (darker in light mode).
         local onAccent = colors.onAccentFor(C, a.accentName, a.accent)

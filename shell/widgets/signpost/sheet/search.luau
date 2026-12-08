@@ -231,7 +231,7 @@ function search.keysIn(key: string): { string }
 end
 
 -- A cap's own terms plus its name's: "⇧" -> ⇧, shift; "←" -> ←, left, arrow; "Hyper" -> hyper.
-local function names(cap: string): { string }
+function search.names(cap: string): { string }
     local out = search.terms(cap)
     local name = GLYPH_NAMES[cap]
     if name then
@@ -249,7 +249,7 @@ local function bindings(row: any): { KeyBinding }
     local modifiers: { { string } } = {}
     local modTerms: { string } = {}
     for _, m in row.modifiers do
-        local n = names(m)
+        local n = search.names(m)
         table.insert(modifiers, n)
         for _, t in n do
             table.insert(modTerms, t)
@@ -260,7 +260,7 @@ local function bindings(row: any): { KeyBinding }
     local out: { KeyBinding } = {}
     for _, key in keys do
         local terms = table.clone(modTerms)
-        for _, t in names(key) do
+        for _, t in search.names(key) do
             table.insert(terms, t)
         end
         table.insert(out, { terms = terms, modifiers = modifiers })

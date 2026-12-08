@@ -26,7 +26,9 @@ main() {
             { set -m; } 2>/dev/null || :
             SIGNPOST_UPDATE_LOG="$dir/.signpost-update.log"
             export SIGNPOST_UPDATE_LOG
-            nohup "$0" > "$SIGNPOST_UPDATE_LOG" 2>&1 < /dev/null &
+            # Appended to: a run that finds another one running mustn't wipe that one's log. The run
+            # that takes the lock empties it (below); appends then go to the new end.
+            nohup "$0" >> "$SIGNPOST_UPDATE_LOG" 2>&1 < /dev/null &
             exit 0 ;;
         "") ;;
         *) echo "usage: signpost-update [--check | --background]" >&2; exit 2 ;;
@@ -60,21 +62,37 @@ main() {
     how=$(sed -n 2p "$record")
     bin=$(sed -n 3p "$record")
     [ -n "$bin" ] || bin=$(dirname "$0")
-    [ -d "$src/.git" ] || here "$src is not a git checkout"
     command -v git >/dev/null 2>&1 || here "needs git"
-    # Never a prompt: this runs from OmniWM, with no one to answer one.
+    # rev-parse, not a .git folder: in a worktree or a submodule .git is a file.
+    git -C "$src" rev-parse --git-dir >/dev/null 2>&1 || here "$src is not a git checkout"
+    # Never a prompt: this runs from OmniWM, with no one to answer one. Nor a hang: a stalled
+    # connection gives up (ssh after 15 s without an answer, HTTPS below 1 KB/s for 30 s), so a
+    # check killed at OmniWM's deadline leaves no git behind, and an update never outlives its lock.
     GIT_TERMINAL_PROMPT=0
-    GIT_SSH_COMMAND=${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}
-    export GIT_TERMINAL_PROMPT GIT_SSH_COMMAND
+    GIT_SSH_COMMAND=${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=2}
+    GIT_HTTP_LOW_SPEED_LIMIT=${GIT_HTTP_LOW_SPEED_LIMIT:-1000}
+    GIT_HTTP_LOW_SPEED_TIME=${GIT_HTTP_LOW_SPEED_TIME:-30}
+    export GIT_TERMINAL_PROMPT GIT_SSH_COMMAND GIT_HTTP_LOW_SPEED_LIMIT GIT_HTTP_LOW_SPEED_TIME
 
-    # One update at a time (the palette and the bar button can both start one). A lock left by
-    # a run that died goes after 10 minutes.
+    # One update at a time (the palette and the bar button can both start one). The lock holds
+    # its owner's pid: a lock whose owner is gone is taken over, and only its owner removes it.
+    # A lock without a pid (one being made, or an older version's) goes after 10 minutes.
     if [ "$check" = 0 ]; then
         lock="$dir/.signpost-update.lock"
-        find "$lock" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null || :
+        if [ -d "$lock" ]; then
+            owner=$(cat "$lock/pid" 2>/dev/null || :)
+            if [ -n "$owner" ]; then
+                kill -0 "$owner" 2>/dev/null || rm -rf "$lock"
+            else
+                find "$lock" -maxdepth 0 -mmin +10 -exec rm -rf {} \; 2>/dev/null || :
+            fi
+        fi
         mkdir "$lock" 2>/dev/null || stop "Signpost is already updating" "another update is running" clock
-        trap 'rmdir "$lock" 2>/dev/null || :; [ -z "${stage:-}" ] || rm -rf "$stage"' EXIT
+        echo $$ > "$lock/pid"
+        trap '[ "$(cat "$lock/pid" 2>/dev/null)" != $$ ] || rm -rf "$lock"; [ -z "${stage:-}" ] || rm -rf "$stage"' EXIT
         trap 'exit 1' HUP INT TERM
+        # This run's log starts here (the caller appends; see --background).
+        [ -z "${SIGNPOST_UPDATE_LOG:-}" ] || : > "$SIGNPOST_UPDATE_LOG"
     fi
 
     # The version of the complete install (install.sh writes it last), "" when an install broke off.
@@ -88,8 +106,13 @@ main() {
     # A linked install follows its checkout as it is: nothing to fetch, only finish a broken one.
     if [ "$how" = link ]; then
         want=$(cat "$src/VERSION")
-        if [ "$check" = 1 ] || { [ "$whole" = 1 ] && [ "$installed" = "$want" ]; }; then
+        if [ "$whole" = 1 ] && [ "$installed" = "$want" ]; then
             echo "Signpost $installed is up to date (linked to $src)"
+            exit 0
+        fi
+        # A checkout moved on (a pull) or an install that broke off: due, so the bar shows it.
+        if [ "$check" = 1 ]; then
+            echo "Signpost $want is out (you have $installed, linked to $src)"
             exit 0
         fi
         SIGNPOST_BIN_DIR="$bin" "$src/install.sh" --link "$dir" >/dev/null || fail "install.sh failed"
@@ -106,11 +129,16 @@ main() {
     latest=$(printf '%s\n' "$versions" | tail -n 1)
     [ -n "$latest" ] || here "origin has no release (no vX.Y.Z tag)"
     # Due: a newer release, a version that isn't a release (any more), or an install that broke off.
+    # A version above every release that is tagged in the checkout is one made there and not
+    # pushed yet (scripts/release.sh, then ./install.sh to look it over): not a reason to go back.
     newest=$(printf '%s\n%s\n' "$installed" "$latest" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
     due=0
     if [ "$whole" = 0 ]; then due=1
     elif [ "$installed" != "$latest" ]; then
-        if [ "$newest" = "$latest" ] || ! printf '%s\n' "$versions" | grep -qx "$installed"; then due=1; fi
+        if [ "$newest" = "$latest" ]; then due=1
+        elif ! printf '%s\n' "$versions" | grep -qx "$installed" \
+            && ! git -C "$src" rev-parse -q --verify "refs/tags/v$installed" >/dev/null 2>&1; then due=1
+        fi
     fi
 
     if [ "$check" = 1 ]; then

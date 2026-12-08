@@ -59,10 +59,14 @@ return function(deps)
     end
 
     -- The pointer came onto the notice (`on`) or left it: the notice waits while it is there,
-    -- and goes RESUME seconds (or its own, if shorter) after it leaves.
-    function layer.hover(ctx, on: boolean)
+    -- and goes RESUME seconds (or its own, if shorter) after it leaves. `seq`, when given, is the
+    -- notice the card showed: a card that goes because a new notice replaced it sends "ended",
+    -- which is no reason to cut the new one short. Nor is a leave without an enter.
+    function layer.hover(ctx, on: boolean, seq: number?)
         local state = ctx.state
         if not state.notice then return end
+        if seq ~= nil and seq ~= state.seq then return end
+        if not on and not state.hovered then return end
         state.hovered = on or nil
         if on then
             stopTimer(state)
@@ -174,14 +178,15 @@ return function(deps)
         props.align, props.dx, props.dy = pos.align, dx, dy
         if placement.flips(pos, "top") then message.mirrorMotion(props) end
         -- The card and its close button in one piece: the pointer on it keeps the notice up.
+        local seq = ctx.state.seq
         local piece = { key = props.key, align = props.align, dx = props.dx, dy = props.dy,
             appear = props.appear, exit = props.exit, hoverGrace = HOVER_GRACE,
             onHover = function(next, event)
                 -- Only "began" and "ended" say where the pointer is; "changed" is it moving on the card.
                 if event.phase == "began" then
-                    layer.hover(next, true)
+                    layer.hover(next, true, seq)
                 elseif event.phase == "ended" then
-                    layer.hover(next, false)
+                    layer.hover(next, false, seq)
                 end
             end }
         props.key, props.align, props.dx, props.dy, props.appear, props.exit = "card", nil, nil, nil, nil, nil

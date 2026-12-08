@@ -53,6 +53,28 @@ i=0; until grep -q "up to date" "$tmp/cfg/.signpost-update.log" 2>/dev/null || [
 check "background: ran, output in the log" 'grep -q "up to date" "$tmp/cfg/.signpost-update.log"'
 check "background: nothing on its own output" '[ ! -s "$tmp/out" ]'
 
+# A second run in the background while one runs: the first run's log is kept.
+mkdir "$tmp/cfg/.signpost-update.lock"; echo $$ > "$tmp/cfg/.signpost-update.lock/pid"
+echo "the first run" > "$tmp/cfg/.signpost-update.log"
+up --background || :
+i=0; until grep -q "another update" "$tmp/cfg/.signpost-update.log" 2>/dev/null || [ $i -ge 50 ]; do sleep 0.2; i=$((i+1)); done
+check "background, locked: refused in the log" 'grep -q "another update is running" "$tmp/cfg/.signpost-update.log"'
+check "background, locked: first log kept" 'grep -q "the first run" "$tmp/cfg/.signpost-update.log"'
+rm -rf "$tmp/cfg/.signpost-update.lock"
+
+# A checkout in a worktree (.git is a file there) is a checkout too.
+g -C "$tmp/src" worktree add "$tmp/wt"
+sed -i.bak "1s#.*#$tmp/wt#" "$tmp/cfg/.signpost-source" && rm "$tmp/cfg/.signpost-source.bak"
+up --check || :
+check "worktree: accepted" 'grep -q "is up to date" "$tmp/out"'
+sed -i.bak "1s#.*#$tmp/src#" "$tmp/cfg/.signpost-source" && rm "$tmp/cfg/.signpost-source.bak"
+
+# An origin that doesn't answer: said so, nothing changed.
+g -C "$tmp/src" remote set-url origin "$tmp/nowhere"
+if up --check; then echo "FAIL unreachable origin accepted"; fail=1; fi
+check "unreachable: message" 'grep -q "didn.t answer" "$tmp/out"'
+g -C "$tmp/src" remote set-url origin "$tmp/origin"
+
 # Pushes to main between releases are not updates, even with a new VERSION.
 echo "-- unreleased" >> "$tmp/origin/config/signpost/setup.luau"
 g -C "$tmp/origin" commit -am "work in progress"
@@ -93,21 +115,32 @@ for f in "$tmp/cfg/signpost/version.luau" "$tmp/cfg/shell/widgets/signpost/versi
     sed -i.bak "s/9\.9\.9/10.8.0/" "$f" && rm "$f.bak"
 done
 echo 10.8.0 > "$tmp/cfg/.signpost-installed"
+# ... unless the checkout has it as a tag: a release made there and not pushed yet.
+g -C "$tmp/src" tag v10.8.0
+up --check || :
+check "unpushed release: no downgrade" 'grep -q "10.8.0 is up to date" "$tmp/out"'
+g -C "$tmp/src" tag -d v10.8.0
 up --check
 check "retired version: due" 'grep -q "9.9.9 is out (you have 10.8.0)" "$tmp/out"'
 up
 check "retired version: installed" 'grep -q "9.9.9" "$tmp/cfg/signpost/version.luau"'
 rm -f "$tmp/notices"
 
-# A second update while one runs: refused.
+# A second update while one runs: refused (a lock being made, without its pid yet, too).
 mkdir "$tmp/cfg/.signpost-update.lock"
 release 9.9.10
 if up; then echo "FAIL second update accepted"; fail=1; fi
 check "locked: message" 'grep -q "another update is running" "$tmp/out"'
 check "locked: lock kept for its owner" '[ -d "$tmp/cfg/.signpost-update.lock" ]'
-rmdir "$tmp/cfg/.signpost-update.lock"
-up
-check "unlocked: installs" 'grep -q "9.9.10" "$tmp/cfg/signpost/version.luau"'
+echo $$ > "$tmp/cfg/.signpost-update.lock/pid"
+if up; then echo "FAIL update beside a live owner accepted"; fail=1; fi
+check "locked, owner alive: kept" '[ "$(cat "$tmp/cfg/.signpost-update.lock/pid")" = $$ ]'
+# A lock whose owner is gone is taken over.
+sh -c 'exit 0' & dead=$!; wait "$dead" || :
+echo "$dead" > "$tmp/cfg/.signpost-update.lock/pid"
+up || :
+check "owner gone: installs" 'grep -q "9.9.10" "$tmp/cfg/signpost/version.luau"'
+check "owner gone: lock released" '[ ! -d "$tmp/cfg/.signpost-update.lock" ]'
 rm -f "$tmp/notices"
 
 # An install that fails, in the background: a red notice that says where the log is.
@@ -121,6 +154,14 @@ check "failed: old install kept" 'grep -q "9.9.10" "$tmp/cfg/signpost/version.lu
 SIGNPOST_BIN_DIR="$tmp/bin" "$tmp/src/install.sh" --link "$tmp/cfg" >/dev/null
 up --check
 check "linked: up to date" 'grep -q "up to date (linked" "$tmp/out"'
+# ... until the checkout moves on: then due, so the bar shows it.
+cp "$tmp/src/VERSION" "$tmp/VERSION.keep"; echo 9.9.99 > "$tmp/src/VERSION"
+up --check || :
+check "linked, moved on: due" 'grep -q "9.9.99 is out" "$tmp/out"'
+cp "$tmp/VERSION.keep" "$tmp/src/VERSION"
+rm -f "$tmp/cfg/.signpost-installed"
+up --check || :
+check "linked, broken off: due" 'grep -q "is out" "$tmp/out"'
 
 # Without a record of the install: refused.
 rm "$tmp/cfg/.signpost-source"

@@ -714,6 +714,43 @@ root.render(badCtx)
 root.render(badCtx)
 check("bad sheet JSON: not decoded and logged again on every render", #omniwm.logs == logged, #omniwm.logs)
 
+-- Review fixes: stale hover events, stale displays, the island toggle.
+-- A notice that replaces one under the pointer keeps its own time: the old card's "ended" is no leave.
+fresh()
+local hv = context("1")
+root.trigger(hv, { name = "show", value = '{"title":"First"}' })
+local oldPiece = fake.find(root.render(hv), function(n) return n.onHover ~= nil end)
+oldPiece.onHover(hv, { phase = "began" })
+root.trigger(hv, { name = "show", value = '{"title":"Second","seconds":30}' })
+oldPiece.onHover(hv, { phase = "ended" })
+check("hover: a replaced card's leave keeps the new notice's time",
+    omniwm.timers[#omniwm.timers].seconds == 30 and not hv.state.hovered, omniwm.timers[#omniwm.timers].seconds)
+-- A leave without an enter changes nothing either.
+local newPiece = fake.find(root.render(hv), function(n) return n.onHover ~= nil end)
+local timersBefore = #omniwm.timers
+newPiece.onHover(hv, { phase = "ended" })
+check("hover: a leave without an enter", #omniwm.timers == timersBefore and omniwm.timers[#omniwm.timers].seconds == 30)
+
+-- An alert for a display that was renumbered since: taken down, its ticker stopped.
+fresh()
+local gone = context("1")
+gone.data.seconds = 900
+root.trigger(gone, { name = "alert", value = '{"title":"Here","display":"PHL"}' })
+check("alert: for this display", key(root.render(gone), "alert") ~= nil)
+gone.data.island.display = "PHL-2"
+check("alert: display renumbered, not drawn", key(root.render(gone), "alert") == nil)
+check("alert: display renumbered, dropped", gone.state.alert == nil and gone.state.alertTimer == nil)
+
+-- OmniShell's island toggle opens and closes the sheet on its display.
+fresh()
+local tg, tgAway = context("1"), context("2")
+tgAway.data.island.display = "DELL"
+root.trigger(tg, { name = "toggle", value = "PHL" })
+root.trigger(tgAway, { name = "toggle", value = "PHL" })
+check("toggle: opens the sheet on its display", tg.state.sheet == true and tgAway.state.sheet ~= true)
+root.trigger(tg, { name = "toggle", value = "PHL" })
+check("toggle: closes it again", tg.state.sheet == false)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end
