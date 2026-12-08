@@ -177,7 +177,14 @@ return function(deps)
         -- The card and its close button in one piece: the pointer on it keeps the notice up.
         local piece = { key = props.key, align = props.align, dx = props.dx, dy = props.dy,
             appear = props.appear, exit = props.exit, hoverGrace = HOVER_GRACE,
-            onHover = function(next, event) layer.hover(next, event.phase == "began") end }
+            onHover = function(next, event)
+                -- Only "began" and "ended" say where the pointer is; "changed" is it moving on the card.
+                if event.phase == "began" then
+                    layer.hover(next, true)
+                elseif event.phase == "ended" then
+                    layer.hover(next, false)
+                end
+            end }
         props.key, props.align, props.dx, props.dy, props.appear, props.exit = "card", nil, nil, nil, nil, nil
         piece[1] = build(props)
         if ctx.state.hovered then piece[2] = closeButton(C) end
