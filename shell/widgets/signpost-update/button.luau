@@ -10,15 +10,20 @@ button.COMMAND = "Signpost: Update"
 button.SIZE = 28
 button.SYMBOL = "arrow.down.circle"
 
--- The newer version from the shell var, or nil.
-function button.available(vars: any): string?
+-- The version to update to from the shell var, or nil. The config half publishes it only when
+-- an update is due; versions can start over, so any well-formed version other than the
+-- installed one (`current`, Signpost's widget version) counts, not only a higher one.
+function button.available(vars: any, current: string?): string?
     local v = vars and vars["signpost.updateAvailable"]
-    if type(v) == "string" and string.match(v, "^[0-9]+%.[0-9]+%.[0-9]+$") then return v end
-    return nil
+    if type(v) ~= "string" or not string.match(v, "^v?[0-9]+%.[0-9]+%.[0-9]+$") then return nil end
+    local plain = string.gsub(v, "^v", "")
+    if current and plain == string.gsub(current, "^v", "") then return nil end
+    return v
 end
 
-function button.render(ctx, ui, omniwm, look: any?)
-    local version = button.available(ctx.data.vars)
+-- `current`: the installed version (init.luau reads the signpost widget's version.luau).
+function button.render(ctx, ui, omniwm, look: any?, current: string?)
+    local version = button.available(ctx.data.vars, current)
     if not version then
         return ui.box{ key = "none", w = 0, h = 0 }
     end

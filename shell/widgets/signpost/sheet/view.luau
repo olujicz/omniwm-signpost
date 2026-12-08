@@ -316,7 +316,7 @@ function view.render(model, env)
         U.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",
             size = 13, color = C.muted },
         U.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
-    -- A newer version, or halves from different versions (updates.luau); its help says what to run.
+    -- An update, or halves from different versions (updates.luau); its help says what to run.
     local updateTag = nil
     if env.tag then
         -- The notice accent: its system color in light mode (C.accents), its dark hex otherwise.
