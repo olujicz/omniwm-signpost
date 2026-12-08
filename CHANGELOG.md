@@ -56,7 +56,6 @@ git pull && ./install.sh
 - Light mode: text and symbols on the amber, green and other light accents are dark where white would be hard to read, and accent-colored titles use a darker shade.
 - Escape dismisses an alert, also while the cheat sheet is open.
 - The "is out" and "needs a reinstall" notices are shown by each display on itself. Before, a timer read another display's data, which OmniWM refuses, and logged an error every second until it gave up.
-- The update button in the bar no longer fails to load.
 - Clicking a notice over the cheat sheet no longer closes the sheet too.
 - Return runs the row marked for what you typed, even when you type fast.
 - A notice that fails to draw is logged and taken down instead of breaking the island, and a bad payload can't make the sheet read without end.
