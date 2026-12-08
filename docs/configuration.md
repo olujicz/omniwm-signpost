@@ -160,4 +160,31 @@ island = {
 
 They show in a strip on the menu bar, split around the notch if your display has one. Click one to open its larger view below the strip. The strip stays black so it blends with the notch, and it shows only when `components` lists something.
 
-OmniWM's Default profile ships no components, so you add the packages to `shell/widgets/` yourself. See OmniWM's [component reference](https://github.com/OmniNull/OmniWM/blob/main/website/src/content/docs/omnishell/reference/components-configuration.mdx).
+When a component raises an alert, Signpost shows it as a notice, so a timer that finishes says so even while the strip is hidden.
+
+### Hidden until you hover
+
+With `componentsOnHover = true` in `setup{}` (default `false`), the strip stays hidden and the notch looks untouched. Move the pointer onto the notch and the strip slides down; rest on a component to open its larger view. Move away and both slide back up. On a display without a notch, the spot is the top middle of the menu bar.
+
+### Pomodoro
+
+Signpost installs one component of its own, `signpost-pomodoro`: focus and break sessions in the island.
+
+```lua
+components = {
+    { id = "pomodoro", widget = "signpost-pomodoro" },
+    -- or with your own lengths, in minutes:
+    -- { id = "pomodoro", widget = "signpost-pomodoro", focus = 50, shortBreak = 10, longBreak = 20, rounds = 3 },
+},
+```
+
+The strip shows the time left. The larger view has start or pause, skip and start over. When a session ends, a notice tells you, and the larger view offers the next one; nothing starts by itself. A session keeps running through a reload or a restart.
+
+| Option | Default | What it does |
+|---|---|---|
+| `focus` | `25` | Minutes of a focus session. |
+| `shortBreak` | `5` | Minutes of a short break. |
+| `longBreak` | `15` | Minutes of the long break. |
+| `rounds` | `4` | Focus sessions before the long break. |
+
+OmniWM's Default profile ships no other components, so you add those packages to `shell/widgets/` yourself. See OmniWM's [component reference](https://github.com/OmniNull/OmniWM/blob/main/website/src/content/docs/omnishell/reference/components-configuration.mdx).

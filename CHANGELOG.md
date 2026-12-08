@@ -4,6 +4,9 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+- Island components can stay hidden until you hover the notch: `setup{ componentsOnHover = true }`. The strip slides down while the pointer is there, resting on a component opens it, and both slide back up when you move away.
+- A Pomodoro component, `signpost-pomodoro`, installed with Signpost: focus and break sessions in the island, with a notice when each one ends.
+- An alert from any island component shows as a Signpost notice.
 - Notices, alerts and the cheat sheet read better: the alert's button keeps its color under the pointer, and Dismiss sits on the right when it is the only button; symbols on solid cards are darker in light mode; long text no longer runs out of banners and HUDs; the glass banner no longer has extra room on the right; Shift shortcuts on the sheet are no longer greyed out, and its Esc key can be clicked.
 - Arrow-key rows on the cheat sheet run from the keyboard: "focus left" and Return focuses left, and "position 3" runs the third of a row on F1–F9.
 - OmniShell's island toggle (`omniwmctl shell toggle signpost`, the island shortcut) opens and closes the cheat sheet. The sheet closes when another window or app takes focus, so it no longer comes back after a fullscreen Space.
