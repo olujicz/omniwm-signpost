@@ -168,7 +168,7 @@ end
 -- Where a window notice goes: the part of the window on this display (local top-left points),
 -- between `top` (below the menu bar) and `bottom` (above the Dock), so a card at the rect's top
 -- or bottom edge clears both. Nil when a `cardH`-tall card plus `inset` wouldn't fit, or the
--- slice is less than half as wide as the card (`cardW`, about); the caller then shows it at the
+-- slice is less than half as wide as the card (`cardW`, looks.width); the caller then shows it at the
 -- top of the display. A slice narrower than the card widens around its centre, kept on the
 -- display, so the card is never cut off at the display's edge.
 function message.windowPlacement(win: { x: number, y: number, w: number, h: number }, width: number,

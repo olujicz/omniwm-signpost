@@ -112,14 +112,21 @@ local LOOKS = {}
 -- A one-line Liquid Glass capsule, the glass notice's small sibling: the symbol in the accent (or the app's icon),
 -- the title, then text and detail in the muted color, as macOS's own small status capsules are.
 local PILL_H, PILL_PAD, PILL_GAP = 36, 14, 8
-function LOOKS.pill(t, m)
-    local U, C, MOTION = t.ui, t.C, t.C.style.motion
+
+-- The pill's parts: (width, title width, rest width or nil, mark width, rest).
+local function pillSize(m): (number, number, number?, number, string)
     local rest = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
         else if m.text ~= "" then m.text else m.detail
     local titleW = textWidth(m, { { m.title, 13, "semibold" } }, 200)
     local restW = if rest ~= "" then textWidth(m, { { rest, 13 } }, 260) else nil
     -- An app's icon stands in for the symbol; there is no room for both on one line.
     local markW = if m.bundle then 20 else 18
+    return rowWidth(PILL_PAD, PILL_GAP, { markW, titleW, restW }), titleW, restW, markW, rest
+end
+
+function LOOKS.pill(t, m)
+    local U, C, MOTION = t.ui, t.C, t.C.style.motion
+    local w, titleW, restW, markW, rest = pillSize(m)
     local props = push({
         key = "pill", gap = PILL_GAP,
         appear = { opacity = 0, dy = -10, scale = 0.94, animate = MOTION },
@@ -131,7 +138,6 @@ function LOOKS.pill(t, m)
         if rest ~= "" then U.text{ key = "text", text = rest, size = 13, color = C.muted, lines = 1, maxWidth = restW }
         else nil,
         U.box{ key = "end", w = PILL_PAD - PILL_GAP, h = 1 })
-    local w = rowWidth(PILL_PAD, PILL_GAP, { markW, titleW, restW })
     return onLiquid(t, U.row, props, w, PILL_H, PILL_H / 2)
 end
 
@@ -158,13 +164,18 @@ end
 
 -- Liquid Glass capsule, like macOS's own heads-up notices: plain text, accent only on the symbol.
 -- With an app, the symbol sits as a badge on its icon, as on the HUD.
+-- The glass notice's parts: (width, text width, chrome, second line, third line).
+local function glassSize(m): (number, number, number, string, string)
+    local chrome = 2 * NOTICE_PAD + NOTICE_MARK_W + 12
+    local second, third = glassLines(m)
+    local textW = textWidth(m, { { m.title, 13, "semibold" }, { second, 12 }, { third, 11 } }, NOTICE_TEXT_MAX)
+    return math.clamp(chrome + textW, NOTICE_MIN, NOTICE_MAX), textW, chrome, second, third
+end
+
 function LOOKS.glass(t, m)
     local U, C, MOTION = t.ui, t.C, t.C.style.motion
     local markW = NOTICE_MARK_W
-    local chrome = 2 * NOTICE_PAD + markW + 12
-    local second, third = glassLines(m)
-    local textW = textWidth(m, { { m.title, 13, "semibold" }, { second, 12 }, { third, 11 } }, NOTICE_TEXT_MAX)
-    local w = math.clamp(chrome + textW, NOTICE_MIN, NOTICE_MAX)
+    local w, textW, chrome, second, third = glassSize(m)
     local h = if third ~= "" then NOTICE_TALL_H else NOTICE_H
     -- A short notice held at NOTICE_MIN: the room left over goes half to each side, so the
     -- symbol and text sit in the middle instead of leaving a gap on the right.
@@ -197,12 +208,26 @@ end
 -- symbol), a bold title and the text below it; accent only on the symbol,
 -- which sits as a badge on the app's icon.
 local BANNER_H, BANNER_MAX = 64, 420
+local BANNER_MARK_W = 38
+local BANNER_CHROME = 2 * 14 + BANNER_MARK_W + 12
+
+-- The banner's second line: text and detail.
+local function subtitleOf(m): string
+    return if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
+        else if m.text ~= "" then m.text else m.detail
+end
+
+-- The glass banner's parts: (width, text width).
+local function glassBannerSize(m): (number, number)
+    local textW = textWidth(m, { { m.title, 13, "semibold" }, { subtitleOf(m), 13 } }, BANNER_MAX - BANNER_CHROME - 20)
+    return math.max(240, BANNER_CHROME + textW + 20), textW
+end
+
 local function glassBanner(t, m, subtitle: string)
     local U, C, MOTION = t.ui, t.C, t.C.style.motion
-    local markW = 38
-    local chrome = 2 * 14 + markW + 12
-    local textW = textWidth(m, { { m.title, 13, "semibold" }, { subtitle, 13 } }, BANNER_MAX - chrome - 20)
-    local w = math.max(240, chrome + textW + 20)
+    local markW = BANNER_MARK_W
+    local chrome = BANNER_CHROME
+    local w, textW = glassBannerSize(m)
     local lines = push({ key = "lines", gap = 2, align = "leading", center = false, w = w - chrome,
         U.text{ key = "title", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1,
             maxWidth = textW },
@@ -227,18 +252,28 @@ local function glassBanner(t, m, subtitle: string)
     return onLiquid(t, U.row, props, w, BANNER_H, 18)
 end
 
+-- The solid banner's text lines are at most this wide; the title's row has its symbol too.
+local SOLID_TEXT_MAX = 320
+local SOLID_TITLE_MAX = SOLID_TEXT_MAX - 19
+
+-- The solid banner's width: padding, the accent bar, the icon when there is one, the lines.
+local function solidBannerWidth(m): number
+    local lines = math.max(19 + textWidth(m, { { m.title, 15, "bold" } }, SOLID_TITLE_MAX),
+        textWidth(m, { { subtitleOf(m), 13 } }, SOLID_TEXT_MAX))
+    return 2 * 12 + 4 + 12 + (if m.bundle then 38 + 12 else 0) + lines
+end
+
 -- Notification-style card: accent bar, big icon, two lines.
 function LOOKS.banner(t, m)
     local U, C = t.ui, t.C
-    local subtitle = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
-        else if m.text ~= "" then m.text else m.detail
+    local subtitle = subtitleOf(m)
     if C.style.liquidBlur then return glassBanner(t, m, subtitle) end
     -- center = false: a column centres its children by default; the title starts at the left.
     local lines = push({ key = "lines", gap = 3, align = "leading", center = false,
         U.row{ gap = 6,
             U.symbol{ name = m.symbol, size = 13, weight = "bold", color = m.accent },
-            U.text{ text = m.title, size = 15, weight = "bold", color = m.accent } },
-    }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = C.text, maxWidth = 320 } else nil)
+            U.text{ text = m.title, size = 15, weight = "bold", color = m.accent, lines = 1, maxWidth = SOLID_TITLE_MAX } },
+    }, if subtitle ~= "" then U.text{ text = subtitle, size = 13, color = C.text, maxWidth = SOLID_TEXT_MAX } else nil)
     return U.row, push({
         key = "banner", h = 64, gap = 12, pad = 12, radius = 16, fill = C.banner,
         border = C.bannerBorder, borderWidth = 1,
@@ -298,10 +333,10 @@ function LOOKS.hud(t, m)
     }, 200, 150, 28, "center")
 end
 
--- Card heights of the looks, to check a window notice fits inside the window, and about how
--- wide they are at the least, to check the window has room for one across.
+-- Card heights of the looks, to check a window notice fits inside the window, and how wide
+-- they can get at the most (looks.width gives a notice's own width).
 looks.HEIGHT = { pill = PILL_H, glass = NOTICE_H, banner = 64, hud = 150 }
-looks.WIDTH = { pill = 160, glass = NOTICE_MIN, banner = 240, hud = 200 }
+looks.MAX_WIDTH = { pill = rowWidth(PILL_PAD, PILL_GAP, { 20, 200, 260 }), glass = NOTICE_MAX, banner = BANNER_MAX, hud = 200 }
 
 -- The look notice `look` is drawn with in style `C`: the solid style has only the banner and
 -- the HUD, so it draws the glass and pill looks as its banner.
@@ -316,6 +351,19 @@ function looks.height(look: string, C, m): number
     look = resolve(look, C)
     if look == "glass" and m and select(2, glassLines(m)) ~= "" then return NOTICE_TALL_H end
     return looks.HEIGHT[look] or 64
+end
+
+-- The card width of `look` in style `C` for notice `m`, as the look draws it (the look's
+-- widest without `m`), so a window notice can be kept from running off the display.
+function looks.width(look: string, C, m): number
+    look = resolve(look, C)
+    if not m then return looks.MAX_WIDTH[look] or BANNER_MAX end
+    if look == "pill" then return (pillSize(m)) end
+    if look == "glass" then return (glassSize(m)) end
+    if look == "banner" then
+        return if C.style.liquidBlur then (glassBannerSize(m)) else solidBannerWidth(m)
+    end
+    return looks.MAX_WIDTH[look] or BANNER_MAX
 end
 
 -- The constructor and props of notice `m` in `look`. Errors if the look can't be built.
