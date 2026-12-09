@@ -166,9 +166,15 @@ When a component raises an alert, Signpost shows it as a notice, so a timer that
 
 With `componentsOnHover = true` in `setup{}` (default `false`), the strip stays hidden and the notch looks untouched. Move the pointer onto the notch and the strip slides down; rest on a component to open its larger view. Move away and both slide back up. On a display without a notch, the spot is the top middle of the menu bar.
 
-### Pomodoro
+### Pomodoro (experimental)
 
-Signpost installs one component of its own, `signpost-pomodoro`: focus and break sessions in the island. It is off until you list it; take the line out of `components` to turn it off again (a running session stops showing, and its state is kept for next time).
+Signpost has one component of its own, `signpost-pomodoro`: focus and break sessions in the island. It is experimental, so the installer skips it unless you ask for it:
+
+```sh
+SIGNPOST_POMODORO=1 ./install.sh
+```
+
+Updates skip it too unless `SIGNPOST_POMODORO=1` is set where they run, so a copy you installed stays as it was. Once installed, it is off until you list it; take the line out of `components` to turn it off again (a running session stops showing, and its state is kept for next time).
 
 ```lua
 components = {

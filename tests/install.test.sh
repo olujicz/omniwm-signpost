@@ -15,7 +15,10 @@ run "$cfg"
 check "copy: config"  '[ -f "$cfg/signpost/setup.luau" ] && [ ! -L "$cfg/signpost" ]'
 check "copy: widget"  '[ -f "$cfg/shell/widgets/signpost/init.luau" ]'
 check "copy: bar button" '[ -f "$cfg/shell/widgets/signpost-update/button.luau" ]'
-check "copy: pomodoro component" '[ -f "$cfg/shell/widgets/signpost-pomodoro/component.manifest.luau" ] && [ -f "$cfg/shell/widgets/signpost-pomodoro/session.luau" ]'
+check "copy: pomodoro skipped (experimental)" '[ ! -e "$cfg/shell/widgets/signpost-pomodoro" ]'
+pcfg="$tmp/pomodoro config"; mkdir -p "$pcfg"
+SIGNPOST_POMODORO=1 run "$pcfg"
+check "copy: pomodoro with SIGNPOST_POMODORO=1" '[ -f "$pcfg/shell/widgets/signpost-pomodoro/component.manifest.luau" ] && [ -f "$pcfg/shell/widgets/signpost-pomodoro/session.luau" ]'
 check "copy: cli"     '[ -x "$tmp/bin/signpost-notice" ]'
 check "copy: update cli" '[ -x "$tmp/bin/signpost-update" ] && [ ! -L "$tmp/bin/signpost-update" ]'
 check "copy: source recorded" '[ "$(sed -n 1p "$cfg/.signpost-source")" = "$here" ] && [ "$(sed -n 2p "$cfg/.signpost-source")" = copy ]'

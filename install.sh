@@ -4,6 +4,8 @@
 # it prints what to add.
 #   ./install.sh [--link] [CONFIG_DIR]      default: ~/.config/omniwm
 #   --link: symlink to this checkout instead of copying, so edits here go live when OmniWM reloads.
+#   SIGNPOST_POMODORO=1: also install the experimental Pomodoro component (skipped otherwise;
+#   a copy already there is left as it is).
 set -eu
 
 usage() { echo "usage: install.sh [--link] [CONFIG_DIR]" >&2; exit 2; }
@@ -21,6 +23,7 @@ for arg in "$@"; do
 done
 dir=${dir:-${OMNIWM_CONFIG_DIR:-$HOME/.config/omniwm}}
 bin=${SIGNPOST_BIN_DIR:-$HOME/.local/bin}
+pomodoro=${SIGNPOST_POMODORO:-0}
 stamp=$(date +%Y%m%d-%H%M%S)-$$
 backup="$dir/.backups/signpost-$stamp"
 
@@ -117,13 +120,14 @@ place() { # place SRC REL: install SRC at $dir/REL; a copy the user changed goes
 if [ "$link" = 0 ]; then
     stage "$here/shell/widgets/signpost" "shell/widgets/signpost"
     stage "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
-    stage "$here/shell/widgets/signpost-pomodoro" "shell/widgets/signpost-pomodoro"
+    [ "$pomodoro" = 1 ] && stage "$here/shell/widgets/signpost-pomodoro" "shell/widgets/signpost-pomodoro"
     stage "$here/config/signpost" "signpost"
 fi
 last=init.luau
 place "$here/shell/widgets/signpost" "shell/widgets/signpost"
 place "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
-place "$here/shell/widgets/signpost-pomodoro" "shell/widgets/signpost-pomodoro"
+# Pomodoro is experimental: only with SIGNPOST_POMODORO=1.
+[ "$pomodoro" = 1 ] && place "$here/shell/widgets/signpost-pomodoro" "shell/widgets/signpost-pomodoro"
 last=setup.luau
 place "$here/config/signpost" "signpost"
 # The commands get the same care: each one's checksum is kept next to the config (a bin folder
