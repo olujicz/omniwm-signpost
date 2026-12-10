@@ -16,6 +16,9 @@ catalog.names = {
     ["moveColumnToFirst"] = "Move column to first", ["moveColumnToLast"] = "Move column to last",
     ["consumeWindowIntoColumn"] = "Pull window into column", ["expelWindowFromColumn"] = "Push window out of column",
     ["centerColumn"] = "Center column",
+    -- OmniWM after 0.9 replaced centerColumn with alignColumn.left, .center and .right.
+    ["alignColumn.left"] = "Align column left", ["alignColumn.center"] = "Center column",
+    ["alignColumn.right"] = "Align column right",
     ["switchWorkspace"] = "Go to workspace", ["moveToWorkspace"] = "Send window to workspace",
     ["workspaceBackAndForth"] = "Last workspace on this screen",
     ["focusMonitorPrevious"] = "Previous monitor", ["focusMonitorNext"] = "Next monitor",
@@ -82,7 +85,7 @@ catalog.names = {
     ["toggleWorkspaceBarVisibility"] = "Show / hide workspace bar", ["toggleSystemStats"] = "System stats",
     ["openShellApp"] = "Open shell app", ["newShellAppWindow"] = "New shell app window",
     -- Added in OmniWM 0.9.
-    ["undo"] = "Undo layout change", ["redo"] = "Redo layout change", ["openSettings"] = "OmniWM settings",
+    ["undo"] = "Undo layout change", ["redo"] = "Redo layout change", ["openSettings"] = "OmniWM settings", ["openCommunity"] = "OmniWM Community",
     ["setVisibleContainers"] = "Columns on screen",
     ["resizeInDirection.left"] = "Resize toward left", ["resizeInDirection.right"] = "Resize toward right",
     ["resizeInDirection.up"] = "Resize toward up", ["resizeInDirection.down"] = "Resize toward down",
@@ -152,7 +155,7 @@ function catalog.group(base: string): string
     if base == "toggleWorkspaceLayout" then return catalog.Group.tools end
     if has((string.gsub(base, "[A-Z]", string.lower)), "workspace") or has(base, "Monitor") then return catalog.Group.workspaces end
     if has(base, "Span") or has(base, "Size") or has(base, "Fullscreen") or has(base, "resize")
-        or base == "setVisibleContainers" or base == "centerColumn" or base == "centerVisibleColumns" or base == "toggleColumnTabbed" then
+        or base == "setVisibleContainers" or base == "centerColumn" or base == "alignColumn" or base == "centerVisibleColumns" or base == "toggleColumnTabbed" then
         return catalog.Group.columns
     end
     if has(base, "Float") or has(base, "Scratchpad") or base == "closeFocusedWindow" or base == "undo"
@@ -174,7 +177,7 @@ end
 -- dwindle) matched to their hotkey ids in OmniWM's ActionCatalog. Everything else is shared.
 local LAYOUT_ONLY: { [string]: string } = {}
 for _, id in {
-    "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
+    "alignColumn", "centerColumn", "centerVisibleColumns", "consumeOrExpelWindowLeft", "consumeOrExpelWindowRight",
     "consumeWindowIntoColumn", "cycleWindowPrimarySpanBackward", "cycleWindowPrimarySpanForward",
     "cycleWindowSecondarySpanBackward", "cycleWindowSecondarySpanForward", "expandContainerToAvailablePrimarySpan",
     "expelWindowFromColumn", "focusColumn", "focusColumnFirst", "focusColumnLast", "focusDownOrLeft",

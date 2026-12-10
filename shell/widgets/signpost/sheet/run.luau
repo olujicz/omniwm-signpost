@@ -18,6 +18,7 @@ local run = {}
 local FIXED: { [string]: string } = {
     balanceSizes = "balance-sizes",
     beginPrefix = "begin-prefix",
+    -- OmniWM 0.9's id and command. Later builds read it as alignColumn.center and save that id.
     centerColumn = "center-column",
     centerVisibleColumns = "center-visible-columns",
     closeFocusedWindow = "close-focused-window",
@@ -114,6 +115,7 @@ local WORDED: { [string]: { command: string, words: { [string]: string | boolean
     focus = { command = "focus", words = DIRECTIONS },
     move = { command = "move", words = DIRECTIONS },
     moveColumn = { command = "move-column", words = DIRECTIONS },
+    alignColumn = { command = "align-column", words = { left = true, center = true, right = true } },
     moveWindowToMonitor = { command = "move-to-monitor", words = DIRECTIONS },
     preselect = { command = "preselect", words = DIRECTIONS },
     resizeInDirection = { command = "resize-direction", words = DIRECTIONS },

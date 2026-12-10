@@ -12,6 +12,7 @@ local function check(name: string, cond: boolean, got: any?)
 end
 
 check("layoutOf: niri-only", catalog.layoutOf("centerColumn") == "niri")
+check("layoutOf: alignColumn niri-only", catalog.layoutOf("alignColumn.center") == "niri")
 check("layoutOf: niri-only with member", catalog.layoutOf("focusColumn.3") == "niri")
 check("layoutOf: dwindle-only", catalog.layoutOf("toggleSplit") == "dwindle")
 check("layoutOf: dwindle member", catalog.layoutOf("resizeGrow.horizontal") == "dwindle")
@@ -23,6 +24,7 @@ check("group: undo", catalog.group("undo") == G.windows and catalog.group("redo"
 check("group: columns on screen", catalog.group("setVisibleContainers") == G.columns)
 check("group: dwindle resizes", catalog.group("resizeInDirection") == G.columns and catalog.group("resizeGrow") == G.columns)
 check("group: settings", catalog.group("openSettings") == G.tools)
+check("group: alignColumn", catalog.group("alignColumn") == G.columns)
 check("names: 0.9", catalog.names["undo"] ~= nil and catalog.names["setVisibleContainers"] ~= nil
     and catalog.names["resizeInDirection.left"] ~= nil and catalog.names["openSettings"] ~= nil)
 check("layoutOf: shared", catalog.layoutOf("focus.left") == nil)
