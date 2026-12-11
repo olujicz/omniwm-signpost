@@ -2,7 +2,7 @@
 -- The island's other layers: the column map (niri workspaces, shown briefly when the focused
 -- column changes; shell var signpost.columnMap = "off" turns it off), the meeting chip, and the
 -- strip of island components with the open one's panel.
--- `deps` = { ui, omniwm }: OmniShell's globals in init.luau, fakes in tests.
+-- `deps` = { ui, omniwm, json }: OmniShell's globals in init.luau, fakes in tests.
 
 local message = require("./message")
 local context = require("./context")
@@ -16,7 +16,7 @@ local placement = require("./placement")
 local CHIP_H = 26 -- the meeting chip's height
 
 return function(deps)
-    local ui, omniwm = deps.ui, deps.omniwm
+    local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
     local overlays = { CHIP_H = CHIP_H }
 
     -- Column map ----------------------------------------------------------------------------
@@ -137,11 +137,29 @@ return function(deps)
         return placement.read(ctx.data.vars, "meetingChip", "top")
     end
 
+    -- The meeting chip: the shell value signpost.meetingChip the config half sets, else one a
+    -- `meeting` trigger left (an older config half). Decoded once per change.
+    local chipText: string? = nil
+    local chipValue: any = nil
+    function overlays.meetingChip(ctx): any
+        local raw = ctx.data.vars and ctx.data.vars["signpost.meetingChip"]
+        if type(raw) ~= "string" then
+            return ctx.state.meeting
+        end
+        if raw ~= chipText then
+            chipText = raw
+            local ok, data = pcall(json.decode, raw)
+            chipValue = if ok and type(data) == "table" then data else nil
+            if chipValue == nil then omniwm.log("signpost: meeting chip: not a JSON object") end
+        end
+        return chipValue
+    end
+
     -- A quiet chip under the menu bar on the call's display while meeting mode is on. Decorative:
     -- clicks go to the window under it.
     function overlays.meeting(ctx, island, C)
         local MOTION = C.style.motion
-        local m = ctx.state.meeting
+        local m = overlays.meetingChip(ctx)
         if not m then return nil end
         if not context.isTarget(ctx, message, if type(m.display) == "string" then m.display else nil) then return nil end
         local height = island.size.h

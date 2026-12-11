@@ -234,7 +234,7 @@ local call = { windowId = "f1",
     monitors = { { id = "2", current = true } } }
 toggle(call)
 check("meeting on: call summoned", has("window summon-right z1"))
-check("meeting on: chip", has("shell trigger signpost meeting {"))
+check("meeting on: chip", has("shell set signpost.meetingChip {"))
 update = handlers["window.update_state"]
 local shownBefore = #shown()
 update(state("force-float"))
@@ -243,7 +243,7 @@ local back = table.clone(call)
 back.windows = { { id = "z1", bundleId = "us.zoom.xos", workspace = "1" }, { id = "f1", workspace = "1" } }
 toggle(back)
 check("meeting off: call sent back", has("window move-to-workspace z1 5"))
-check("meeting off: chip off", has("shell trigger signpost meeting off"))
+check("meeting off: chip off", has("shell unset signpost.meetingChip"))
 update(state(nil))
 check("meeting off: notices back", #shown() == shownBefore + 1)
 -- Closing the call's window ends meeting mode without moving anything.
@@ -259,7 +259,7 @@ check("meeting: closing the call ends it, nothing sent back", moves2 == moves)
 local function chipSent(): string?
     local last = nil
     for _, c in calls do
-        local chip = string.match(c, "^shell trigger signpost meeting (%{.*)$")
+        local chip = string.match(c, "^shell set signpost%.meetingChip (%{.*)$")
         if chip then last = chip end
     end
     return last
@@ -538,7 +538,7 @@ local saved = stored
 reset(saved)
 fresh()({ settings = settings })
 runTimers()
-check("reload: chip back", has("shell trigger signpost meeting {") and not has("shell trigger signpost meeting off"))
+check("reload: chip back", has("shell set signpost.meetingChip {") and not has("shell unset signpost.meetingChip"))
 commands["Signpost: Meeting Mode"](back)
 check("reload: call sent back", has("window move-to-workspace z1 5"))
 check("reload: meeting cleared", stored["signpost.meeting"] == nil)
@@ -546,16 +546,16 @@ check("reload: meeting cleared", stored["signpost.meeting"] == nil)
 reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
 fresh()({ settings = settings })
 runTimers({ windows = { { id = "a1" } } })
-check("reload, call closed: chip off", has("shell trigger signpost meeting off") and not has("shell trigger signpost meeting {"))
+check("reload, call closed: chip off", has("shell unset signpost.meetingChip") and not has("shell set signpost.meetingChip {"))
 check("reload, call closed: meeting dropped", stored["signpost.meeting"] == nil)
 reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
 fresh()({ settings = settings })
 runTimers({ windows = { { id = "z1" } } })
-check("reload, call open: chip back", has("shell trigger signpost meeting {") and not has("shell trigger signpost meeting off"))
+check("reload, call open: chip back", has("shell set signpost.meetingChip {") and not has("shell unset signpost.meetingChip"))
 reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
 fresh()({ settings = settings, meetingMode = false })
 runTimers()
-check("meeting mode off: saved meeting dropped", stored["signpost.meeting"] == nil and has("shell trigger signpost meeting off"))
+check("meeting mode off: saved meeting dropped", stored["signpost.meeting"] == nil and has("shell unset signpost.meetingChip"))
 
 -- Bring keeps the window when there is no focused workspace for a moment.
 reset()
@@ -612,7 +612,7 @@ local withCall = state("force-float")
 table.insert(withCall.windows, { id = "z1", bundleId = "us.zoom.xos", workspace = "1" })
 handlers["window.update_state"](withCall)
 check("reload, before restore: notices paused", #shown() == quiet, #shown())
-check("reload, before restore: chip back", has("shell trigger signpost meeting {}"))
+check("reload, before restore: chip back", has("shell set signpost.meetingChip {}"))
 commands["Signpost: Meeting Mode"](back)
 check("reload, before restore: toggle ends it and sends the call back", has("window move-to-workspace z1 5")
     and stored["signpost.meeting"] == nil, stored["signpost.meeting"])
@@ -633,7 +633,7 @@ noWs5.workspaces = { { id = "ws1", name = "1", focused = true } }
 commands["Signpost: Meeting Mode"](noWs5)
 check("from gone: nothing moved", not has("window move-to-workspace z1 5"))
 check("from gone: logged", has("log signpost: meeting mode: workspace 5 is gone"))
-check("from gone: meeting off", stored["signpost.meeting"] == nil and has("shell trigger signpost meeting off"))
+check("from gone: meeting off", stored["signpost.meeting"] == nil and has("shell unset signpost.meetingChip"))
 reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
 fresh()({ settings = settings })
 runTimers({ windows = { { id = "z1", workspace = "1" } }, workspaces = { { name = "1" } } })
@@ -650,10 +650,10 @@ local swapped = { id = "z1", bundleId = "us.zoom.xos", windowId = "f1",
         { id = "f1", app = "Code", workspace = "1" } },
     workspaces = call.workspaces, monitors = call.monitors }
 local offsBefore = 0
-for _, c in calls do if c == "shell trigger signpost meeting off" then offsBefore += 1 end end
+for _, c in calls do if c == "shell unset signpost.meetingChip" then offsBefore += 1 end end
 local function offsNow(): number
     local n = 0
-    for _, c in calls do if c == "shell trigger signpost meeting off" then n += 1 end end
+    for _, c in calls do if c == "shell unset signpost.meetingChip" then n += 1 end end
     return n
 end
 handlers["window.close"](swapped)

@@ -217,6 +217,20 @@ check("meeting off: chip gone, notice back up", key(tree, "meeting") == nil and 
 root.trigger(c, { name = "meeting", value = "{bad" })
 check("meeting: bad JSON logged", #omniwm.logs == 1)
 
+-- The chip as the config half sends it now: the shell value signpost.meetingChip, which
+-- needs no trigger and is there when the island comes back from a reload.
+fresh()
+c = context("1")
+c.data.vars["signpost.meetingChip"] = '{"app":"zoom.us","bundle":"us.zoom.xos"}'
+check("meeting value: chip shows", key(root.render(c), "meeting") ~= nil)
+c.data.vars["signpost.meetingChip"] = nil
+check("meeting value unset: chip gone", key(root.render(c), "meeting") == nil)
+c.data.vars["signpost.meetingChip"] = "{bad"
+local logsBefore = #omniwm.logs
+root.render(c)
+root.render(c)
+check("meeting value: bad JSON logged once", #omniwm.logs == logsBefore + 1)
+
 -- The column map: shows on the focused display when the focused column changes, even though
 -- the island holds no keyboard focus (island.focused is false then).
 fresh()

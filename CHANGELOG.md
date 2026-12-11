@@ -4,6 +4,7 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+- The meeting chip no longer fails to switch with "shell trigger: the widget has no available trigger" when the island reloads at the same moment as `init.luau`. The chip now travels as the shell value `signpost.meetingChip`, which the island picks up when it comes back.
 - The cheat sheet knows OmniWM's new align-column shortcuts (left, center, right), which replace Center column after OmniWM 0.9, and runs them when clicked. It also names the Community shortcut.
 - Island components can stay hidden until you hover the notch: `setup{ componentsOnHover = true }`. The strip slides down while the pointer is there, resting on a component opens it, and both slide back up when you move away.
 - An experimental Pomodoro component, `signpost-pomodoro`: focus and break sessions in the island, with a notice when each one ends. The installer skips it unless you run it with `SIGNPOST_POMODORO=1`.

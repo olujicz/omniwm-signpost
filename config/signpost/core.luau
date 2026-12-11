@@ -169,6 +169,18 @@ function core.make(wm: any): (options: any?) -> ()
         local bringKey = free["signpost.bring"]
         local bringBinding: string? = if opts.bringHere and bringKey then shown(bringKey.binding) else nil
 
+        -- The meeting chip goes to the widget as the shell value signpost.meetingChip ("off"
+        -- unsets it), not a trigger: a value needs no widget to take it, so it is not refused
+        -- while the island reloads (a style switch reloading with init.luau), and the widget
+        -- finds it when it comes back.
+        local function meetingChip(value: string)
+            if value == "off" then
+                wm.dispatch("shell", "unset", "signpost.meetingChip")
+            else
+                wm.dispatch("shell", "set", "signpost.meetingChip", value)
+            end
+        end
+
         -- Meeting state. The saved meeting comes back in the first callback that asks (a toggle
         -- or a notice right after a reload must see it), with its chip; `present` is a window id
         -- to count as open (window.close reads the windows without the one that closed).
@@ -177,7 +189,7 @@ function core.make(wm: any): (options: any?) -> ()
             meetingLoaded = true
             if not opts.meetingMode then
                 wm.store.set(MEETING_KEY, nil)
-                wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
+                meetingChip("off")
                 return
             end
             local raw = wm.store.get(MEETING_KEY)
@@ -194,16 +206,16 @@ function core.make(wm: any): (options: any?) -> ()
                     wm.log("signpost: meeting mode: " .. saved.gone)
                     wm.store.set(MEETING_KEY, { id = saved.id, bundle = saved.bundle, chip = saved.chip })
                 end
-                wm.dispatch("shell", "trigger", WIDGET, "meeting", saved.chip)
+                meetingChip(saved.chip)
             else
                 wm.store.set(MEETING_KEY, nil)
-                wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
+                meetingChip("off")
             end
         end
         local function endMeeting()
             inMeeting = nil
             wm.store.set(MEETING_KEY, nil)
-            wm.dispatch("shell", "trigger", WIDGET, "meeting", "off")
+            meetingChip("off")
         end
         -- Meeting mode on window `w`: remembered across reloads, and its chip shown where the
         -- call is (here if it was moved, else its own display).
@@ -213,7 +225,7 @@ function core.make(wm: any): (options: any?) -> ()
                 then notices.currentDisplay(ctx) else notices.displayId(w.monitor)
             local chip = meeting.chip(w, display)
             wm.store.set(MEETING_KEY, { id = w.id, from = from, bundle = w.bundleId, chip = chip })
-            wm.dispatch("shell", "trigger", WIDGET, "meeting", chip)
+            meetingChip(chip)
         end
         -- The call's window closed. Zoom and Teams swap the pre-join window for the meeting's:
         -- carry on with the app's next call window, brought here if it opened elsewhere. Without
@@ -257,7 +269,7 @@ function core.make(wm: any): (options: any?) -> ()
             local saved = wm.store.get(MEETING_KEY)
             if type(saved) == "table" and saved.chip == chip then return end
             wm.store.set(MEETING_KEY, { id = m.id, from = m.from, bundle = m.bundle, chip = chip })
-            wm.dispatch("shell", "trigger", WIDGET, "meeting", chip)
+            meetingChip(chip)
         end
         if opts.meetingMode then
             for _, event in core.MEETING_FOLLOW do
