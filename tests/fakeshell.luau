@@ -111,24 +111,42 @@ local function decode(text: string): any
 end
 fake.json = { decode = decode }
 
--- A fresh omniwm: `timers` waiting (fire them with fire()), `logs`, `ran` commands, `opened` URLs, `invoked`
--- init.luau commands, and the store.
+-- A fresh omniwm: `timers` waiting, `logs`, `ran` commands, `opened` URLs, `invoked` init.luau
+-- commands, and the store. Timers run by the fake clock `now`: advance(seconds) runs those due
+-- by then, soonest first (also ones they start); fire() runs every one waiting now, soonest first.
 -- `refuseTimers = true` makes omniwm.after refuse, as OmniShell does past 32 pending timers.
 function fake.omniwm()
-    local o = { timers = {}, logs = {}, ran = {}, stored = {}, refuseTimers = false }
+    local o = { timers = {}, logs = {}, ran = {}, stored = {}, refuseTimers = false, now = 0 }
+    local made = 0
     function o.after(seconds: number, fn)
         if o.refuseTimers then return nil, "too many timers" end
-        local timer = { fn = fn, cancelled = false, seconds = seconds }
+        made += 1
+        local timer = { fn = fn, cancelled = false, seconds = seconds, due = o.now + seconds, n = made }
         function timer.cancel(self) self.cancelled = true end
         table.insert(o.timers, timer)
         return timer
     end
+    local function soonest(a, b) return if a.due ~= b.due then a.due < b.due else a.n < b.n end
     function o.fire()
         local waiting = o.timers
         o.timers = {}
+        table.sort(waiting, soonest)
         for _, t in waiting do
+            if t.due > o.now then o.now = t.due end
             if not t.cancelled then t.fn() end
         end
+    end
+    function o.advance(seconds: number)
+        local stop = o.now + seconds
+        while true do
+            table.sort(o.timers, soonest)
+            local t = o.timers[1]
+            if t == nil or t.due > stop then break end
+            table.remove(o.timers, 1)
+            o.now = t.due
+            if not t.cancelled then t.fn() end
+        end
+        o.now = stop
     end
     function o.log(text: string) table.insert(o.logs, text) end
     function o.run(command: string) table.insert(o.ran, command) end

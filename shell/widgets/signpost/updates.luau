@@ -8,6 +8,7 @@
 -- Pure helpers on the module; `updates.checker(deps, present)` keeps what was shown.
 
 local message = require("./message")
+local context = require("./context")
 local VERSION = require("./version")
 
 local updates = {}
@@ -107,7 +108,7 @@ function updates.checker(deps, present)
     local function later(ctx, kind: string, notice, due: () -> boolean, done: (boolean) -> ())
         local island = ctx.data.island
         if not island then return end
-        local key = kind .. "@" .. tostring(island.display)
+        local key = kind .. "@" .. context.displayKey(ctx)
         if s.pending[key] then return end
         s.pending[key] = true
         local timer = omniwm.after(1, function()

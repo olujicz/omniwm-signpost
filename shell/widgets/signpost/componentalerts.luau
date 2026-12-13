@@ -7,6 +7,7 @@
 --   deps = { omniwm }; present(ctx, notice) = noticelayer.present
 
 local message = require("./message")
+local context = require("./context")
 
 local KEY = "componentAlerts"
 local SECONDS = 8
@@ -14,7 +15,7 @@ local SECONDS = 8
 return function(deps, present)
     local omniwm = deps.omniwm
     local seen = nil -- component id -> the alert id last shown; from the store on first use
-    local asked = {} -- "<component>@<display>" -> the alert id this display was asked to show
+    local asked = {} -- "<component>@<display>" -> the alert id this display is trying to show
     local alerts = {}
 
     local function activityOf(id: string): any
@@ -26,7 +27,9 @@ return function(deps, present)
     end
 
     -- Called on every render with the shown components (components.mounts). Not from inside
-    -- render: each display tries once a moment later, and only the focused one takes it.
+    -- render: each display tries a moment later, and only the focused one takes it. A display
+    -- that couldn't show it (not focused, or hidden by a fullscreen app) tries again on its
+    -- next render, until one has shown it.
     function alerts.render(ctx, list)
         local island = ctx.data.island
         if not island then return end
@@ -40,7 +43,7 @@ return function(deps, present)
                 local stored = omniwm.store.get(KEY)
                 seen = if type(stored) == "table" then table.clone(stored) else {}
             end
-            local key = m.id .. "@" .. tostring(island.display)
+            local key = m.id .. "@" .. context.displayKey(ctx)
             if seen[m.id] == alertId or asked[key] == alertId then continue end
             local notice, err = message.check({
                 title = if type(alert.title) == "string" and alert.title ~= "" then alert.title else m.title,
@@ -59,6 +62,8 @@ return function(deps, present)
                 if now ~= nil and now.visible ~= false and present(ctx, notice) then
                     seen[id] = alertId
                     omniwm.store.set(KEY, seen)
+                elseif asked[key] == alertId then
+                    asked[key] = nil
                 end
             end)
             if not timer then asked[key] = nil end

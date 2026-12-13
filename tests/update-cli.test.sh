@@ -142,13 +142,32 @@ up || :
 check "owner gone: installs" 'grep -q "9.9.10" "$tmp/cfg/signpost/version.luau"'
 check "owner gone: lock released" '[ ! -d "$tmp/cfg/.signpost-update.lock" ]'
 rm -f "$tmp/notices"
+# Another run taking over a lock: refused, and both locks left to it.
+mkdir "$tmp/cfg/.signpost-update.lock" "$tmp/cfg/.signpost-update.lock.takeover"
+echo "$dead" > "$tmp/cfg/.signpost-update.lock/pid"
+release 9.9.12
+if up; then echo "FAIL update during a takeover accepted"; fail=1; fi
+check "takeover running: refused" 'grep -q "another update is running" "$tmp/out"'
+check "takeover running: lock kept" '[ "$(cat "$tmp/cfg/.signpost-update.lock/pid")" = "$dead" ]'
+# A takeover left by a run that died goes after a minute.
+touch -t 202001010000 "$tmp/cfg/.signpost-update.lock.takeover"
+up || :
+check "takeover left behind: installs" 'grep -q "9.9.12" "$tmp/cfg/signpost/version.luau"'
+check "takeover left behind: both released" '[ ! -d "$tmp/cfg/.signpost-update.lock" ] && [ ! -d "$tmp/cfg/.signpost-update.lock.takeover" ]'
+# A lock over an hour old is taken over even when its pid is alive (a pid used again).
+mkdir "$tmp/cfg/.signpost-update.lock"; echo $$ > "$tmp/cfg/.signpost-update.lock/pid"
+touch -t 202001010000 "$tmp/cfg/.signpost-update.lock"
+release 9.9.13
+up || :
+check "old lock, pid alive: installs" 'grep -q "9.9.13" "$tmp/cfg/signpost/version.luau"'
+rm -f "$tmp/notices"
 
 # An install that fails, in the background: a red notice that says where the log is.
 printf '#!/bin/sh\nexit 1\n' > "$tmp/origin/install.sh"
-release 9.9.11
+release 9.9.14
 if SIGNPOST_UPDATE_LOG="$HOME/.signpost-update.log" up; then echo "FAIL broken install accepted"; fail=1; fi
 check "failed: red notice with the log" 'grep -q "update failed" "$tmp/notices" && grep -q "red" "$tmp/notices" && grep -q "Log: ~/.signpost-update.log" "$tmp/notices"'
-check "failed: old install kept" 'grep -q "9.9.10" "$tmp/cfg/signpost/version.luau"'
+check "failed: old install kept" 'grep -q "9.9.13" "$tmp/cfg/signpost/version.luau"'
 
 # A linked install follows its checkout: nothing fetched.
 SIGNPOST_BIN_DIR="$tmp/bin" "$tmp/src/install.sh" --link "$tmp/cfg" >/dev/null

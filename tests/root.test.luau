@@ -372,6 +372,7 @@ for _, d in { focused, other } do
     d.data.catalog = { { widget = "timer", views = { "compact", "expanded" } }, { widget = "world-clock", views = { "compact" } } }
 end
 other.data.island.display = "LG"
+other.data.bar.monitorId = "display:2"
 root.render(focused); root.render(other)
 check("alert: nothing without one", #omniwm.timers == 0)
 omniwm.activities.timer = { priority = 80, alert = { id = "3", title = "Focus done", text = "Time for a break", symbol = "cup.and.saucer.fill" } }
@@ -405,6 +406,37 @@ root.render(focused)
 check("alert: a bad one is logged, once", #omniwm.logs == 1 and #omniwm.timers == before, table.concat(omniwm.logs, " | "))
 root.render(focused)
 check("alert: bad one not retried", #omniwm.logs == 1)
+
+-- An alert while the focused display is hidden (a fullscreen app): shown once it can be seen.
+fresh()
+local hidden = context("1")
+hidden.data.components = { { id = "timer", widget = "timer", title = "Timer" } }
+hidden.data.catalog = { { widget = "timer", views = { "compact" } } }
+hidden.data.island.visible = false
+omniwm.activities.timer = { alert = { id = "7", title = "Done" } }
+root.render(hidden)
+omniwm.fire()
+check("alert: not while hidden", hidden.state.notice == nil and omniwm.stored.componentAlerts == nil)
+hidden.data.island.visible = true
+root.render(hidden)
+omniwm.advance(0.4)
+check("alert: not before half a second", hidden.state.notice == nil)
+omniwm.advance(0.1)
+check("alert: shown once the display can be seen", hidden.state.notice ~= nil and hidden.state.notice.title == "Done")
+
+-- Two monitors of the same model share a name: each is its own display.
+fresh()
+local twinA, twinB = context("2"), context("1")
+twinA.data.bar.monitorId = "display:2"
+for _, d in { twinA, twinB } do
+    d.data.components = { { id = "timer", widget = "timer", title = "Timer" } }
+    d.data.catalog = { { widget = "timer", views = { "compact" } } }
+end
+omniwm.activities.timer = { alert = { id = "8", title = "Done" } }
+root.render(twinA); root.render(twinB)
+check("alert: twins asked apart", #omniwm.timers == 2)
+omniwm.fire()
+check("alert: on the focused twin", twinB.state.notice ~= nil and twinA.state.notice == nil)
 
 -- Look and style triggers: saved, and read from the store only once.
 fresh()

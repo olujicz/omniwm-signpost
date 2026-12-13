@@ -4,6 +4,8 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+- An island component's alert is no longer lost when the focused display is hidden by a fullscreen app: it shows once the display can be seen. Two monitors of the same model no longer share one alert or update notice.
+- Two updates started at the same moment can no longer both take over a lock left behind and install at once, and a lock left by a run that died no longer blocks updates for good when its process number is used again.
 - The meeting chip no longer fails to switch with "shell trigger: the widget has no available trigger" when the island reloads at the same moment as `init.luau`. The chip now travels as the shell value `signpost.meetingChip`, which the island picks up when it comes back.
 - The cheat sheet knows OmniWM's new align-column shortcuts (left, center, right), which replace Center column after OmniWM 0.9, and runs them when clicked. It also names the Community shortcut.
 - Island components can stay hidden until you hover the notch: `setup{ componentsOnHover = true }`. The strip slides down while the pointer is there, resting on a component opens it, and both slide back up when you move away.

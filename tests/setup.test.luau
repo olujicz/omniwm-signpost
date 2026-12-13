@@ -11,15 +11,24 @@ end
 local calls: { any }
 local stored: { [string]: any }
 local timers: { () -> () }
+local timerWaits: { number } -- each timer's first wait, in seconds (timers' order)
+local newest: any -- the timer added last
 local launches: { any } -- Spotlight queries
 local glassReads: { any } -- reads of macOS's glass setting
 local checks: { any } -- signpost-update --check (updatecheck.luau)
 
 local function reset(saved: { [string]: any }?)
-    calls, timers, launches, glassReads, checks = {}, {}, {}, {}, {}
+    calls, timers, timerWaits, launches, glassReads, checks = {}, {}, {}, {}, {}, {}
     stored = saved or {}
 end
 reset()
+
+-- OmniWM's dispatch and store work only in callbacks, not while init.luau loads: the fake
+-- refuses them during setup() as well, so a call made too early fails here too.
+local loading = false
+local function loaded(what: string)
+    if loading then error(what .. " used while init.luau loads; only callbacks may use it", 2) end
+end
 
 local handlers: { [string]: any } = {}
 local fake = {
@@ -29,8 +38,16 @@ local fake = {
     end,
     command = function(name: string) table.insert(calls, "command " .. name) end,
     keymap = { set = function(chord: string) table.insert(calls, "key " .. chord) end },
-    dispatch = function(...) table.insert(calls, table.concat({ ... }, " ")) end,
-    timer = function(_opts, fn) table.insert(timers, fn) end,
+    dispatch = function(...) loaded("dispatch"); table.insert(calls, table.concat({ ... }, " ")) end,
+    timer = function(opts, fn)
+        -- Kept in the order they would fire: sooner first; repeating ones after their first wait.
+        local wait = (opts and (opts.afterSeconds or opts.everySeconds)) or 0
+        local at = #timers + 1
+        while at > 1 and timerWaits[at - 1] > wait do at -= 1 end
+        table.insert(timers, at, fn)
+        table.insert(timerWaits, at, wait)
+        newest = fn
+    end,
     launch = function(argv, fn)
         local list = if argv[1] == "/usr/bin/defaults" then glassReads
             elseif string.find(argv[3] or "", "--check", 1, true) then checks else launches
@@ -38,8 +55,8 @@ local fake = {
     end,
     log = function(...) table.insert(calls, "log " .. table.concat({ ... }, " ")) end,
     store = {
-        get = function(k: string) return stored[k] end,
-        set = function(k: string, v: any) stored[k] = v end,
+        get = function(k: string) loaded("store"); return stored[k] end,
+        set = function(k: string, v: any) loaded("store"); stored[k] = v end,
     },
 }
 
@@ -60,7 +77,13 @@ local settings = { general = { hyperKeyModifiers = "Control+Option+Command" }, h
 -- Each test gets a fresh copy of the module (setup refuses a second call per module).
 local core = require("../config/signpost/core")
 local function fresh()
-    return core.make(fake)
+    local setup = core.make(fake)
+    return function(...)
+        loading = true
+        local ok, err = pcall(setup, ...)
+        loading = false
+        if not ok then error(err, 0) end
+    end
 end
 
 local setup = fresh()
@@ -674,7 +697,7 @@ offsBefore = offsNow()
 handlers["window.close"](homeLeft)
 check("swap pending: not ended yet", stored["signpost.meeting"] ~= nil and offsNow() == offsBefore)
 check("swap pending: a grace timer", #timers == timersBefore + 1, #timers - timersBefore)
-timers[#timers](swapped)
+newest(swapped)
 check("swap late: carried on", stored["signpost.meeting"] ~= nil and stored["signpost.meeting"].id == "z2")
 -- Only the home window is left after the wait: the call ended.
 reset()
@@ -683,7 +706,7 @@ runTimers()
 commands["Signpost: Meeting Mode"](call)
 offsBefore = offsNow()
 handlers["window.close"](homeLeft)
-timers[#timers](homeLeft)
+newest(homeLeft)
 check("hung up: meeting off, home window left alone", stored["signpost.meeting"] == nil
     and offsNow() == offsBefore + 1 and not has("window summon-right h1"))
 -- Toggled off during the wait: the timer does nothing.
@@ -694,7 +717,7 @@ commands["Signpost: Meeting Mode"](call)
 handlers["window.close"](homeLeft)
 commands["Signpost: Meeting Mode"](back)
 local afterOff = #calls
-timers[#timers](swapped)
+newest(swapped)
 check("toggled off during the wait: timer does nothing", #calls == afterOff and stored["signpost.meeting"] == nil, #calls - afterOff)
 
 -- A partial Spotlight index doesn't hide installed apps: what mdfind misses gets a look in the

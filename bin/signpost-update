@@ -75,19 +75,28 @@ main() {
     export GIT_TERMINAL_PROMPT GIT_SSH_COMMAND GIT_HTTP_LOW_SPEED_LIMIT GIT_HTTP_LOW_SPEED_TIME
 
     # One update at a time (the palette and the bar button can both start one). The lock holds
-    # its owner's pid: a lock whose owner is gone is taken over, and only its owner removes it.
-    # A lock without a pid (one being made, or an older version's) goes after 10 minutes.
+    # its owner's pid, and only its owner removes it. A lock left behind is taken over: its
+    # owner is gone, it has no pid after 10 minutes (one being made, or an older version's), or
+    # it is over an hour old (no update takes that long; the pid may be another program's now).
+    # Taking over happens under a second lock, so two runs can't both clear it and both go on.
     if [ "$check" = 0 ]; then
         lock="$dir/.signpost-update.lock"
-        if [ -d "$lock" ]; then
+        if ! mkdir "$lock" 2>/dev/null; then
+            takeover="$lock.takeover"
+            # One that died while taking over: gone after a minute.
+            find "$takeover" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null || :
+            mkdir "$takeover" 2>/dev/null || stop "Signpost is already updating" "another update is running" clock
             owner=$(cat "$lock/pid" 2>/dev/null || :)
-            if [ -n "$owner" ]; then
-                kill -0 "$owner" 2>/dev/null || rm -rf "$lock"
-            else
-                find "$lock" -maxdepth 0 -mmin +10 -exec rm -rf {} \; 2>/dev/null || :
+            left=0
+            if [ -n "$(find "$lock" -maxdepth 0 -mmin +60 2>/dev/null)" ]; then left=1
+            elif [ -n "$owner" ]; then kill -0 "$owner" 2>/dev/null || left=1
+            elif [ -n "$(find "$lock" -maxdepth 0 -mmin +10 2>/dev/null)" ]; then left=1
             fi
+            got=1
+            if [ "$left" = 1 ]; then rm -rf "$lock"; mkdir "$lock" 2>/dev/null && got=0; fi
+            rmdir "$takeover" 2>/dev/null || :
+            [ "$got" = 0 ] || stop "Signpost is already updating" "another update is running" clock
         fi
-        mkdir "$lock" 2>/dev/null || stop "Signpost is already updating" "another update is running" clock
         echo $$ > "$lock/pid"
         trap '[ "$(cat "$lock/pid" 2>/dev/null)" != $$ ] || rm -rf "$lock"; [ -z "${stage:-}" ] || rm -rf "$stage"' EXIT
         trap 'exit 1' HUP INT TERM
