@@ -187,17 +187,21 @@ Create shell/shell.luau:
       profile = "default",
       profiles = {
           default = {
-              island = { root = "signpost", displays = "all", width = 8192, height = 8192, fullscreen = "hide" },
+              island = { root = "signpost", displays = "all", sizing = "display", fullscreen = "hide" },
           },
       },
   }
+
+On OmniWM 0.9.0, use width = 8192, height = 8192 in place of sizing = "display".
 MSG
 elif ! grep -v '^[[:space:]]*--' "$dir/shell/shell.luau" | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; then
     cat <<'MSG'
 
 In shell/shell.luau, set your profile's island (this replaces the island you have now;
 keep only one `island =` in the profile):
-  island = { root = "signpost", displays = "all", width = 8192, height = 8192, fullscreen = "hide" },
+  island = { root = "signpost", displays = "all", sizing = "display", fullscreen = "hide" },
+
+On OmniWM 0.9.0, use width = 8192, height = 8192 in place of sizing = "display".
 MSG
 fi
 echo

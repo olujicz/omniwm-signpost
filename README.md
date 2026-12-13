@@ -77,10 +77,10 @@ Every feature can be turned off. See [Configuration](docs/configuration.md).
 3. Point your shell profile's island at Signpost in `shell/shell.luau`:
 
    ```lua
-   island = { root = "signpost", displays = "all", width = 8192, height = 8192, fullscreen = "hide" },
+   island = { root = "signpost", displays = "all", sizing = "display", fullscreen = "hide" },
    ```
 
-   OmniWM has one island root per profile, so this replaces the island you have now. If your profile already has an `island = { ... }` entry, change that one instead of adding a second. If you don't have a `shell/shell.luau` yet, the installer prints a complete one to start from.
+   OmniWM has one island root per profile, so edit your existing `island = { ... }` entry if you have one. Replace Signpost's old `width` and `height` entries with `sizing = "display"` on OmniWM 0.9.5 or later. On OmniWM 0.9.0, use `width = 8192, height = 8192` in place of `sizing = "display"`. If you don't have a `shell/shell.luau` yet, the installer prints a complete one to start from.
 
 4. OmniWM reloads on its own when config files change. Press Hyper+/ to check: the cheat sheet should open. If nothing shows, restart OmniWM, then see [Troubleshooting](docs/troubleshooting.md).
 
