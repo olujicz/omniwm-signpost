@@ -7,7 +7,6 @@
 --   deps = { omniwm }; present(ctx, notice) = noticelayer.present
 
 local message = require("./message")
-local components = require("./components")
 
 local KEY = "componentAlerts"
 local SECONDS = 8
@@ -34,8 +33,6 @@ return function(deps, present)
         for _, m in list do
             local activity = activityOf(m.id)
             if not activity or type(activity.alert) ~= "table" then continue end
-            -- Skip the small toast when Signpost is already showing the component's full-screen overlay.
-            if m.overlay and components.wantsOverlay(activity) then continue end
             local alert = activity.alert
             if type(alert.id) ~= "string" and type(alert.id) ~= "number" then continue end
             local alertId = tostring(alert.id)

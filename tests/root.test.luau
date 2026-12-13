@@ -287,45 +287,24 @@ check("components: press elsewhere closes", c.state.component == nil)
 check("components: shown at once without hover mode", key(root.render(c), "zone") == nil
     and fake.find(root.render(c), function(n) return n.kind == "component" end) ~= nil)
 
--- Pomodoro opens in a pure black notch with concave ears and top-anchored spring animations.
+-- In hover mode the panel wrapper stays mounted when hidden, so its `exit` can play.
 fresh()
-local pcDark = context("1")
-pcDark.data.components = { { id = "pomodoro", widget = "signpost-pomodoro" } }
-pcDark.data.catalog = { { widget = "signpost-pomodoro", views = { "compact", "expanded" } } }
-local pomoChipDark = fake.find(root.render(pcDark), function(n) return n.kind == "component" and n.id == "pomodoro" end)
-pomoChipDark.onClick(pcDark)
-local pomoTree = root.render(pcDark)
-local pomoPanel = fake.find(pomoTree, function(n) return n.onOutsidePress ~= nil end)
-local pomoBody = key(pomoPanel, "notchBody-pomodoro")
-local pomoShape = key(pomoPanel, "shape")
-check("components: pomodoro uses pure black notch anchored to top with exit on direct panel child",
-    pomoPanel ~= nil and pomoPanel.dy == 0 and pomoBody ~= nil and pomoBody.fill == "#000000" and pomoBody.material == nil
-    and pomoShape ~= nil and pomoShape.mask == true
-    and pomoPanel.appear and pomoPanel.appear.anchor and pomoPanel.appear.anchor.y == 0
-    and pomoPanel.exit and pomoPanel.exit.anchor and pomoPanel.exit.anchor.y == 0
-    and type(pomoPanel.exit.animate) == "table" and type(pomoPanel.exit.animate.duration) == "number",
-    pomoPanel and pomoPanel.key)
--- In hover mode with Pomodoro alone, the unified notch replaces the separate strip pill,
--- and the panel wrapper stays mounted when hidden so `exit` can play.
-pcDark.data.vars["signpost.components"] = "hover"
-pcDark.state.revealed = true
-local hoverNotchTree = root.render(pcDark)
-check("components: hover mode single pomodoro hides separate strip",
-    key(hoverNotchTree, "middle") == nil and key(hoverNotchTree, "left") == nil
-    and key(hoverNotchTree, "panel")[1].key == "notch-pomodoro")
-pcDark.state.revealed = nil
-local hiddenNotchTree = root.render(pcDark)
+local hc = context("1")
+hc.data.components = { { id = "tokyo", widget = "world-clock" } }
+hc.data.catalog = { { widget = "world-clock", views = { "compact", "expanded" } } }
+hc.data.vars["signpost.components"] = "hover"
+local hiddenTree = root.render(hc)
 check("components: hidden hover keeps empty panel wrapper mounted for exit animation",
-    key(hiddenNotchTree, "panel") ~= nil and #key(hiddenNotchTree, "panel") == 0)
+    key(hiddenTree, "panel") ~= nil and #key(hiddenTree, "panel") == 0)
 
 -- Hide until hover: only a clear zone over the notch until the pointer reaches it.
 fresh()
 c = context("1")
 c.data.vars["signpost.components"] = "hover"
 c.data.island.notch = { x = 860, w = 200, h = 32 }
-c.data.components = { { id = "tokyo", widget = "world-clock" }, { id = "pomo", widget = "pomodoro" } }
+c.data.components = { { id = "tokyo", widget = "world-clock" }, { id = "timer", widget = "timer" } }
 c.data.catalog = { { widget = "world-clock", views = { "compact", "expanded" } },
-    { widget = "pomodoro", views = { "compact", "expanded" } } }
+    { widget = "timer", views = { "compact", "expanded" } } }
 local function chips(t) return fake.find(t, function(n) return n.kind == "component" end) end
 local function panelOf(t) return fake.find(t, function(n) return n.onOutsidePress ~= nil end) end
 tree = root.render(c)
@@ -344,14 +323,14 @@ check("hover: zone on top", layerKids[#layerKids].key == "hoverZone" or (layerKi
 local leftRow = key(tree, "componentsleft")
 check("hover: strip slides down", leftRow.appear.dy == -32 and leftRow.exit.dy == -32 and leftRow.onHover ~= nil)
 check("hover: the first panel opens with it", panelOf(tree) ~= nil and panelOf(tree).id == "tokyo")
-local pomoChip = fake.find(tree, function(n) return n.kind == "component" and n.id == "pomo" end)
+local timerChip = fake.find(tree, function(n) return n.kind == "component" and n.id == "timer" end)
 -- Pointer from the notch onto a chip: the strip takes it before the zone's grace ends.
 key(tree, "componentsright").onHover(c, { phase = "began" })
 zone.onHover(c, { phase = "ended" })
-pomoChip.onHover(c, { phase = "began" })
+timerChip.onHover(c, { phase = "began" })
 tree = root.render(c)
 panel = panelOf(tree)
-check("hover: a chip opens its panel", panel ~= nil and panel.id == "pomo" and panel.onHover ~= nil)
+check("hover: a chip opens its panel", panel ~= nil and panel.id == "timer" and panel.onHover ~= nil)
 -- Down into the panel, off the strip: still up.
 panel.onHover(c, { phase = "began" })
 key(tree, "componentsright").onHover(c, { phase = "ended" })
@@ -389,13 +368,13 @@ check("hover off: chips, no zone", chips(tree) ~= nil and key(tree, "zone") == n
 fresh()
 local focused, other = context("1"), context("2")
 for _, d in { focused, other } do
-    d.data.components = { { id = "pomo", widget = "pomodoro", title = "Pomodoro" }, { id = "clock", widget = "world-clock" } }
-    d.data.catalog = { { widget = "pomodoro", views = { "compact", "expanded" } }, { widget = "world-clock", views = { "compact" } } }
+    d.data.components = { { id = "timer", widget = "timer", title = "Timer" }, { id = "clock", widget = "world-clock" } }
+    d.data.catalog = { { widget = "timer", views = { "compact", "expanded" } }, { widget = "world-clock", views = { "compact" } } }
 end
 other.data.island.display = "LG"
 root.render(focused); root.render(other)
 check("alert: nothing without one", #omniwm.timers == 0)
-omniwm.activities.pomo = { priority = 80, alert = { id = "3", title = "Focus done", text = "Time for a break", symbol = "cup.and.saucer.fill" } }
+omniwm.activities.timer = { priority = 80, alert = { id = "3", title = "Focus done", text = "Time for a break", symbol = "cup.and.saucer.fill" } }
 root.render(focused); root.render(other)
 check("alert: a moment later, per display", #omniwm.timers == 2 and key(root.render(focused), "notice") == nil)
 root.render(focused)
@@ -404,7 +383,7 @@ omniwm.fire()
 check("alert: notice on the focused display", focused.state.notice ~= nil and focused.state.notice.title == "Focus done"
     and focused.state.notice.text == "Time for a break" and focused.state.notice.symbol == "cup.and.saucer.fill")
 check("alert: not on another", other.state.notice == nil)
-check("alert: saved", omniwm.stored.componentAlerts and omniwm.stored.componentAlerts.pomo == "3")
+check("alert: saved", omniwm.stored.componentAlerts and omniwm.stored.componentAlerts.timer == "3")
 omniwm.fire()
 root.render(focused)
 check("alert: shown once", #omniwm.timers == 0)
@@ -412,51 +391,20 @@ check("alert: shown once", #omniwm.timers == 0)
 local stored = omniwm.stored
 fresh()
 omniwm.stored = stored
-omniwm.activities.pomo = { alert = { id = "3", title = "Focus done" } }
+omniwm.activities.timer = { alert = { id = "3", title = "Focus done" } }
 root.render(focused)
 check("alert: not again after a reload", #omniwm.timers == 0)
-omniwm.activities.pomo = { alert = { id = 4 } }
+omniwm.activities.timer = { alert = { id = 4 } }
 focused.state.notice = nil
 root.render(focused)
 omniwm.fire()
-check("alert: no title, the component's", focused.state.notice ~= nil and focused.state.notice.title == "Pomodoro")
+check("alert: no title, the component's", focused.state.notice ~= nil and focused.state.notice.title == "Timer")
 omniwm.activities.clock = { alert = { id = "x", accent = "plaid" } }
 local before = #omniwm.timers -- the notice's own timer
 root.render(focused)
 check("alert: a bad one is logged, once", #omniwm.logs == 1 and #omniwm.timers == before, table.concat(omniwm.logs, " | "))
 root.render(focused)
 check("alert: bad one not retried", #omniwm.logs == 1)
-
--- Full-screen component takeover: mounts across every display when activity asks for "overlay",
--- keeps the wrapper mounted when inactive (for exit animation), and suppresses duplicate toast notices.
-fresh()
-local ov1, ov2 = context("1"), context("2")
-for _, d in { ov1, ov2 } do
-    d.data.components = { { id = "pomodoro", widget = "signpost-pomodoro", title = "Pomodoro" } }
-    d.data.catalog = { { widget = "signpost-pomodoro", views = { "compact", "expanded", "overlay" } } }
-end
-ov2.data.island.display = "DELL"
-local idleOvTree = root.render(ov1)
-check("takeover: empty wrapper kept mounted while idle",
-    key(idleOvTree, "takeover") ~= nil and #key(idleOvTree, "takeover") == 0)
-omniwm.activities.pomodoro = {
-    priority = 80,
-    views = { "overlay" },
-    alert = { id = "9", title = "Focus done", text = "Start break", symbol = "cup.and.saucer.fill", accent = "green" },
-}
-local activeOv1, activeOv2 = root.render(ov1), root.render(ov2)
-local ovWrap1 = key(activeOv1, "overlay-pomodoro")
-local ovComp1 = key(ovWrap1, "card-pomodoro")
-local ovBlur1 = key(ovWrap1, "blur")
-local ovWrap2 = key(activeOv2, "overlay-pomodoro")
-check("takeover: mounts edge-to-edge blur + overlay component on every display",
-    ovWrap1 ~= nil and ovWrap1.w == 1920 and ovWrap1.h == 1080
-    and ovBlur1 ~= nil and ovBlur1.w == 1920 and ovBlur1.h == 1080 and ovBlur1.blurRadius == 64
-    and ovComp1 ~= nil and ovComp1.view == "overlay"
-    and ovWrap2 ~= nil and key(ovWrap2, "card-pomodoro") ~= nil)
-check("takeover: has timed exit animation on direct child",
-    ovWrap1 ~= nil and ovWrap1.exit ~= nil and type(ovWrap1.exit.animate) == "table" and ovWrap1.exit.animate.duration > 0)
-check("takeover: suppresses duplicate small toast notice", #omniwm.timers == 0)
 
 -- Look and style triggers: saved, and read from the store only once.
 fresh()
