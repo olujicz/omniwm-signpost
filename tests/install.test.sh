@@ -14,7 +14,7 @@ run() { "$here/install.sh" "$@" >"$tmp/out" 2>&1; }
 run "$cfg"
 check "copy: config"  '[ -f "$cfg/signpost/setup.luau" ] && [ ! -L "$cfg/signpost" ]'
 check "copy: widget"  '[ -f "$cfg/shell/widgets/signpost/init.luau" ]'
-check "copy: bar button" '[ -f "$cfg/shell/widgets/signpost-update/button.luau" ]'
+check "copy: no bar widget" '[ ! -e "$cfg/shell/widgets/signpost-update" ]'
 check "copy: cli"     '[ -x "$tmp/bin/signpost-notice" ]'
 check "copy: update cli" '[ -x "$tmp/bin/signpost-update" ] && [ ! -L "$tmp/bin/signpost-update" ]'
 check "copy: source recorded" '[ "$(sed -n 1p "$cfg/.signpost-source")" = "$here" ] && [ "$(sed -n 2p "$cfg/.signpost-source")" = copy ]'
@@ -99,11 +99,31 @@ check ".DS_Store: no backup" '[ ! -d "$cfg/.backups" ]'
 touch "$cfg/signpost/mine.luau"
 run "$cfg"
 check "added file: backed up" 'ls "$cfg"/.backups/*/signpost/mine.luau >/dev/null 2>&1'
-check "complete: version recorded" '[ "$(cat "$cfg/.signpost-installed")" = "$(cat "$here/VERSION")" ]'
+check "no completion record" '[ ! -e "$cfg/.signpost-installed" ]'
 check "complete: bin folder recorded" '[ "$(sed -n 3p "$cfg/.signpost-source")" = "$tmp/bin" ]'
 check "no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
 
-# A copy that fails halfway: the installed copy stays as it was, and isn't marked complete.
+# Up to 0.3.0 there was an update bar widget, a completion record and an update lock and log:
+# all removed, the widget backed up if it was changed, and the bar named.
+rm -rf "$cfg/.backups"
+mkdir -p "$cfg/shell/widgets/signpost-update" "$cfg/.signpost-update.lock"
+echo "-- old" > "$cfg/shell/widgets/signpost-update/init.luau"
+(cd "$cfg/shell/widgets/signpost-update" && find . -type f ! -name .installed | LC_ALL=C sort |
+    while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done) | cksum > "$cfg/shell/widgets/signpost-update/.installed"
+echo 0.3.0 > "$cfg/.signpost-installed"; echo log > "$cfg/.signpost-update.log"
+run "$cfg"
+check "retired widget: removed" '[ ! -e "$cfg/shell/widgets/signpost-update" ]'
+check "retired widget: untouched, no backup" '[ ! -d "$cfg/.backups" ]'
+check "retired widget: says to take it out of the bar" 'grep -q "out of your bar" "$tmp/out"'
+check "retired files: removed" '[ ! -e "$cfg/.signpost-installed" ] && [ ! -e "$cfg/.signpost-update.log" ] && [ ! -e "$cfg/.signpost-update.lock" ]'
+mkdir -p "$cfg/shell/widgets/signpost-update"; echo "-- mine" > "$cfg/shell/widgets/signpost-update/init.luau"
+run "$cfg"
+check "retired widget, changed: backed up" 'grep -q mine "$cfg"/.backups/*/shell/widgets/signpost-update/init.luau'
+run "$cfg"
+check "nothing retired: no note" '! grep -q "out of your bar" "$tmp/out"'
+rm -rf "$cfg/.backups"
+
+# A copy that fails halfway: the installed copy stays as it was.
 co="$tmp/broken checkout"; mkdir "$co"
 (cd "$here" && tar cf - --exclude .git --exclude docs/images .) | (cd "$co" && tar xf -)
 echo 9.9.9 > "$co/VERSION"
@@ -111,7 +131,7 @@ chmod 000 "$co/config/signpost/json.luau"
 if "$co/install.sh" "$cfg" >"$tmp/out" 2>&1; then echo "FAIL unreadable source accepted"; fail=1; fi
 chmod 644 "$co/config/signpost/json.luau"
 check "failed copy: old install intact" '[ -f "$cfg/signpost/setup.luau" ] && [ -f "$cfg/shell/widgets/signpost/init.luau" ]'
-check "failed copy: not marked complete" '[ "$(cat "$cfg/.signpost-installed")" != 9.9.9 ]'
+check "failed copy: version unchanged" '! grep -q 9.9.9 "$cfg/signpost/version.luau"'
 check "failed copy: no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
 
 # OmniWM watches the files it loaded: an update writes them in place, never a new file or folder.

@@ -8,9 +8,17 @@
 local message = require("./message")
 local looks = require("./looks")
 local colors = require("./colors")
-local updates = require("./updates")
 local context = require("./context")
 local placement = require("./placement")
+
+-- Runs init.luau command `name` from a click. OmniWM 0.9 takes such a click only from a bar,
+-- popout or drawer, not from an island, and raises an error: then the click opens the command
+-- palette's commands instead, where the command is.
+local function invoke(omniwm, name: string)
+    if not pcall(omniwm.invokeFlexCommand, name) then
+        omniwm.run("open-command-palette commands")
+    end
+end
 
 local DEFAULT_SYMBOL = "bell.fill"
 local WINDOW_INSET = 28 -- gap between a window notice and the window's edge (top or bottom)
@@ -163,12 +171,12 @@ return function(deps)
                     build(props) } }
         end
         -- A click hides the notice; with a command, it runs that init.luau command first (or
-        -- opens the palette where it is: updates.invoke).
+        -- opens the palette where it is: invoke).
         local command = notice.command
         if command then
             props.cursor = "pointer"
             props.onClick = function(next)
-                updates.invoke(omniwm, command)
+                invoke(omniwm, command)
                 layer.hide(next)
             end
         else

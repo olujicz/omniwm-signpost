@@ -1,9 +1,8 @@
 --!nonstrict
 -- An update, and the version match. The config half checks for updates (updatecheck.luau,
 -- with `signpost-update --check`) and publishes the version to update to in the shell var
--- signpost.updateAvailable; this widget shows a notice once for each such version, and the
--- signpost-update bar widget shows a button. In signpost.install it says whether this install
--- broke off: then a repair notice, once, and the same button. It also warns when the config half (which publishes
+-- signpost.updateAvailable; this widget shows a notice once for each such version, which says
+-- to run signpost-update in a terminal. It also warns when the config half (which publishes
 -- signpost.configVersion) and this widget come from different versions.
 -- The cheat sheet shows either as a tag in its header (`checker.render` returns it).
 -- Pure helpers on the module; `updates.checker(deps, present)` keeps what was shown.
@@ -16,22 +15,8 @@ local updates = {}
 
 updates.VERSION = VERSION
 
--- The init.luau command that runs signpost-update (core.luau registers it, fromWidgets).
-updates.COMMAND = "Signpost: Update"
-
--- Keys in omniwm.store: the update version a notice was shown for, and the version a repair
--- notice was shown for (cleared once a check finds the install whole).
+-- Key in omniwm.store: the update version a notice was shown for.
 local NOTIFIED = "updateNotified"
-local REPAIRED = "repairNotified"
-
--- Runs init.luau command `name` from a click. OmniWM 0.9 takes such a click only from a bar,
--- popout or drawer, not from an island, and raises an error: then the click opens the command
--- palette's commands instead, where the command is.
-function updates.invoke(omniwm, name: string)
-    if not pcall(omniwm.invokeFlexCommand, name) then
-        omniwm.run("open-command-palette commands")
-    end
-end
 
 -- "1.2.3" or "v1.2.3" to { 1, 2, 3 }; anything else (a pre-release, a stray tag) to nil.
 function updates.parse(v: any): { number }?
@@ -58,31 +43,11 @@ function updates.available(vars: any): string?
     return nil
 end
 
--- What the config half's last check said about this install (shell var signpost.install,
--- "broken X" or "complete X"): "broken" when an install of this version broke off and the
--- update would finish it, "complete" when it is whole, nil when unknown or about another
--- version (one from before an update).
-function updates.install(vars: any): string?
-    local v = vars and vars["signpost.install"]
-    if type(v) ~= "string" then return nil end
-    local state, version = string.match(v, "^([a-z]+) ([^ ]+)$")
-    if (state == "broken" or state == "complete") and updates.same(version, VERSION) then return state end
-    return nil
-end
-
 function updates.updateNotice(latest: string): message.Notice
     return (message.check({
         title = "Signpost " .. latest .. " is out",
-        text = "You have " .. VERSION .. " · click, then Signpost: Update",
-        symbol = "arrow.down.circle", accent = "blue", seconds = 15, command = updates.COMMAND,
-    })) :: message.Notice
-end
-
-function updates.repairNotice(): message.Notice
-    return (message.check({
-        title = "Signpost needs a repair",
-        text = "The last install broke off · click, then Signpost: Update",
-        symbol = "wrench.and.screwdriver", accent = "amber", seconds = 15, command = updates.COMMAND,
+        text = "You have " .. VERSION .. " · run signpost-update in a terminal",
+        symbol = "arrow.down.circle", accent = "blue", seconds = 15,
     })) :: message.Notice
 end
 
@@ -95,19 +60,15 @@ function updates.mismatchNotice(configVersion: string): message.Notice
     })) :: message.Notice
 end
 
--- The cheat sheet's header tag, or nil: { text, symbol, help, accent, command? }.
-function updates.tag(configVersion: string?, latest: string?, repair: boolean?): any
+-- The cheat sheet's header tag, or nil: { text, symbol, help, accent }.
+function updates.tag(configVersion: string?, latest: string?): any
     if configVersion and configVersion ~= VERSION then
         return { text = "Reinstall", symbol = "arrow.clockwise.circle", accent = "amber",
             help = "Config " .. configVersion .. ", widget " .. VERSION .. ": run install.sh again" }
     end
     if latest then
         return { text = latest .. " is out", symbol = "arrow.down.circle", accent = "blue",
-            help = "You have " .. VERSION .. ". Click, then choose Signpost: Update", command = updates.COMMAND }
-    end
-    if repair then
-        return { text = "Repair", symbol = "wrench.and.screwdriver", accent = "amber",
-            help = "The last install broke off. Click, then choose Signpost: Update", command = updates.COMMAND }
+            help = "You have " .. VERSION .. ". Run signpost-update in a terminal" }
     end
     return nil
 end
@@ -121,7 +82,6 @@ function updates.checker(deps, present)
         logged = nil, -- the config version a mismatch was logged for
         mismatch = nil, -- the config version a mismatch notice was shown for
         announced = nil, -- the update version already looked at this session
-        repaired = nil, -- true once the repair notice for this broken install was shown
         pending = {}, -- notices waiting for their timer, by kind and display
     }
     local checker = {}
@@ -174,30 +134,6 @@ function updates.checker(deps, present)
             end
         end
 
-        -- A repair: shown once while this version is broken; a check that finds it whole again
-        -- forgets that, so a later break of the same version shows again.
-        local install = updates.install(vars)
-        if install == "complete" then
-            s.repaired = nil
-            if omniwm.store.get(REPAIRED) ~= nil then omniwm.store.set(REPAIRED, nil) end
-        elseif install == "broken" and not s.repaired then
-            if omniwm.store.get(REPAIRED) == VERSION then
-                s.repaired = true
-            else
-                later(ctx, "repair", updates.repairNotice(), function()
-                    return not s.repaired and updates.install(ctx.data.vars) == "broken"
-                end, function(shown)
-                    if shown then
-                        s.repaired = true
-                        omniwm.store.set(REPAIRED, VERSION)
-                    end
-                end, function()
-                    s.repaired = nil
-                    if omniwm.store.get(REPAIRED) == VERSION then omniwm.store.set(REPAIRED, nil) end
-                end)
-            end
-        end
-
         local configVersion = vars["signpost.configVersion"]
         if type(configVersion) ~= "string" or configVersion == "" then configVersion = nil end
         if configVersion and configVersion ~= VERSION and s.mismatch ~= configVersion then
@@ -213,7 +149,7 @@ function updates.checker(deps, present)
                 if s.mismatch == version then s.mismatch = nil end
             end)
         end
-        return updates.tag(configVersion, latest, install == "broken")
+        return updates.tag(configVersion, latest)
     end
 
     return checker

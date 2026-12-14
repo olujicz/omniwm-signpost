@@ -906,6 +906,22 @@ check("toggle: opens the sheet on its display", tg.state.sheet == true and tgAwa
 root.trigger(tg, { name = "toggle", value = "PHL" })
 check("toggle: closes it again", tg.state.sheet == false)
 
+-- A display notice with a command: a click runs it; where OmniWM refuses that from the island,
+-- the palette's commands open instead.
+fresh()
+local cmd = context("1")
+root.trigger(cmd, { name = "show", value = '{"title":"Build failed","command":"Open Build Log"}' })
+local clickable = fake.find(root.render(cmd), function(n) return n.onClick ~= nil and n.cursor == "pointer" end)
+check("command notice: clickable", clickable ~= nil)
+clickable.onClick(cmd)
+check("command notice: click runs it", omniwm.invoked[1] == "Open Build Log", omniwm.invoked[1])
+check("command notice: click hides it", cmd.state.notice == nil)
+omniwm.invokeFlexCommand = function() error("omniwm.invokeFlexCommand requires a mouse click on a bar, popout or drawer") end
+root.trigger(cmd, { name = "show", value = '{"title":"Build failed","command":"Open Build Log"}' })
+clickable = fake.find(root.render(cmd), function(n) return n.onClick ~= nil and n.cursor == "pointer" end)
+clickable.onClick(cmd)
+check("command notice: refused, palette instead", omniwm.ran[#omniwm.ran] == "open-command-palette commands", omniwm.ran[#omniwm.ran])
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

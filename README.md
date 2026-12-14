@@ -94,9 +94,9 @@ If you keep your config in git or yadm, add `.backups/` to your ignore list.
 
 ### Update
 
-Signpost checks once a day whether a new release is out. Releases are the version tags on GitHub; changes pushed between them don't count. When one is, a notice tells you once, and the cheat sheet shows it in its header. With the `signpost-update` widget in your bar, an update button shows there too: one click updates.
+Signpost checks once a day whether a new release is out. Releases are the version tags on GitHub; changes pushed between them don't count. When one is, a notice tells you once, and the cheat sheet shows it in its header.
 
-To update, click the notice and choose "Signpost: Update" in the palette that opens, or run `signpost-update` in a terminal. It installs the newest release from the checkout you installed from, without changing that checkout's branch or your edits in it. A notice tells you when it updated Signpost or couldn't; with nothing new it stays quiet. `signpost-update --check` only says whether there is a new release. A linked install (`--link`) follows its checkout and isn't updated. See [Updates](docs/configuration.md#updates).
+To update, run `signpost-update` in a terminal. It installs the newest release from the checkout you installed from, without changing that checkout's branch or your edits in it. `signpost-update --check` only says whether there is a new release. A linked install (`--link`) is the checkout itself: pull there instead. See [Updates](docs/configuration.md#updates).
 
 Versions restarted at 0.1.0 on 2026-12-08. An install from before (it says 0.1.0 to 0.8.0) won't tell you about the new release on its own: update once by hand.
 

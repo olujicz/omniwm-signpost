@@ -22,7 +22,6 @@
 --                  center, left, right, topLeft, topRight, bottomLeft, bottomRight; x and y nudge in
 --                  points (x right, y down). Defaults: notice top, hud low in the middle (as on
 --                  older macOS), columnMap bottom.
---   (0.2.0's noticeOwnToggles, noticeOpenedElsewhere and noticePosition still work, with a log line.)
 --   columnMap      a column map at the bottom of niri workspaces when the column changes (default true)
 --   keys           { windowState = "I", cheatSheet = "/", bring = "G" }: the keys after Hyper
 --   hyper          modifiers for Hyper (default: settings.general.hyperKeyModifiers)
@@ -34,6 +33,6 @@
 --   componentsOnHover  island components stay hidden until the pointer is on the notch (or the
 --                  top middle of a display without one); they slide back up when it leaves (default false)
 --   updateCheck    once a day, ask the checkout Signpost came from whether a newer version is
---                  out (git fetch); a notice once for each, and the signpost-update bar button (default true)
+--                  out (git ls-remote); a notice once for each, and a tag on the cheat sheet (default true)
 
 return require("./core").make(omniwm)

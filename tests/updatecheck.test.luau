@@ -20,8 +20,6 @@ check("parse: linked", parsed("Signpost 0.6.0 is up to date (linked to /x)\n") =
 check("parse: other", parsed("signpost-update: no upstream") == "false nil" and parsed(nil) == "false nil")
 check("argv: the recorded bin folder first", string.find(updatecheck.ARGV[3], ".signpost-source", 1, true) ~= nil
     and string.find(updatecheck.ARGV[3], "--check", 1, true) ~= nil)
-check("newer", updatecheck.newer("0.10.0", "0.9.9") and not updatecheck.newer("0.6.0", "0.6.0")
-    and not updatecheck.newer(nil, "0.6.0"))
 
 local clock = 1000000
 local calls, timers, launches, stored, logs
@@ -89,58 +87,29 @@ updatecheck.start({
 fire("saved")
 check("updated: var cleared", last() == "shell unset signpost.updateAvailable", last())
 
--- A failure: logged once, then tried again after 1, 2, 4 … hours.
+-- A failure: logged once, nothing kept, tried again at the next hourly tick.
 fresh()
 fire("start")
 launches[1].fn({ status = "exited", code = 1, stdout = "", stderr = "signpost-update: origin has no release\n" })
 check("failure: logged", #logs == 1 and string.find(logs[1], "no release", 1, true) ~= nil, logs[1])
-check("failure: counted", stored["signpost.updateCheck"].failures == 1 and stored["signpost.updateCheck"].at == nil)
+check("failure: nothing kept", stored["signpost.updateCheck"] == nil)
 fire("hourly")
-check("failure: not again at once", #launches == 1, #launches)
-clock += updatecheck.HOUR
-fire("hourly")
-check("failure: again after an hour", #launches == 2, #launches)
+check("failure: again at the next tick", #launches == 2, #launches)
 launches[2].fn({ status = "timed-out", stdout = "", stderr = "", error = "deadline" })
 check("failure: logged once", #logs == 1, #logs)
-clock += updatecheck.HOUR
-fire("hourly")
-check("failure: backs off to two hours", #launches == 2, #launches)
-clock += updatecheck.HOUR
-fire("hourly")
-check("failure: then tries", #launches == 3, #launches)
 
 -- Up to date: nothing published. A release equal to this half's version: nothing either.
 fresh()
 fire("start")
 launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is up to date\n", stderr = "" })
-check("up to date: cleared", last() == "shell unset signpost.updateAvailable"
-    and has("shell set signpost.install complete 0.6.0"), last())
+check("up to date: cleared", last() == "shell unset signpost.updateAvailable", last())
 check("up to date: kept as an answer", stored["signpost.updateCheck"].at == clock)
 
--- This same version due: an install that broke off. Said in signpost.install (not as an
--- update), and not kept: a reload (as the repair does) asks again a minute later.
+-- This same version "due" (an older signpost-update said so for a broken install): not published.
 fresh()
 fire("start")
 launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is out (you have 0.6.0)\n", stderr = "" })
-check("repair: said as broken", has("shell set signpost.install broken 0.6.0"))
-check("repair: not as an update", has("shell unset signpost.updateAvailable") and not has("shell set signpost.updateAvailable 0.6.0"))
-check("repair: not kept", stored["signpost.updateCheck"].latest == nil and stored["signpost.updateCheck"].repair == true)
-fresh(stored)
-fire("saved")
-check("repair: a reload says nothing yet", has("shell unset signpost.install") and has("shell unset signpost.updateAvailable"))
-fire("start")
-check("repair: a reload asks again", #launches == 1, #launches)
-launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is up to date\n", stderr = "" })
-check("repair: done, complete", has("shell set signpost.install complete 0.6.0") and not stored["signpost.updateCheck"].repair, last())
--- A reload after that: complete from the store.
-fresh(stored)
-fire("saved")
-check("complete: from the store", has("shell set signpost.install complete 0.6.0"))
--- A newer release due: whole or not isn't known.
-fresh()
-fire("start")
-launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.7.0 is out (you have 0.6.0)\n", stderr = "" })
-check("newer: install unknown", has("shell unset signpost.install"))
+check("same version: not published", last() == "shell unset signpost.updateAvailable", last())
 
 -- A release lower than this half (versions restarted): published, as signpost-update said it's due.
 fresh()

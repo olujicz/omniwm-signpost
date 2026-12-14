@@ -32,10 +32,6 @@ local ELSEWHERE_KEY = "signpost.lastElsewhere" -- the bring key's window, kept a
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
 local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
 local SETTINGS_APP = "com.apple.systempreferences"
--- "Signpost: Update" runs signpost-update in the background. It detaches itself: installing
--- reloads this config, which stops the programs it started.
-core.UPDATE_COMMAND = "Signpost: Update"
-core.UPDATE_ARGV = updatecheck.argv("--background")
 
 -- The shell var value for the macOS glass setting from a `defaults read` result: the amount
 -- (0 Clear … 1 Tinted), "0" when the key isn't there (never changed: Clear), nil when unreadable.
@@ -234,30 +230,6 @@ function core.make(wm: any): (options: any?) -> ()
             wm.timer({ afterSeconds = 1 }, function() updatecheck.off(wm) end)
         end
 
-        -- The update, from the palette or a click on the widget's update notice (fromWidgets).
-        -- signpost-update shows its own notices; only a launch that fails is told here. A second
-        -- request while the first is still starting is dropped (a double click on the notice).
-        local updating = false
-        wm.command(core.UPDATE_COMMAND, function()
-            if updating then
-                wm.log("signpost: signpost-update is already starting; not launching it twice")
-                return
-            end
-            updating = true
-            local ok, err = pcall(wm.launch, core.UPDATE_ARGV, function(result: any)
-                updating = false
-                if result.status ~= "exited" or result.code ~= 0 then
-                    wm.log("signpost: couldn't start signpost-update: " .. tostring(result.error or result.code))
-                    wm.dispatch("shell", "trigger", WIDGET, "show", notices.encode({
-                        title = "Can't update Signpost", text = "signpost-update didn't start; run install.sh again",
-                        symbol = "arrow.triangle.branch", accent = "gray", seconds = 8 }))
-                end
-            end)
-            if not ok then
-                updating = false -- refused outright: no callback will come
-                error(err, 0)
-            end
-        end, { fromWidgets = true })
 
         local actions: { [string]: (ctx: any) -> () } = {}
         if opts.notices then

@@ -31,7 +31,7 @@ case "$(cd "$dir" && pwd -P)/" in
 esac
 # Nor may the checkout sit where Signpost installs (a clone at <config>/signpost): it would be
 # moved to .backups/ as a changed copy, and then there'd be nothing to install from.
-for rel in signpost shell/widgets/signpost shell/widgets/signpost-update; do
+for rel in signpost shell/widgets/signpost; do
     [ -d "$dir/$rel" ] && [ ! -L "$dir/$rel" ] || continue
     case "$(cd "$here" && pwd -P)/" in
         "$(cd "$dir/$rel" && pwd -P)/"*)
@@ -116,12 +116,10 @@ place() { # place SRC REL: install SRC at $dir/REL; a copy the user changed goes
 # init.luau requires) written after every other file, so the final reload sees all of it.
 if [ "$link" = 0 ]; then
     stage "$here/shell/widgets/signpost" "shell/widgets/signpost"
-    stage "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
     stage "$here/config/signpost" "signpost"
 fi
 last=init.luau
 place "$here/shell/widgets/signpost" "shell/widgets/signpost"
-place "$here/shell/widgets/signpost-update" "shell/widgets/signpost-update"
 last=setup.luau
 place "$here/config/signpost" "signpost"
 # The commands get the same care: each one's checksum is kept next to the config (a bin folder
@@ -131,7 +129,7 @@ for name in signpost-notice signpost-update; do
     cli="$bin/$name"
     cli_sum="$dir/.$name.installed"
     # An untouched copy or a link stays until the new one replaces it: a copy that fails leaves
-    # a working command (signpost-update can then still repair the install).
+    # a working command.
     if [ ! -L "$cli" ] && [ -e "$cli" ] && ! cmp -s "$here/bin/$name" "$cli" &&
         ! { [ -f "$cli_sum" ] && [ "$(cksum < "$cli")" = "$(cat "$cli_sum")" ]; }; then
         mkdir -p "$backup/bin"
@@ -154,14 +152,26 @@ done
 # checkout, and names the checkout in SIGNPOST_SOURCE.
 source=${SIGNPOST_SOURCE:-$here}
 printf '%s\n%s\n%s\n' "$source" "$([ "$link" = 1 ] && echo link || echo copy)" "$bin" > "$dir/.signpost-source"
-# Written last: the version of a complete install. signpost-update reinstalls when it's missing
-# or differs, so an install that broke off can be finished by running the update again.
-cat "$here/VERSION" > "$dir/.signpost-installed"
+
+# Left by versions up to 0.3.0: the update bar widget (gone in 0.4.0; one you changed is backed up
+# first), the completion record and the background update's lock and log.
+retired=0
+old="$dir/shell/widgets/signpost-update"
+if [ -L "$old" ]; then rm "$old"; retired=1
+elif [ -d "$old" ]; then
+    { [ -f "$old/.installed" ] && { [ "$(sum "$old")" = "$(cat "$old/.installed")" ] || [ "$(oldsum "$old")" = "$(cat "$old/.installed")" ]; }; } \
+        || { mkdir -p "$backup/shell/widgets"; cp -R "$old" "$backup/shell/widgets/signpost-update"; }
+    rm -rf "$old"; retired=1
+fi
+rm -rf "$dir/.signpost-installed" "$dir/.signpost-update.log" "$dir/.signpost-update.lock" "$dir/.signpost-update.lock.takeover"
 
 how=installed; [ "$link" = 1 ] && how="linked from $here"
 echo "signpost $(cat "$here/VERSION") $how into $dir"
 if [ -d "$backup" ]; then
     echo "  your changed copy is in $backup"
+fi
+if [ "$retired" = 1 ]; then
+    echo "  removed the signpost-update bar widget: take \"signpost-update\" out of your bar in shell/shell.luau"
 fi
 case ":$PATH:" in
     *":$bin:"*) ;;

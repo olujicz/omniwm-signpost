@@ -52,14 +52,14 @@ export type Options = {
 }
 
 local KNOWN = {
-    notices = "boolean|table", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", showWorkspaces = "boolean", showFloating = "boolean", updateCheck = "boolean", componentsOnHover = "boolean",
-    tint = "number", style = "string", noticePosition = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
+    notices = "boolean|table", cheatSheet = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", showWorkspaces = "boolean", showFloating = "boolean", updateCheck = "boolean", componentsOnHover = "boolean",
+    tint = "number", style = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true }
 -- notices = { … }: which window notices show.
 local NOTICE_SWITCHES = { ownToggles = "noticeOwnToggles", openedElsewhere = "noticeOpenedElsewhere" }
--- The options 0.2.0 had in their place. Still honoured, with a log line naming the new spelling.
-local RENAMED = {
+-- The options 0.2.0 had in their place, removed in 0.4.0: unknown now, but the log names the new spelling.
+local REMOVED = {
     noticeOwnToggles = "notices = { ownToggles = … }",
     noticeOpenedElsewhere = "notices = { openedElsewhere = … }",
     noticePosition = "positions = { window = … }",
@@ -101,12 +101,11 @@ function options.normalize(raw: any): (Options, { string })
     for name, value in raw do
         local want = KNOWN[name]
         if not want then
-            table.insert(problems, "unknown option " .. tostring(name))
+            local now = (REMOVED :: any)[name]
+            table.insert(problems, "unknown option " .. tostring(name) .. if now then " (now " .. now .. ")" else "")
         elseif not fits(want, value) then
             table.insert(problems, string.format("%s must be a %s, got %s", tostring(name),
                 (string.gsub(want, "|", " or a ")), type(value)))
-        elseif (RENAMED :: any)[name] then
-            table.insert(problems, tostring(name) .. " is now " .. tostring((RENAMED :: any)[name]) .. "; it still works for now")
         end
     end
     local function ok(name: string): boolean
@@ -132,12 +131,6 @@ function options.normalize(raw: any): (Options, { string })
         end
     end
     if ok("cheatSheet") then out.cheatSheet = raw.cheatSheet end
-    -- The 0.2.0 spellings, unless notices = { … } says otherwise.
-    local newSwitches = if type(raw.notices) == "table" then raw.notices else {}
-    if ok("noticeOwnToggles") and newSwitches.ownToggles == nil then out.noticeOwnToggles = raw.noticeOwnToggles end
-    if ok("noticeOpenedElsewhere") and newSwitches.openedElsewhere == nil then
-        out.noticeOpenedElsewhere = raw.noticeOpenedElsewhere
-    end
     if ok("sheetFollowsLayout") then out.sheetFollowsLayout = raw.sheetFollowsLayout end
     if ok("sheetFollowsMode") then out.sheetFollowsMode = raw.sheetFollowsMode end
     if ok("sheetRunsActions") then out.sheetRunsActions = raw.sheetRunsActions end
@@ -160,13 +153,6 @@ function options.normalize(raw: any): (Options, { string })
             out.style = raw.style
         else
             table.insert(problems, "style must be \"" .. table.concat(options.STYLES, "\" or \"") .. "\", got " .. raw.style)
-        end
-    end
-    if ok("noticePosition") and not (type(raw.positions) == "table" and raw.positions.window ~= nil) then
-        if raw.noticePosition == "top" or raw.noticePosition == "bottom" then
-            out.noticePosition = raw.noticePosition
-        else
-            table.insert(problems, "noticePosition must be \"top\" or \"bottom\", got " .. raw.noticePosition)
         end
     end
     if ok("positions") then

@@ -53,12 +53,10 @@ o, problems = options.normalize({ positions = { window = "top" } })
 check("positions.window kept", o.noticePosition == "top" and #problems == 0, problems[1])
 o, problems = options.normalize({ positions = { window = "left" } })
 check("unknown positions.window: bottom", o.noticePosition == "bottom" and #problems == 1, problems[1])
--- 0.2.0's noticePosition still works, with a log line naming the new spelling.
+-- 0.2.0's noticePosition is gone: unknown, and the log names the new spelling.
 o, problems = options.normalize({ noticePosition = "top" })
-check("noticePosition: still honoured, renamed", o.noticePosition == "top" and #problems == 1
-    and string.find(problems[1], "positions = { window", 1, true) ~= nil, problems[1])
-o, problems = options.normalize({ noticePosition = "top", positions = { window = "bottom" } })
-check("noticePosition: positions.window wins", o.noticePosition == "bottom")
+check("noticePosition: removed, new spelling named", o.noticePosition == "bottom" and #problems == 1
+    and string.find(problems[1], "unknown option noticePosition (now positions = { window", 1, true) ~= nil, problems[1])
 
 -- positions: a spot name or { at, x, y }; plain names map to OmniShell aligns.
 o, problems = options.normalize({ positions = { notice = "topRight", columnMap = { at = "middle", x = 3, y = -8 },
@@ -120,12 +118,11 @@ check("notices: boolean or table", o.notices == true and #problems == 1
     and string.find(problems[1], "boolean or a table", 1, true) ~= nil, problems[1])
 o, problems = options.normalize({ notices = { openedElsewhere = false }, sheetFollowsLayout = false })
 check("elsewhere/layout switches off", o.noticeOpenedElsewhere == false and o.sheetFollowsLayout == false and #problems == 0)
--- 0.2.0's spellings still work, each with a log line.
+-- 0.2.0's spellings are gone: unknown, each naming the new one.
 o, problems = options.normalize({ noticeOwnToggles = false, noticeOpenedElsewhere = false })
-check("old notice switches: honoured, renamed", o.noticeOwnToggles == false and o.noticeOpenedElsewhere == false
-    and #problems == 2, table.concat(problems, " | "))
-o, problems = options.normalize({ noticeOwnToggles = false, notices = { ownToggles = true } })
-check("old notice switch: notices table wins", o.noticeOwnToggles == true)
+check("old notice switches: removed", o.noticeOwnToggles == true and o.noticeOpenedElsewhere == true
+    and #problems == 2 and string.find(table.concat(problems, " | "), "(now notices = { ownToggles", 1, true) ~= nil,
+    table.concat(problems, " | "))
 o, problems = options.normalize(nil)
 check("elsewhere/layout default on", o.noticeOpenedElsewhere == true and o.sheetFollowsLayout == true)
 o, problems = options.normalize({ sheetRunsActions = false })

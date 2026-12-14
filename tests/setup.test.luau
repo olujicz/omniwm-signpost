@@ -211,38 +211,10 @@ local commands = {}
 local commandOpts = {}
 fake.command = function(name: string, fn, opts) table.insert(calls, "command " .. name); commands[name] = fn; commandOpts[name] = opts end
 
--- "Signpost: Update": in the palette and for the widget's notice, runs signpost-update in the
--- background; a launch that fails is told in a notice.
+-- The update runs in a terminal: no palette command for it.
 reset()
-fresh()({ settings = settings, updateCheck = false })
-local updateCmd = commands["Signpost: Update"]
-check("update: palette command, even with the check off", updateCmd ~= nil)
-check("update: callable from the widget", commandOpts["Signpost: Update"] ~= nil and commandOpts["Signpost: Update"].fromWidgets == true)
-updateCmd({})
-local launched = launches[#launches]
-check("update: runs signpost-update --background", launched ~= nil and string.find(launched.argv[3], "signpost-update", 1, true) ~= nil
-    and string.find(launched.argv[3], "--background", 1, true) ~= nil)
-launched.fn({ status = "exited", code = 0 })
-local function said(text: string): boolean
-    for _, c in calls do
-        if string.find(c, text, 1, true) then return true end
-    end
-    return false
-end
-check("update: started, quiet", not said("Can't update Signpost"))
-launched.fn({ status = "exited", code = 127 })
-check("update: didn't start, notice", said("Can't update Signpost") and has("log signpost: couldn't start signpost-update"))
--- One launch at a time: a second request while the first runs starts nothing.
-reset()
-fresh()({ settings = settings, updateCheck = false })
-updateCmd = commands["Signpost: Update"]
-updateCmd({})
-updateCmd({})
-check("update: not launched twice while running", #launches == 1, #launches)
-check("update: second request logged", has("log signpost: signpost-update is already starting"))
-launches[1].fn({ status = "exited", code = 0 })
-updateCmd({})
-check("update: launched again once the first is done", #launches == 2, #launches)
+fresh()({ settings = settings })
+check("update: no palette command", commands["Signpost: Update"] == nil)
 
 -- Meeting mode is gone: what it left before a reload is cleared, and its options are unknown.
 reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
