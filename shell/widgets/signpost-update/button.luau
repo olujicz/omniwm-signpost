@@ -11,29 +11,37 @@ button.SIZE = 28
 button.SYMBOL = "arrow.down.circle"
 
 -- The version to update to from the shell var, or nil. The config half publishes it only when
--- an update is due; versions can start over, so any well-formed version counts, not only a
--- higher one. The installed version itself (`current`, Signpost's widget version, when known)
--- means a repair: an install that broke off.
-function button.available(vars: any): string?
+-- an update is due; versions can start over, so any well-formed version other than the
+-- installed one (`current`, Signpost's widget version, when known) counts, not only a higher one.
+function button.available(vars: any, current: string?): string?
     local v = vars and vars["signpost.updateAvailable"]
     if type(v) ~= "string" or not string.match(v, "^v?[0-9]+%.[0-9]+%.[0-9]+$") then return nil end
+    local plain = string.gsub(v, "^v", "")
+    if current and plain == string.gsub(current, "^v", "") then return nil end
     return v
 end
 
-function button.isRepair(version: string, current: string?): boolean
-    return current ~= nil and string.gsub(version, "^v", "") == string.gsub(current, "^v", "")
+-- Whether the config half's check found an install that broke off (shell var signpost.install,
+-- "broken X"): the update finishes it. With `current` known, only one of that version.
+function button.repair(vars: any, current: string?): boolean
+    local v = vars and vars["signpost.install"]
+    if type(v) ~= "string" then return false end
+    local version = string.match(v, "^broken v?([^ ]+)$")
+    if not version then return false end
+    return current == nil or version == string.gsub(current, "^v", "")
 end
 
 -- `current`: the installed version when known (tests); init.luau has none to give.
 function button.render(ctx, ui, omniwm, look: any?, current: string?)
-    local version = button.available(ctx.data.vars)
-    if not version then
+    local version = button.available(ctx.data.vars, current)
+    local repair = not version and button.repair(ctx.data.vars, current)
+    if not version and not repair then
         return ui.box{ key = "none", w = 0, h = 0 }
     end
     local props = {
         key = "update", cursor = "pointer",
-        help = if button.isRepair(version, current) then "Signpost's last install broke off: click to finish it"
-            else "Signpost " .. version .. " is out: click to update",
+        help = if version then "Signpost " .. version .. " is out: click to update"
+            else "Signpost's last install broke off: click to finish it",
         onClick = function()
             omniwm.invokeFlexCommand(button.COMMAND)
         end,

@@ -57,6 +57,9 @@ return function(deps, present)
             end
             local id = m.id
             local timer = omniwm.after(0.5, function()
+                -- This display's try is over, however it ends: if the alert comes back (a later
+                -- notice replaced it), this display may try again, say once it has focus.
+                if asked[key] == alertId then asked[key] = nil end
                 if seen[id] == alertId then return end
                 local now = ctx.data and ctx.data.island
                 local before = seen[id]
@@ -66,13 +69,10 @@ return function(deps, present)
                     if seen[id] ~= alertId then return end
                     seen[id] = before
                     omniwm.store.set(KEY, seen)
-                    if asked[key] == alertId then asked[key] = nil end
                 end
                 if now ~= nil and now.visible ~= false and present(ctx, notice, { polite = true, onReplaced = undo }) then
                     seen[id] = alertId
                     omniwm.store.set(KEY, seen)
-                elseif asked[key] == alertId then
-                    asked[key] = nil
                 end
             end)
             if not timer then asked[key] = nil end

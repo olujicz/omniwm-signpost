@@ -66,6 +66,23 @@ check "release: not pushed" '! git -C "$co" ls-remote --tags origin | grep -q v4
 check "release: atomic push" 'grep -q "git push --atomic origin main v41.0.0" "$tmp/out"'
 check "release: unsigned, said so" 'grep -q "not signed" "$tmp/out"'
 
+# A tag that can't be signed: the release commit is taken back, so it can run again.
+awk '{print} /^## Unreleased/{print ""; print "- Signed."}' "$co/CHANGELOG.md" > "$co/c" && mv "$co/c" "$co/CHANGELOG.md"
+g -C "$co" commit -am "entry"
+head=$(git -C "$co" rev-parse HEAD)
+g -C "$co" config user.signingkey nokey
+g -C "$co" config gpg.program false
+if rel 41.1.0; then echo "FAIL unsignable tag accepted"; fail=1; fi
+check "signing fails: says so" 'grep -q "couldn.t sign v41.1.0" "$tmp/out"'
+check "signing fails: nothing released" '[ "$(git -C "$co" rev-parse HEAD)" = "$head" ] && [ "$(cat "$co/VERSION")" = 41.0.0 ] && [ -z "$(git -C "$co" status --porcelain)" ] && ! git -C "$co" rev-parse -q --verify refs/tags/v41.1.0 >/dev/null'
+# No key but tag.gpgSign on: unsigned, as it says (git isn't asked to sign).
+g -C "$co" config user.signingkey ""
+g -C "$co" config tag.gpgSign true
+rel 41.1.0
+check "no key, gpgSign on: released" 'git -C "$co" rev-parse -q --verify refs/tags/v41.1.0 >/dev/null'
+check "no key, gpgSign on: unsigned, said so" 'grep -q "not signed" "$tmp/out" && ! git -C "$co" cat-file -p v41.1.0 | grep -q "BEGIN PGP"'
+g -C "$co" config tag.gpgSign false
+
 # A version.luau that doesn't say the old version: stopped before anything is committed.
 echo "- Another." > "$tmp/entry"
 awk -v f="$tmp/entry" '{print} /^## Unreleased/{print ""; while ((getline l < f) > 0) print l}' "$co/CHANGELOG.md" > "$co/c" && mv "$co/c" "$co/CHANGELOG.md"

@@ -398,6 +398,27 @@ omniwm.advance(0.5)
 check("alert replaced: shown again after", busy.state.notice ~= nil and busy.state.notice.title == "Done")
 check("alert replaced: saved the second time", omniwm.stored.componentAlerts.timer == "8")
 
+-- Replaced on one display, then focus moves to another: the alert follows it there.
+fresh()
+local first, second = context("1"), context("2")
+for _, d in { first, second } do
+    d.data.components = { { id = "timer", widget = "timer", title = "Timer" } }
+    d.data.catalog = { { widget = "timer", views = { "compact" } } }
+end
+second.data.island.display = "LG"
+second.data.bar.monitorId = "display:2"
+omniwm.activities.timer = { alert = { id = "9", title = "Done" } }
+root.render(first); root.render(second)
+omniwm.advance(0.5)
+check("alert follows: shown where focused", first.state.notice ~= nil and second.state.notice == nil)
+root.trigger(first, { name = "show", value = '{"title":"Moved","seconds":3}' })
+first.data.workspaces[1].focused, first.data.workspaces[2].focused = false, true
+second.data.workspaces[1].focused, second.data.workspaces[2].focused = false, true
+omniwm.advance(3)
+root.render(first); root.render(second)
+omniwm.advance(0.5)
+check("alert follows: shown on the newly focused display", second.state.notice ~= nil and second.state.notice.title == "Done")
+
 -- Two monitors of the same model share a name: each is its own display.
 fresh()
 local twinA, twinB = context("2"), context("1")

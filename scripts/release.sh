@@ -38,11 +38,17 @@ awk -v v="$new" -v d="$today" '!done && /^## Unreleased/{print; print ""; print 
     CHANGELOG.md > CHANGELOG.md.new && mv CHANGELOG.md.new CHANGELOG.md
 sh tests/run.sh >/dev/null || { echo "release: tests fail; nothing committed (git checkout . to undo)" >&2; exit 1; }
 git commit --quiet -am "Release $new"
-# Signed when git has a key to sign with, so `signpost.verifyTags` (CONTRIBUTING.md) accepts it.
+# Signed when git has a key to sign with, so `signpost.verifyTags` (CONTRIBUTING.md) accepts it;
+# else unsigned, whatever tag.gpgSign says, and said so. A tag that fails (a key that can't
+# sign, a passphrase not given) takes the release commit back, so the release can run again.
 if [ -n "$(git config user.signingkey)" ]; then
-    git tag -s "v$new" -m "Signpost $new"
+    git tag -s "v$new" -m "Signpost $new" || {
+        git reset --quiet --hard HEAD~1
+        echo "release: couldn't sign v$new; nothing released (fix signing, then run this again)" >&2
+        exit 1
+    }
 else
-    git tag -a "v$new" -m "Signpost $new"
+    git -c tag.gpgSign=false tag -a "v$new" -m "Signpost $new"
     echo "release: v$new is not signed (no user.signingkey): updaters with signpost.verifyTags refuse it" >&2
 fi
 echo "Released $new locally. To publish it (--atomic: both or neither):"

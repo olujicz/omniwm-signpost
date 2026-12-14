@@ -47,6 +47,10 @@ local function fire(kind: string)
     end
 end
 local function last(): string? return calls[#calls] end
+local function has(call: string): boolean
+    for _, c in calls do if c == call then return true end end
+    return false
+end
 
 -- First run: nothing saved, nothing published; a check a minute later.
 fresh()
@@ -109,23 +113,34 @@ check("failure: then tries", #launches == 3, #launches)
 fresh()
 fire("start")
 launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is up to date\n", stderr = "" })
-check("up to date: cleared", last() == "shell unset signpost.updateAvailable", last())
+check("up to date: cleared", last() == "shell unset signpost.updateAvailable"
+    and has("shell set signpost.install complete 0.6.0"), last())
 check("up to date: kept as an answer", stored["signpost.updateCheck"].at == clock)
 
--- This same version due: an install that broke off. Published, so the update can finish it, but
--- not kept: a reload (as the repair does) asks again a minute later instead of showing it.
+-- This same version due: an install that broke off. Said in signpost.install (not as an
+-- update), and not kept: a reload (as the repair does) asks again a minute later.
 fresh()
 fire("start")
 launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is out (you have 0.6.0)\n", stderr = "" })
-check("repair: published", last() == "shell set signpost.updateAvailable 0.6.0", last())
+check("repair: said as broken", has("shell set signpost.install broken 0.6.0"))
+check("repair: not as an update", has("shell unset signpost.updateAvailable") and not has("shell set signpost.updateAvailable 0.6.0"))
 check("repair: not kept", stored["signpost.updateCheck"].latest == nil and stored["signpost.updateCheck"].repair == true)
 fresh(stored)
 fire("saved")
-check("repair: a reload shows nothing", last() == "shell unset signpost.updateAvailable", last())
+check("repair: a reload says nothing yet", has("shell unset signpost.install") and has("shell unset signpost.updateAvailable"))
 fire("start")
 check("repair: a reload asks again", #launches == 1, #launches)
 launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is up to date\n", stderr = "" })
-check("repair: done, cleared", last() == "shell unset signpost.updateAvailable" and not stored["signpost.updateCheck"].repair)
+check("repair: done, complete", has("shell set signpost.install complete 0.6.0") and not stored["signpost.updateCheck"].repair, last())
+-- A reload after that: complete from the store.
+fresh(stored)
+fire("saved")
+check("complete: from the store", has("shell set signpost.install complete 0.6.0"))
+-- A newer release due: whole or not isn't known.
+fresh()
+fire("start")
+launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.7.0 is out (you have 0.6.0)\n", stderr = "" })
+check("newer: install unknown", has("shell unset signpost.install"))
 
 -- A release lower than this half (versions restarted): published, as signpost-update said it's due.
 fresh()

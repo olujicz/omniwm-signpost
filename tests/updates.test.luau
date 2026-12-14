@@ -31,10 +31,14 @@ check("available: newer", updates.available({ ["signpost.updateAvailable"] = NEX
 -- only when an update is due, so a lower one is shown too.
 check("available: lower, after a restart of the numbers", updates.available({ ["signpost.updateAvailable"] = "0.0.1" }) == "0.0.1")
 check("available: v prefix", updates.available({ ["signpost.updateAvailable"] = "v" .. NEXT }) == "v" .. NEXT)
--- This same version: a repair (an install that broke off).
-check("available: same is a repair", updates.available({ ["signpost.updateAvailable"] = VERSION }) == VERSION
-    and updates.isRepair(VERSION) and updates.isRepair("v" .. VERSION) and not updates.isRepair(NEXT))
-check("available: none", updates.available({}) == nil)
+-- This same version: not an update (right after one, the old config's announcement of it).
+check("available: same or none", updates.available({ ["signpost.updateAvailable"] = VERSION }) == nil
+    and updates.available({ ["signpost.updateAvailable"] = "v" .. VERSION }) == nil and updates.available({}) == nil)
+-- The install's state, only for this version.
+check("install: broken", updates.install({ ["signpost.install"] = "broken " .. VERSION }) == "broken")
+check("install: complete", updates.install({ ["signpost.install"] = "complete v" .. VERSION }) == "complete")
+check("install: another version's is unknown", updates.install({ ["signpost.install"] = "broken " .. NEXT }) == nil)
+check("install: junk or none", updates.install({ ["signpost.install"] = "broken" }) == nil and updates.install({}) == nil)
 check("available: malformed", updates.available({ ["signpost.updateAvailable"] = "latest" }) == nil
     and updates.available({ ["signpost.updateAvailable"] = "1.2.3-beta" }) == nil)
 
@@ -42,7 +46,8 @@ check("available: malformed", updates.available({ ["signpost.updateAvailable"] =
 check("tag: none", updates.tag(VERSION, nil) == nil)
 check("tag: newer version", (updates.tag(nil, NEXT) :: any).text == NEXT .. " is out")
 check("tag: mismatch wins", (updates.tag("0.0.1", NEXT) :: any).text == "Reinstall")
-check("tag: repair", (updates.tag(nil, VERSION) :: any).text == "Repair" and (updates.tag(nil, VERSION) :: any).command == updates.COMMAND)
+check("tag: repair", (updates.tag(nil, nil, true) :: any).text == "Repair" and (updates.tag(nil, nil, true) :: any).command == updates.COMMAND)
+check("tag: an update wins over a repair", (updates.tag(nil, NEXT, true) :: any).text == NEXT .. " is out")
 
 -- The widget: a display whose workspace is the focused one.
 local omniwm, root
@@ -201,12 +206,45 @@ check("two displays: kept", omniwm.stored.updateNotified == NEXT)
 -- A repair: its own notice, shown even after this version's update notice was, and kept apart.
 fresh()
 omniwm.stored.updateNotified = VERSION
-c = context({ ["signpost.updateAvailable"] = VERSION })
+c = context({ ["signpost.install"] = "broken " .. VERSION })
 root.render(c)
 omniwm.advance(1)
 check("repair: notice", c.state.notice ~= nil and string.find(c.state.notice.title, "repair", 1, true) ~= nil
     and c.state.notice.command == updates.COMMAND)
-check("repair: kept apart", omniwm.stored.updateNotified == "repair:" .. VERSION, omniwm.stored.updateNotified)
+check("repair: kept apart", omniwm.stored.repairNotified == VERSION and omniwm.stored.updateNotified == VERSION)
+local repairTag = tagIn(c)
+check("repair: tag", repairTag ~= nil and string.find(repairTag.help, "broke off", 1, true) ~= nil)
+omniwm.advance(15)
+root.render(c)
+omniwm.advance(1)
+check("repair: once", c.state.notice == nil)
+-- Whole again, then broken again: shown again.
+c.data.vars["signpost.install"] = "complete " .. VERSION
+root.render(c)
+check("repair: whole again forgets it", omniwm.stored.repairNotified == nil)
+c.data.vars["signpost.install"] = "broken " .. VERSION
+root.render(c)
+omniwm.advance(1)
+check("repair: a later break shows again", c.state.notice ~= nil and string.find(c.state.notice.title, "repair", 1, true) ~= nil)
+
+-- Right after an update: the new widget sees the old config's announcement of its own version,
+-- and the old config's install state. Neither is a repair, nor an update.
+fresh()
+c = context({ ["signpost.updateAvailable"] = VERSION, ["signpost.install"] = "broken 0.0.1" })
+root.render(c)
+omniwm.advance(1)
+check("after an update: no notice", c.state.notice == nil and #omniwm.timers == 0, #omniwm.timers)
+check("after an update: no tag", tagIn(c) == nil)
+
+-- Gone before its timer fired (the check answered again): no notice.
+fresh()
+c = context({ ["signpost.updateAvailable"] = NEXT, ["signpost.install"] = "broken " .. VERSION })
+root.render(c)
+c.data.vars["signpost.updateAvailable"] = nil
+c.data.vars["signpost.install"] = "complete " .. VERSION
+omniwm.advance(1)
+check("withdrawn: no notice", c.state.notice == nil)
+check("withdrawn: nothing kept", omniwm.stored.updateNotified == nil and omniwm.stored.repairNotified == nil)
 
 if failures > 0 then error(failures .. " test(s) failed") end
 print("ok: updates")

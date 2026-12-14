@@ -3,6 +3,9 @@
 -- the checkout Signpost was installed from for its newest release (a vX.Y.Z tag; never a
 -- prompt), and a release it says is due goes to the widgets in the shell var
 -- signpost.updateAvailable: the island shows a notice, the signpost-update bar widget a button.
+-- Shell var signpost.install says what the check found of this install: "broken X" when an
+-- install of this version X broke off (due as the same version: the update finishes it),
+-- "complete X" when it is whole, unset while that isn't known.
 -- signpost-update decides what is due (a newer release, any release when the installed
 -- version is none, as after versions restarted at 0.1.0, or this same version when an install
 -- broke off and needs finishing): this side only passes it on.
@@ -18,6 +21,7 @@ updatecheck.DAY = 24 * 60 * 60
 updatecheck.HOUR = 60 * 60
 updatecheck.STARTUP = 60 -- quiet for a minute after the config loads
 updatecheck.VAR = "signpost.updateAvailable"
+updatecheck.INSTALL = "signpost.install"
 -- { at = Unix seconds, latest = release due or nil, installed = this half's version } after an
 -- answer (with repair = true and no latest after a repair was due); { failedAt, failures,
 -- installed } after none.
@@ -73,18 +77,29 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
         return nil
     end
 
-    local function publish(latest: any)
-        if type(latest) == "string" and version(latest) then
+    -- `latest`: the release due, or nil; this same version means a repair. `whole`: known whole.
+    local function publish(latest: any, whole: boolean)
+        local repair = latest == current
+        if repair then
+            wm.dispatch("shell", "set", updatecheck.INSTALL, "broken " .. current)
+        elseif whole then
+            wm.dispatch("shell", "set", updatecheck.INSTALL, "complete " .. current)
+        else
+            wm.dispatch("shell", "unset", updatecheck.INSTALL)
+        end
+        if type(latest) == "string" and version(latest) and not repair then
             wm.dispatch("shell", "set", updatecheck.VAR, latest)
         else
             wm.dispatch("shell", "unset", updatecheck.VAR)
         end
     end
 
-    -- The last answer, from a callback (dispatch works only there), as the other switches.
+    -- The last answer, from a callback (dispatch works only there), as the other switches. A
+    -- repair isn't kept (see above): unknown until the check a minute later.
     wm.timer({ afterSeconds = 1 }, function()
         local last = saved()
-        publish(last and last.latest or nil)
+        local answered = last ~= nil and last.at ~= nil and not last.repair
+        publish(last and last.latest or nil, answered and last.latest == nil)
     end)
 
     -- When the next check is due: a day after an answer; after no answer (offline, a checkout
@@ -129,7 +144,7 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
             else
                 wm.store.set(KEY, { at = clock(), latest = latest, installed = current })
             end
-            publish(latest)
+            publish(latest, latest == nil)
         end)
     end
     wm.timer({ afterSeconds = updatecheck.STARTUP }, check)
@@ -139,6 +154,7 @@ end
 -- With the check off: no requests, and no version left from before.
 function updatecheck.off(wm: any)
     wm.dispatch("shell", "unset", updatecheck.VAR)
+    wm.dispatch("shell", "unset", updatecheck.INSTALL)
 end
 
 return updatecheck
