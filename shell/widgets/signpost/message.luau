@@ -49,7 +49,6 @@ function message.isLook(name: string): boolean
 end
 
 -- A string field, or nil when it is missing or empty; the error when it isn't a string.
--- alert.luau uses it too.
 function message.optionalString(t: any, key: string): (string?, string?)
     local v = t[key]
     if v == nil or v == "" then return nil, nil end
@@ -57,21 +56,20 @@ function message.optionalString(t: any, key: string): (string?, string?)
     return v, nil
 end
 
--- Decodes `raw` (a `what`: notice or alert) and checks that it is a JSON object of at most
--- MAX_BYTES. alert.luau uses it too.
-function message.decodeObject(raw: string, decode: (string) -> (any, string?), what: string): (any, string?)
-    if #raw > MAX_BYTES then return nil, what .. " too large" end
+-- Decodes `raw` and checks that it is a JSON object of at most MAX_BYTES.
+local function decodeObject(raw: string, decode: (string) -> (any, string?)): (any, string?)
+    if #raw > MAX_BYTES then return nil, "notice too large" end
     -- json.decode returns nil and the reason for bad JSON; pcall covers a decoder that throws.
     local ok, t, decodeErr = pcall(decode, raw)
     if not ok then return nil, tostring(t) end
     if type(t) ~= "table" or t[1] ~= nil then
-        return nil, decodeErr or what .. " must be a JSON object"
+        return nil, decodeErr or "notice must be a JSON object"
     end
     return t, nil
 end
 
 function message.parse(raw: string, decode: (string) -> (any, string?)): (Notice?, string?)
-    local t, err = message.decodeObject(raw, decode, "notice")
+    local t, err = decodeObject(raw, decode)
     if not t then return nil, err end
     return message.check(t)
 end

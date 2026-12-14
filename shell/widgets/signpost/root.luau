@@ -9,7 +9,6 @@ local context = require("./context")
 local noticelayer = require("./noticelayer")
 local overlaysModule = require("./overlays")
 local sheetlayer = require("./sheetlayer")
-local alertlayer = require("./alertlayer")
 local versionmatch = require("./versionmatch")
 local components = require("./components")
 local componentAlerts = require("./componentalerts")
@@ -18,9 +17,7 @@ return function(deps)
     local ui, omniwm = deps.ui, deps.omniwm
     local notices = noticelayer(deps)
     local overlays = overlaysModule(deps)
-    local alerts = alertlayer(deps)
-    -- Escape answers an alert before it reaches the sheet under it.
-    local sheet = sheetlayer(deps, { escape = alerts.escape })
+    local sheet = sheetlayer(deps)
     local checker = versionmatch.checker(deps, notices.present)
     local alertsFromComponents = componentAlerts(deps, notices.present)
     local root = {}
@@ -50,8 +47,6 @@ return function(deps)
             else
                 omniwm.log("signpost: unknown style: " .. style)
             end
-        elseif event.name == "alert" then
-            alerts.trigger(ctx, event.value)
         elseif event.name == "hide" then
             notices.hide(ctx)
         elseif event.name == "sheet" then
@@ -88,9 +83,6 @@ return function(deps)
         -- Notices keep drawing above the sheet.
         local notice = notices.render(ctx, island, C)
         if notice then layers[#layers + 1] = notice end
-        -- An alert sits above everything else.
-        local card = alerts.render(ctx, island, C)
-        if card then layers[#layers + 1] = card end
         return ui.stack(layers)
     end
 

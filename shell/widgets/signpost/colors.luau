@@ -197,10 +197,10 @@ colors.themed = colors.make(nil)
 colors.themedDark = colors.make(nil, nil, "dark")
 
 -- Contrast --------------------------------------------------------------------------------
--- The accents are fills (a badge, the alert's disc and button) and text (the solid style's
--- titles, the alert's countdown). Light mode's system colors are bright: white on orange or
--- green is about 2:1, and orange text on a white card no better. These pick a foreground for
--- each accent fill and a darker ink for accent text in light mode, by WCAG contrast.
+-- The accents are fills (a notice's badge) and text (the solid style's titles, the sheet's tag).
+-- Light mode's system colors are bright: white on orange or green is about 2:1, and orange text
+-- on a white card no better. These pick a foreground for each accent fill and a darker ink for
+-- accent text in light mode, by WCAG contrast.
 
 -- The macOS light-mode system colors the accent roles (message.ACCENTS) show as.
 colors.LIGHT_ACCENTS = {
@@ -261,15 +261,6 @@ function colors.onAccentFor(c: Colors, name: string?, hex: string): string
     if colors.contrast(colors.DARK_INK, fill) >= colors.TEXT_CONTRAST then return colors.DARK_INK end
     if colors.contrast(colors.WHITE, fill) >= colors.GRAPHIC_CONTRAST then return colors.WHITE end
     return colors.DARK_INK
-end
-
--- A button in the accent with a text label: (fill, label). Where neither ink reads on the accent
--- as text should (blue, red, purple in light mode), the fill darkens until white does.
-function colors.accentButton(c: Colors, name: string?, hex: string, drawn: string): (string, string)
-    local fill = colors.accentHex(c, name, hex)
-    local on = colors.onAccentFor(c, name, hex)
-    if colors.contrast(on, fill) >= colors.TEXT_CONTRAST then return drawn, on end
-    return colors.darkenFor(fill, colors.TEXT_CONTRAST), colors.WHITE
 end
 
 -- Text in the accent on the card's own surface: in light mode a darker ink of it, so it reads on

@@ -3,8 +3,6 @@
 -- model from the published payload (sheet/data.luau), and the panel (sheet/view.luau). Click a
 -- row, or type and press Return, to run it.
 -- `deps` = { ui, omniwm, json }: OmniShell's globals in init.luau, fakes in tests.
--- `hooks.escape(ctx)` takes Escape first and says whether it did (an alert over the
--- sheet, alertlayer.escape).
 
 local message = require("./message")
 local context = require("./context")
@@ -13,7 +11,7 @@ local view = require("./sheet/view")
 local sheetData = require("./sheet/data")
 local run = require("./sheet/run")
 
-return function(deps, hooks)
+return function(deps)
     local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
     local sheet = {}
 
@@ -118,9 +116,8 @@ return function(deps, hooks)
         omniwm.run(command)
     end
 
-    -- Esc clears a non-empty query, else closes; an alert over the sheet takes it first.
+    -- Esc clears a non-empty query, else closes.
     local function escape(ctx)
-        if hooks.escape(ctx) then return end
         local state = ctx.state
         if (state.query or "") ~= "" then
             state.query = ""
@@ -156,7 +153,7 @@ return function(deps, hooks)
             if e.key == "escape" then escape(ctx) end
         end,
         -- A press outside closes the sheet, unless another element of the island takes it (a
-        -- notice drawn over the sheet, an alert's button): that element's own click then runs.
+        -- notice drawn over the sheet): that element's own click then runs.
         onOutside = function(ctx, e)
             if e and e.claimed then return end
             sheet.close(ctx)

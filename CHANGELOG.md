@@ -4,6 +4,7 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 
 ## Unreleased
 
+- The alert card is gone, with the `alert` trigger and `alert off`: Signpost no longer draws a large card in the middle of the display. Mullion now shows its own meeting card, so nothing sends Signpost an alert anymore. Escape on the cheat sheet just clears the search or closes it. Alerts from island components still show as notices.
 - "Opened on …" no longer shows for a window that an app rule sends to its workspace while OmniWM takes you there: Signpost looks again a second later and tells you only about a window that is still out of sight.
 - The updater is gone: `signpost-update`, the daily update check, its notice and the cheat sheet's "is out" tag. To update, check out the newest release in your checkout and run `install.sh` (see the README). The installer removes the old `signpost-update` command (backing it up if you changed it) and its `.signpost-source` record. An `updateCheck` option is now unknown, and the log says so.
 - `install.sh --uninstall` removes Signpost from your config folder: both halves and `signpost-notice`, with a copy you changed moved to `.backups/` first. It waits until `init.luau` no longer requires Signpost and `shell.luau` no longer uses it as the island root.

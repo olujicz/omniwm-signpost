@@ -715,91 +715,19 @@ lightCtx = context("1")
 root.trigger(lightCtx, { name = "show", value = '{"title":"x","accent":"amber","look":"glass","bundle":"com.apple.Safari"}' })
 local badge = key(key(root.render(lightCtx), "notice"), "badge")
 check("light: dark symbol on an amber badge", badge ~= nil and badge[1].color == colorsModule.DARK_INK, badge and badge[1].color)
-lightCtx.data.seconds = 900
-root.trigger(lightCtx, { name = "alert", value = '{"title":"Standup","accent":"amber","start":1000,"url":"https://x.test"}' })
-local lightAlert = root.render(lightCtx)
-local countdown = key(lightAlert, "lead")
-check("light: countdown reads on the card", countdown ~= nil and colorsModule.contrast(countdown.color, "#ffffff") >= 3,
-    countdown and countdown.color)
-local openButton = key(lightAlert, "open")
-local openLabel = openButton and key(openButton, "label")
-check("light: button label reads", openLabel ~= nil and openLabel.color == colorsModule.DARK_INK, openLabel and openLabel.color)
 
--- An alert: on every display, until answered; its button opens the URL and takes it off all.
-fresh()
-local d1, d2 = context("1"), context("2")
-local meeting = '{"title":"All-Hands","url":"https://meet.google.com/abc-defg-hij","button":"Join",'
-    .. '"start":1000,"until":4000}'
-for _, c in { d1, d2 } do
-    c.data.seconds = 900
-    root.trigger(c, { name = "alert", value = meeting })
-end
-check("alert: on the focused display", key(root.render(d1), "alert") ~= nil)
-check("alert: on another display too", key(root.render(d2), "alert") ~= nil)
-local lead = key(root.render(d1), "lead")
-check("alert: counts down", lead ~= nil and lead.text == "Starts in 2 min", lead and lead.text)
-omniwm.fire()
-check("alert: stays when its ticker fires", key(root.render(d1), "alert") ~= nil)
-local open = key(root.render(d1), "open")
-local dismissWithUrl = key(root.render(d1), "dismiss")
-check("alert: has its button", open ~= nil and open.onClick ~= nil)
-check("alert: primary button has no wash-out hover fill", open ~= nil and open.hover == nil)
-check("alert: primary button fades a little on hover", open ~= nil and open.hoverOpacity ~= nil and open.hoverOpacity < 1)
-check("alert: primary button label capped", open ~= nil and key(open, "label").maxWidth == 256)
-check("alert: dismiss keeps hover fill", dismissWithUrl ~= nil and dismissWithUrl.hover ~= nil)
-if open then open.onClick(d1) end
-check("alert: button opens the URL", omniwm.opened[1] == "https://meet.google.com/abc-defg-hij", omniwm.opened[1])
-check("alert: button takes it off here", key(root.render(d1), "alert") == nil)
-check("alert: and asks the others to drop it", omniwm.ran[#omniwm.ran] == "shell trigger signpost alert off",
-    omniwm.ran[#omniwm.ran])
-root.trigger(d2, { name = "alert", value = "off" })
-check("alert: off takes it down", key(root.render(d2), "alert") == nil)
-
-fresh()
-local d3 = context("1")
-d3.data.seconds = 900
-root.trigger(d3, { name = "alert", value = '{"title":"No link"}' })
-local noLinkTree = root.render(d3)
-local noLinkButtons = key(noLinkTree, "buttons")
-check("alert: no URL, no button", key(noLinkTree, "open") == nil)
-check("alert: always a Dismiss", key(noLinkTree, "dismiss") ~= nil)
-check("alert: no URL puts Dismiss on the trailing side", noLinkButtons ~= nil and noLinkButtons[1].key == "space"
-    and noLinkButtons[2].key == "dismiss")
-root.trigger(d3, { name = "alert", value = meeting })
-d3.data.seconds = 4000
-check("alert: gone once its time is up", key(root.render(d3), "alert") == nil)
-root.trigger(d3, { name = "alert", value = '{"title":"x","url":"ftp://x"}' })
-check("alert: a bad one is logged", string.find(omniwm.logs[#omniwm.logs] or "", "alert", 1, true) ~= nil)
-
--- Escape answers an alert, as Dismiss does; with the sheet open under it, the alert comes first.
+-- Escape on the sheet: clears the query, then closes it.
 fresh()
 local esc = context("1")
-esc.data.seconds = 900
-root.trigger(esc, { name = "alert", value = '{"title":"Standup"}' })
-local escCard = fake.find(root.render(esc), function(n) return n.onKey ~= nil end)
-check("alert: takes Escape", escCard ~= nil and escCard.focusable == true and table.find(escCard.keys, "escape") ~= nil)
-escCard.onKey(esc, { key = "space" })
-check("alert: other keys leave it", esc.state.alert ~= nil)
-escCard.onKey(esc, { key = "escape" })
-check("alert: Escape dismisses it", esc.state.alert == nil and key(root.render(esc), "alert") == nil)
-check("alert: Escape takes it off the others", omniwm.ran[#omniwm.ran] == "shell trigger signpost alert off")
 root.trigger(esc, { name = "sheet", value = "open" })
-root.trigger(esc, { name = "alert", value = '{"title":"Standup"}' })
+esc.state.query = "abc"
 local sheetNode = fake.find(key(root.render(esc), "sheetLayer"), function(n) return n.onKey ~= nil end)
+sheetNode.onKey(esc, { key = "space" })
+check("sheet: other keys leave it", esc.state.sheet == true and esc.state.query == "abc")
 sheetNode.onKey(esc, { key = "escape" })
-check("alert over the sheet: Escape dismisses the alert", esc.state.alert == nil)
-check("alert over the sheet: the sheet stays", esc.state.sheet == true)
-local field = fake.find(key(root.render(esc), "sheetLayer"), function(n) return n.onCancel ~= nil end)
-root.trigger(esc, { name = "alert", value = '{"title":"Again"}' })
-field.onCancel(esc, {})
-check("alert over the sheet: the field's Esc dismisses the alert too", esc.state.alert == nil and esc.state.sheet == true)
-field.onCancel(esc, {})
-check("no alert: Escape closes the sheet", esc.state.sheet == false)
-root.trigger(esc, { name = "sheet", value = "open" })
-root.trigger(esc, { name = "alert", value = '{"title":"Elsewhere","display":"display:9"}' })
-sheetNode = fake.find(key(root.render(esc), "sheetLayer"), function(n) return n.onKey ~= nil end)
+check("sheet: Escape clears the query", esc.state.sheet == true and esc.state.query == "")
 sheetNode.onKey(esc, { key = "escape" })
-check("alert for another display: Escape closes the sheet", esc.state.sheet == false)
+check("sheet: Escape closes it", esc.state.sheet == false)
 
 -- A press outside the sheet closes it, unless another element of the island (a notice over it)
 -- takes the press.
@@ -852,23 +780,13 @@ end
 check("column map: a gone workspace's start is dropped", mc.state.mapStarts.old == nil and mc.state.mapStarts["1"] ~= nil
     and mc.state.mapStarts["2"] ~= nil and mc.state.mapStarts["3"] ~= nil)
 
--- An alert for a display that isn't this one: not kept, and no ticker for it.
-fresh()
-local elsewhere = context("1")
-elsewhere.data.seconds = 900
-root.trigger(elsewhere, { name = "alert", value = '{"title":"Far","display":"display:9"}' })
-check("alert for another display: not kept", elsewhere.state.alert == nil)
-check("alert for another display: no ticker", #omniwm.timers == 0, #omniwm.timers)
-root.trigger(elsewhere, { name = "alert", value = '{"title":"Here","display":"display:1"}' })
-check("alert for this display: kept", elsewhere.state.alert ~= nil and #omniwm.timers == 1)
-
 -- Bad JSON: the log gives json.decode's reason (OmniShell's returns nil and the reason).
 omniwm = fake.omniwm()
 local quiet = { decode = function(_text: string): (any, string?) return nil, "bad JSON at 2" end }
 root = makeRoot({ ui = fake.ui, omniwm = omniwm, json = quiet })
 local badCtx = context("1")
-root.trigger(badCtx, { name = "alert", value = "{x" })
-check("bad alert JSON: reason logged", string.find(omniwm.logs[#omniwm.logs] or "", "bad JSON at 2", 1, true) ~= nil,
+root.trigger(badCtx, { name = "show", value = "{x" })
+check("bad notice JSON: reason logged", string.find(omniwm.logs[#omniwm.logs] or "", "bad JSON at 2", 1, true) ~= nil,
     omniwm.logs[#omniwm.logs])
 badCtx.data.vars = { ["signpost.sheet.1"] = "{x", ["signpost.sheet.count"] = "1",
     ["signpost.sheet.version"] = cheatsheet.version("{x") }
@@ -897,16 +815,6 @@ local newPiece = fake.find(root.render(hv), function(n) return n.onHover ~= nil 
 local timersBefore = #omniwm.timers
 newPiece.onHover(hv, { phase = "ended" })
 check("hover: a leave without an enter", #omniwm.timers == timersBefore and omniwm.timers[#omniwm.timers].seconds == 30)
-
--- An alert for a display that was renumbered since: taken down, its ticker stopped.
-fresh()
-local gone = context("1")
-gone.data.seconds = 900
-root.trigger(gone, { name = "alert", value = '{"title":"Here","display":"PHL"}' })
-check("alert: for this display", key(root.render(gone), "alert") ~= nil)
-gone.data.island.display = "PHL-2"
-check("alert: display renumbered, not drawn", key(root.render(gone), "alert") == nil)
-check("alert: display renumbered, dropped", gone.state.alert == nil and gone.state.alertTimer == nil)
 
 -- OmniShell's island toggle opens and closes the sheet on its display.
 fresh()

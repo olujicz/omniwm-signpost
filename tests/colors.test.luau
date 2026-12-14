@@ -124,10 +124,6 @@ for setName, C in sets do
         local on = colors.onAccentFor(C, a.name, a.hex)
         check("on accent: symbol reads (" .. label .. ")", colors.contrast(on, fill) >= 3, colors.contrast(on, fill))
         local drawn = if a.name and C.accents then C.accents[a.name] else a.hex
-        local buttonFill, buttonText = colors.accentButton(C, a.name, a.hex, drawn)
-        local fillHex = if buttonFill == drawn then fill else buttonFill
-        check("button: text reads (" .. label .. ")", colors.contrast(buttonText, fillHex) >= 4.5,
-            colors.contrast(buttonText, fillHex))
         local ink = colors.accentText(C, a.name, a.hex, drawn)
         if C.light then
             for _, surface in LIGHT_SURFACES do
