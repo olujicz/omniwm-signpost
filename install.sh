@@ -2,23 +2,27 @@
 # Install Signpost into an OmniWM config folder. Safe to run again: a copy you changed since the
 # last install is moved to .backups/ first; an untouched one is just replaced. Never edits init.luau or shell.luau;
 # it prints what to add.
-#   ./install.sh [--link] [CONFIG_DIR]      default: ~/.config/omniwm
+#   ./install.sh [--link | --uninstall] [CONFIG_DIR]      default: ~/.config/omniwm
 #   --link: symlink to this checkout instead of copying, so edits here go live when OmniWM reloads.
+#   --uninstall: remove what an install put there (a copy you changed goes to .backups/ first).
 set -eu
 
-usage() { echo "usage: install.sh [--link] [CONFIG_DIR]" >&2; exit 2; }
+usage() { echo "usage: install.sh [--link | --uninstall] [CONFIG_DIR]" >&2; exit 2; }
 
 here=$(cd "$(dirname "$0")" && pwd)
 link=0
+uninstall=0
 dir=
 for arg in "$@"; do
     case $arg in
         --link) link=1 ;;
+        --uninstall) uninstall=1 ;;
         -h|--help) usage ;;
         -*) echo "signpost: unknown option $arg" >&2; usage ;;
         *) [ -z "$dir" ] || usage; dir=$arg ;;
     esac
 done
+[ "$link" = 1 ] && [ "$uninstall" = 1 ] && usage
 dir=${dir:-${OMNIWM_CONFIG_DIR:-$HOME/.config/omniwm}}
 bin=${SIGNPOST_BIN_DIR:-$HOME/.local/bin}
 stamp=$(date +%Y%m%d-%H%M%S)-$$
@@ -55,6 +59,68 @@ untouched() { # untouched SRC DEST: DEST is SRC, or the copy an install left the
     rec=$(cat "$2/.installed")
     [ "$(sum "$2")" = "$rec" ] || [ "$(oldsum "$2")" = "$rec" ]
 }
+
+# What earlier versions left that this one has no use for. Sets `retired` when the old bar
+# widget was there.
+retire() {
+    # Left by versions up to 0.3.0: the update bar widget (gone in 0.4.0; one you changed is backed up
+    # first), the completion record and the background update's lock and log.
+    retired=0
+    old="$dir/shell/widgets/signpost-update"
+    if [ -L "$old" ]; then rm "$old"; retired=1
+    elif [ -d "$old" ]; then
+        { [ -f "$old/.installed" ] && { [ "$(sum "$old")" = "$(cat "$old/.installed")" ] || [ "$(oldsum "$old")" = "$(cat "$old/.installed")" ]; }; } \
+            || { mkdir -p "$backup/shell/widgets"; cp -R "$old" "$backup/shell/widgets/signpost-update"; }
+        rm -rf "$old"; retired=1
+    fi
+    rm -rf "$dir/.signpost-installed" "$dir/.signpost-update.log" "$dir/.signpost-update.lock" "$dir/.signpost-update.lock.takeover"
+    # Left by versions up to 0.4.0: the signpost-update command (a copy you changed is backed up
+    # first, a link to another checkout is left alone) and its record of where Signpost came from.
+    cli="$bin/signpost-update"
+    if [ -L "$cli" ]; then
+        case "$(readlink "$cli")" in "$here"/*) rm "$cli" ;; esac
+    elif [ -f "$cli" ]; then
+        { [ -f "$dir/.signpost-update.installed" ] && [ "$(cksum < "$cli")" = "$(cat "$dir/.signpost-update.installed")" ]; } \
+            || { mkdir -p "$backup/bin"; cp "$cli" "$backup/bin/signpost-update"; }
+        rm "$cli"
+    fi
+    rm -f "$dir/.signpost-update.installed" "$dir/.signpost-source"
+}
+
+# --uninstall: Signpost's folders and command go; a copy changed since the last install is backed
+# up first. init.luau must stop requiring it first, or OmniWM's next reload fails.
+if [ "$uninstall" = 1 ]; then
+    if grep -v '^[[:space:]]*--' "$dir/init.luau" 2>/dev/null | grep -q 'signpost/setup'; then
+        echo "signpost: init.luau still requires signpost/setup; remove that line first, then run this again" >&2
+        exit 1
+    fi
+    removed=0
+    for pair in config/signpost:signpost shell/widgets/signpost:shell/widgets/signpost; do
+        rel=${pair#*:} dest="$dir/${pair#*:}"
+        if [ -L "$dest" ]; then rm "$dest"; removed=1
+        elif [ -d "$dest" ]; then
+            untouched "$here/${pair%%:*}" "$dest" || { mkdir -p "$(dirname "$backup/$rel")"; cp -R "$dest" "$backup/$rel"; }
+            rm -rf "$dest"; removed=1
+        fi
+    done
+    cli="$bin/signpost-notice"
+    if [ -L "$cli" ]; then rm "$cli"; removed=1
+    elif [ -f "$cli" ]; then
+        { [ -f "$dir/.signpost-notice.installed" ] && [ "$(cksum < "$cli")" = "$(cat "$dir/.signpost-notice.installed")" ]; } \
+            || { mkdir -p "$backup/bin"; cp "$cli" "$backup/bin/signpost-notice"; }
+        rm "$cli"; removed=1
+    fi
+    rm -f "$dir/.signpost-notice.installed"
+    retire
+    if [ "$removed" = 1 ]; then echo "signpost removed from $dir"; else echo "signpost: nothing installed in $dir"; fi
+    if [ -d "$backup" ]; then
+        echo "  your changed copy is in $backup"
+    fi
+    if grep -v '^[[:space:]]*--' "$dir/shell/shell.luau" 2>/dev/null | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; then
+        echo "  set your island root in shell/shell.luau back to what it was"
+    fi
+    exit 0
+fi
 
 # Everything is copied to a staging folder first: a copy that fails halfway leaves the installed
 # one as it was. Then the installed folders are brought in step file by file, each file written
@@ -147,28 +213,7 @@ for name in signpost-notice; do
         cksum < "$cli" > "$cli_sum"
     fi
 done
-# Left by versions up to 0.3.0: the update bar widget (gone in 0.4.0; one you changed is backed up
-# first), the completion record and the background update's lock and log.
-retired=0
-old="$dir/shell/widgets/signpost-update"
-if [ -L "$old" ]; then rm "$old"; retired=1
-elif [ -d "$old" ]; then
-    { [ -f "$old/.installed" ] && { [ "$(sum "$old")" = "$(cat "$old/.installed")" ] || [ "$(oldsum "$old")" = "$(cat "$old/.installed")" ]; }; } \
-        || { mkdir -p "$backup/shell/widgets"; cp -R "$old" "$backup/shell/widgets/signpost-update"; }
-    rm -rf "$old"; retired=1
-fi
-rm -rf "$dir/.signpost-installed" "$dir/.signpost-update.log" "$dir/.signpost-update.lock" "$dir/.signpost-update.lock.takeover"
-# Left by versions up to 0.4.0: the signpost-update command (a copy you changed is backed up
-# first, a link to another checkout is left alone) and its record of where Signpost came from.
-cli="$bin/signpost-update"
-if [ -L "$cli" ]; then
-    case "$(readlink "$cli")" in "$here"/*) rm "$cli" ;; esac
-elif [ -f "$cli" ]; then
-    { [ -f "$dir/.signpost-update.installed" ] && [ "$(cksum < "$cli")" = "$(cat "$dir/.signpost-update.installed")" ]; } \
-        || { mkdir -p "$backup/bin"; cp "$cli" "$backup/bin/signpost-update"; }
-    rm "$cli"
-fi
-rm -f "$dir/.signpost-update.installed" "$dir/.signpost-source"
+retire
 
 how=installed; [ "$link" = 1 ] && how="linked from $here"
 echo "signpost $(cat "$here/VERSION") $how into $dir"

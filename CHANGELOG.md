@@ -5,6 +5,7 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 ## Unreleased
 
 - The updater is gone: `signpost-update`, the daily update check, its notice and the cheat sheet's "is out" tag. To update, check out the newest release in your checkout and run `install.sh` (see the README). The installer removes the old `signpost-update` command (backing it up if you changed it) and its `.signpost-source` record. An `updateCheck` option is now unknown, and the log says so.
+- `install.sh --uninstall` removes Signpost from your config folder: both halves and `signpost-notice`, with a copy you changed moved to `.backups/` first. It waits until `init.luau` no longer requires Signpost.
 
 ## 0.4.0 (2026-12-14)
 

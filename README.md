@@ -157,7 +157,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/olujicz/omniwm-s
 
 1. Remove the `require("./signpost/setup")` line from `init.luau`.
 2. Set your island root in `shell/shell.luau` back to what it was.
-3. Delete `signpost/` and `shell/widgets/signpost/` from your config folder, and `~/.local/bin/signpost-notice`.
+3. Run `./install.sh --uninstall` from your checkout. It removes `signpost/`, `shell/widgets/signpost/` and `~/.local/bin/signpost-notice`, and moves a copy you changed to `.backups/` first.
 4. OmniWM reloads on its own; restart it if the island still shows Signpost.
 
 ## License
