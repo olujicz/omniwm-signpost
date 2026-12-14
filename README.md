@@ -98,12 +98,6 @@ Signpost checks once a day whether a new release is out. Releases are the versio
 
 To update, run `signpost-update` in a terminal. It installs the newest release from the checkout you installed from, without changing that checkout's branch or your edits in it. `signpost-update --check` only says whether there is a new release. A linked install (`--link`) is the checkout itself: pull there instead. See [Updates](docs/configuration.md#updates).
 
-Versions restarted at 0.1.0 on 2026-12-08. An install from before (it says 0.1.0 to 0.8.0) won't tell you about the new release on its own: update once by hand.
-
-```sh
-cd ~/Projects/omniwm-signpost && git pull && ./install.sh
-```
-
 If the config half and the widget come from different versions, Signpost shows a "needs a reinstall" notice. [CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 
 ## Configure

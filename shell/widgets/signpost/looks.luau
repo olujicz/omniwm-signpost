@@ -1,5 +1,5 @@
 --!nonstrict
--- The notice looks (pill, glass, banner, hud). Each builds from `t`, the tree being built:
+-- The notice looks (glass, banner, hud). Each builds from `t`, the tree being built:
 --   t = { ui = the constructors to build with: plain `ui`, or looks.decorative(ui) for a notice
 --         on a window, so it never takes the clicks meant for the window under it;
 --         raw = plain `ui` (native glass bodies are never decorative); C = the colors (colors.luau) }
@@ -95,52 +95,9 @@ local function textWidth(m, texts, max: number): number
     return math.min(max, math.ceil(w) + 2)
 end
 
--- The sum of `widths` (nil skipped) plus `gap` between them and `pad` on both sides.
-local function rowWidth(pad: number, gap: number, widths: { number? }): number
-    local w, n = 2 * pad, 0
-    for _, x in widths do
-        if x then
-            w += x
-            n += 1
-        end
-    end
-    return w + math.max(0, n - 1) * gap
-end
 
 -- Each look returns a constructor and its props; render places it under the menu bar.
 local LOOKS = {}
-
--- A one-line Liquid Glass capsule, the glass notice's small sibling: the symbol in the accent (or the app's icon),
--- the title, then text and detail in the muted color, as macOS's own small status capsules are.
-local PILL_H, PILL_PAD, PILL_GAP = 36, 14, 8
-
--- The pill's parts: (width, title width, rest width or nil, mark width, rest).
-local function pillSize(m): (number, number, number?, number, string)
-    local rest = if m.text ~= "" and m.detail ~= "" then m.text .. " · " .. m.detail
-        else if m.text ~= "" then m.text else m.detail
-    local titleW = textWidth(m, { { m.title, 13, "semibold" } }, 200)
-    local restW = if rest ~= "" then textWidth(m, { { rest, 13 } }, 260) else nil
-    -- An app's icon stands in for the symbol; there is no room for both on one line.
-    local markW = if m.bundle then 20 else 18
-    return rowWidth(PILL_PAD, PILL_GAP, { markW, titleW, restW }), titleW, restW, markW, rest
-end
-
-function LOOKS.pill(t, m)
-    local U, C, MOTION = t.ui, t.C, t.C.style.motion
-    local w, titleW, restW, markW, rest = pillSize(m)
-    local props = push({
-        key = "pill", gap = PILL_GAP,
-        appear = { opacity = 0, dy = -10, scale = 0.94, animate = MOTION },
-        exit = { opacity = 0, dy = -6, animate = 0.16 },
-        -- With the gap, PILL_PAD points from each edge (a row's `pad` would also squeeze the text).
-        U.box{ key = "start", w = PILL_PAD - PILL_GAP, h = 1 },
-    }, icon(t, m, markW) or U.symbol{ key = "symbol", name = m.symbol, size = 14, weight = "semibold", color = m.accent, w = markW },
-        U.text{ key = "label", text = m.title, size = 13, weight = "semibold", color = C.text, lines = 1, maxWidth = titleW },
-        if rest ~= "" then U.text{ key = "text", text = rest, size = 13, color = C.muted, lines = 1, maxWidth = restW }
-        else nil,
-        U.box{ key = "end", w = PILL_PAD - PILL_GAP, h = 1 })
-    return onLiquid(t, U.row, props, w, PILL_H, PILL_H / 2)
-end
 
 -- The glass notice hugs its text on native glass (a glass body needs its size up front, so the
 -- text is measured with ctx.format.measure when there is one, else estimated):
@@ -339,13 +296,13 @@ end
 
 -- Card heights of the looks, to check a window notice fits inside the window, and how wide
 -- they can get at the most (looks.width gives a notice's own width).
-looks.HEIGHT = { pill = PILL_H, glass = NOTICE_H, banner = 64, hud = 150 }
-looks.MAX_WIDTH = { pill = rowWidth(PILL_PAD, PILL_GAP, { 20, 200, 260 }), glass = NOTICE_MAX, banner = BANNER_MAX, hud = 200 }
+looks.HEIGHT = { glass = NOTICE_H, banner = 64, hud = 150 }
+looks.MAX_WIDTH = { glass = NOTICE_MAX, banner = BANNER_MAX, hud = 200 }
 
 -- The look notice `look` is drawn with in style `C`: the solid style has only the banner and
--- the HUD, so it draws the glass and pill looks as its banner.
+-- the HUD, so it draws the glass look as its banner.
 local function resolve(look: string, C): string
-    if C.style.name == "solid" and (look == "glass" or look == "pill") then return "banner" end
+    if C.style.name == "solid" and look == "glass" then return "banner" end
     return look
 end
 
@@ -362,7 +319,6 @@ end
 function looks.width(look: string, C, m): number
     look = resolve(look, C)
     if not m then return looks.MAX_WIDTH[look] or BANNER_MAX end
-    if look == "pill" then return (pillSize(m)) end
     if look == "glass" then return (glassSize(m)) end
     if look == "banner" then
         return if C.style.liquidBlur then (glassBannerSize(m)) else solidBannerWidth(m)

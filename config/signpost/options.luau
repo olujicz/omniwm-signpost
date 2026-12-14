@@ -52,17 +52,28 @@ export type Options = {
 }
 
 local KNOWN = {
-    notices = "boolean|table", cheatSheet = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", showWorkspaces = "boolean", showFloating = "boolean", updateCheck = "boolean", componentsOnHover = "boolean",
+    notices = "boolean|table", cheatSheet = "boolean|table", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", updateCheck = "boolean", componentsOnHover = "boolean",
     tint = "number", style = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true }
--- notices = { … }: which window notices show.
-local NOTICE_SWITCHES = { ownToggles = "noticeOwnToggles", openedElsewhere = "noticeOpenedElsewhere" }
--- The options 0.2.0 had in their place, removed in 0.4.0: unknown now, but the log names the new spelling.
+-- notices = { … } and cheatSheet = { … }: their switches, each to its field in Options, in the
+-- order a problem lists them.
+local SWITCHES: { [string]: { { string } } } = {
+    notices = { { "ownToggles", "noticeOwnToggles" }, { "openedElsewhere", "noticeOpenedElsewhere" } },
+    cheatSheet = { { "runsActions", "sheetRunsActions" }, { "followsMode", "sheetFollowsMode" },
+        { "followsLayout", "sheetFollowsLayout" }, { "workspaces", "showWorkspaces" }, { "floating", "showFloating" } },
+}
+-- Options earlier versions had in their place, removed in 0.4.0: unknown now, but the log names
+-- the new spelling.
 local REMOVED = {
     noticeOwnToggles = "notices = { ownToggles = … }",
     noticeOpenedElsewhere = "notices = { openedElsewhere = … }",
     noticePosition = "positions = { window = … }",
+    sheetRunsActions = "cheatSheet = { runsActions = … }",
+    sheetFollowsMode = "cheatSheet = { followsMode = … }",
+    sheetFollowsLayout = "cheatSheet = { followsLayout = … }",
+    showWorkspaces = "cheatSheet = { workspaces = … }",
+    showFloating = "cheatSheet = { floating = … }",
 }
 
 -- One key for keys = { … }: a single character other than "+" or a space, or a key name
@@ -112,33 +123,34 @@ function options.normalize(raw: any): (Options, { string })
         return raw[name] ~= nil and fits(KNOWN[name], raw[name])
     end
 
-    if ok("notices") then
-        if type(raw.notices) == "boolean" then
-            out.notices = raw.notices
-        else
-            -- A table turns notices on, with its switches.
-            out.notices = true
-            for k, v in raw.notices do
-                local field = NOTICE_SWITCHES[k]
-                if not field then
-                    table.insert(problems, "unknown notices." .. tostring(k) .. " (ownToggles, openedElsewhere)")
-                elseif type(v) ~= "boolean" then
-                    table.insert(problems, "notices." .. tostring(k) .. " must be a boolean, got " .. type(v))
-                else
-                    (out :: any)[field] = v
-                end
+    -- true or false, or a table that turns the feature on with its switches.
+    for name, switches in SWITCHES do
+        if not ok(name) then continue end
+        local value = raw[name]
+        if type(value) == "boolean" then
+            (out :: any)[name] = value
+            continue
+        end
+        (out :: any)[name] = true
+        for k, v in value do
+            local field: string? = nil
+            for _, pair in switches do
+                if pair[1] == k then field = pair[2] end
+            end
+            if not field then
+                local names = {}
+                for _, pair in switches do table.insert(names, pair[1]) end
+                table.insert(problems, "unknown " .. name .. "." .. tostring(k) .. " (" .. table.concat(names, ", ") .. ")")
+            elseif type(v) ~= "boolean" then
+                table.insert(problems, name .. "." .. tostring(k) .. " must be a boolean, got " .. type(v))
+            else
+                (out :: any)[field] = v
             end
         end
     end
-    if ok("cheatSheet") then out.cheatSheet = raw.cheatSheet end
-    if ok("sheetFollowsLayout") then out.sheetFollowsLayout = raw.sheetFollowsLayout end
-    if ok("sheetFollowsMode") then out.sheetFollowsMode = raw.sheetFollowsMode end
-    if ok("sheetRunsActions") then out.sheetRunsActions = raw.sheetRunsActions end
     if ok("columnMap") then out.columnMap = raw.columnMap end
     if ok("followAppearance") then out.followAppearance = raw.followAppearance end
     if ok("bringHere") then out.bringHere = raw.bringHere end
-    if ok("showWorkspaces") then out.showWorkspaces = raw.showWorkspaces end
-    if ok("showFloating") then out.showFloating = raw.showFloating end
     if ok("updateCheck") then out.updateCheck = raw.updateCheck end
     if ok("componentsOnHover") then out.componentsOnHover = raw.componentsOnHover end
     if ok("tint") then

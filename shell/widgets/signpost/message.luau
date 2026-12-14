@@ -42,10 +42,10 @@ message.ACCENTS = ACCENTS
 
 -- The notice looks. The config half (core.luau) and bin/signpost-notice keep their own copies;
 -- tests/message.test.luau and tests/notice-cli.test.sh check them against this one.
-message.LOOKS = { "pill", "glass", "banner", "hud" }
+message.LOOKS = { "glass", "banner", "hud" }
 
 -- Looks that were removed: a notice or `look` trigger naming one gets the default look.
-message.RETIRED = { chip = true }
+message.RETIRED = { chip = true, pill = true }
 
 function message.isLook(name: string): boolean
     return table.find(message.LOOKS, name) ~= nil

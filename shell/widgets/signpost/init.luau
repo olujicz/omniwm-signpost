@@ -1,13 +1,13 @@
 --!nonstrict
 --!nolint FunctionUnused
 -- (render and trigger are called by OmniShell, not from this file.)
--- Island root: short notices under the menu bar, the shell version of TileCue's notices.
+-- Island root: Signpost's notices, cheat sheet, column map and island components.
 -- This file only hands OmniShell's globals to root.luau, which builds everything (so tests can
 -- run it with fakes); the layers are noticelayer, overlays and sheetlayer.
 -- Driven by triggers (any tool, init.luau or the signpost-notice command):
 --   omniwmctl shell trigger signpost show '<json>'   fields: title (required), text, detail, bundle,
 --                                               symbol, accent, look, seconds, display
---   omniwmctl shell trigger signpost look <pill|glass|banner|chip|hud>   default look, kept across restarts
+--   omniwmctl shell trigger signpost look <glass|banner|hud>   default look, kept across restarts
 --   omniwmctl shell trigger signpost style <glass|solid>   kept across restarts
 --   omniwmctl shell trigger signpost hide
 --   omniwmctl shell trigger signpost alert '<json>'  a large card in the middle of every display

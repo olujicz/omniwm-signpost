@@ -616,12 +616,10 @@ check("solid banner: subtitle capped to 1 line", bannerSub ~= nil and bannerSub.
 local bannerTitleRow = lines and lines[1]
 check("solid banner: light-mode symbol uses darkened ink", bannerTitleRow ~= nil and bannerTitleRow[1].color == bannerTitleRow[2].color
     and string.sub(bannerTitleRow[1].color, 1, 1) == "#", bannerTitleRow and bannerTitleRow[1].color)
--- The solid style has only the banner and the HUD: glass and pill notices are drawn as its banner.
-for _, look in { "glass", "pill" } do
-    root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"' .. look .. '"}' })
-    tree = key(root.render(c), "notice")
-    check("solid " .. look .. ": drawn as the banner", key(tree, "bar") ~= nil and key(tree, "lines") ~= nil)
-end
+-- The solid style has only the banner and the HUD: a glass notice is drawn as its banner.
+root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"glass"}' })
+tree = key(root.render(c), "notice")
+check("solid glass: drawn as the banner", key(tree, "bar") ~= nil and key(tree, "lines") ~= nil)
 -- The solid HUD: an opaque card with an accent bar along the top, no glass body.
 root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"hud","accent":"green"}' })
 tree = key(root.render(c), "notice")
@@ -658,24 +656,15 @@ local label, second = key(tree, "label"), key(tree, "second")
 check("glass look: second line in the text color", label ~= nil and second ~= nil and second.color == label.color
     and second.size == 12, second and second.color)
 
--- The pill: one line on native glass, plain title, the accent only on the symbol, no outline.
+-- The pill look is gone: a notice naming it shows in the default look.
 fresh()
 c = context("1")
-root.trigger(c, { name = "show", value = '{"title":"Pill","text":"one","detail":"two","look":"pill","accent":"green","symbol":"bolt"}' })
-tree = key(root.render(c), "notice")
-local pillLabel, pillText, pillSymbol = key(tree, "label"), key(tree, "text"), key(tree, "symbol")
-check("pill: on native glass", fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
-check("pill: plain title, accent on the symbol", pillLabel ~= nil and pillLabel.color == "foreground"
-    and pillSymbol ~= nil and pillSymbol.color == "green", pillLabel and pillLabel.color)
-check("pill: text and detail on the same line, muted", pillText ~= nil and pillText.text == "one · two"
-    and pillText.color == "secondaryForeground" and pillText.lines == 1, pillText and pillText.text)
-check("pill: no accent outline", fake.find(tree, function(n) return n.border == "green" end) == nil)
--- With an app, its icon stands in for the symbol; without an icon OmniShell draws the placeholder,
--- which is the notice's symbol (not a dashed square).
-root.trigger(c, { name = "show", value = '{"title":"Pill","look":"pill","symbol":"bolt","bundle":"com.example.gone"}' })
-tree = key(root.render(c), "notice")
-check("pill with an app: icon instead of the symbol", key(tree, "icon") ~= nil and key(tree, "symbol") == nil)
-for _, look in { "pill", "glass", "banner", "hud" } do
+root.trigger(c, { name = "show", value = '{"title":"Pill","look":"pill"}' })
+check("pill: retired, default look", c.state.notice ~= nil and c.state.notice.look == nil and key(root.render(c), "glass") ~= nil)
+root.trigger(c, { name = "look", value = "pill" })
+check("pill: as the default look, retired and logged", omniwm.stored.look == ""
+    and string.find(omniwm.logs[#omniwm.logs], "pill look was removed", 1, true) ~= nil, omniwm.logs[#omniwm.logs])
+for _, look in { "glass", "banner", "hud" } do
     root.trigger(c, { name = "show", value = '{"title":"T","look":"' .. look .. '","symbol":"bolt","bundle":"com.example.gone"}' })
     local shown = key(key(root.render(c), "notice"), "icon")
     check(look .. ": the symbol when the app has no icon", shown ~= nil and shown.placeholder == "bolt"

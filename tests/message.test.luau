@@ -178,21 +178,18 @@ local function builtWidth(look: string, C): number
     local build, props = looks.build(look, long, { ui = fakeUI, raw = fakeUI, C = C })
     return build(props).w
 end
-for _, look in { "pill", "glass", "banner" } do
+for _, look in { "glass", "banner" } do
     local w = looks.width(look, colors.themed, long)
     check("width: " .. look .. " as built", w == builtWidth(look, colors.themed), w)
     check("width: " .. look .. " at most its widest", w <= looks.MAX_WIDTH[look], w)
 end
-check("width: a long pill is past 400", looks.width("pill", colors.themed, long) > 400)
 local solid = colors.make(nil, nil, "solid")
-for _, look in { "glass", "pill" } do
-    check("width: solid draws " .. look .. " as its banner", looks.width(look, solid, long) == looks.width("banner", solid, long))
-end
+check("width: solid draws glass as its banner", looks.width("glass", solid, long) == looks.width("banner", solid, long))
 check("width: solid banner is wide for long text", looks.width("banner", solid, long) > 300, looks.width("banner", solid, long))
 local edge = message.windowPlacement({ x = 1620, y = 100, w = 300, h = 600 }, 1920, 1080, 33, 44, 28,
-    looks.width("pill", colors.themed, long))
+    looks.width("glass", colors.themed, long))
 check("width: wide card at the display's edge stays on it", edge ~= nil and edge.x + edge.w <= 1920
-    and edge.w >= looks.width("pill", colors.themed, long), edge and edge.x)
+    and edge.w >= looks.width("glass", colors.themed, long), edge and edge.x)
 
 if failures > 0 then
     error(failures .. " test(s) failed")

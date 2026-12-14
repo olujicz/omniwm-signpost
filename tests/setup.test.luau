@@ -350,7 +350,7 @@ check("keys: custom sheet key", has("key Control+Option+."))
 
 -- Both mode features off: no hook at all.
 reset()
-fresh()({ settings = settings, sheetFollowsMode = false })
+fresh()({ settings = settings, cheatSheet = { followsMode = false } })
 check("sheet not following the mode: no hook", not has("on keybinds.submap"))
 reset()
 fresh()({ settings = settings, cheatSheet = false })

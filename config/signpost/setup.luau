@@ -7,10 +7,12 @@
 --                  or a table that turns them on and picks which show, both default true:
 --                  { ownToggles = a notice after your own float/tile toggle too,
 --                    openedElsewhere = "Opened on 3 · Slack" when a new window lands out of sight }
---   cheatSheet     Hyper+/ cheat sheet built from settings.luau (default true)
---   sheetFollowsLayout  dim keys that only work in the other layout, niri or dwindle (default true)
---   sheetFollowsMode  in Window mode the sheet opens with that card first (default true)
---   sheetRunsActions  click a row on the sheet, or type and press Return, to run it (default true)
+--   cheatSheet     Hyper+/ cheat sheet built from settings.luau (default true); or a table that
+--                  turns it on and picks what it does, all default true:
+--                  { runsActions = click a row, or type and press Return, to run it,
+--                    followsMode = in Window mode the sheet opens with that card first,
+--                    followsLayout = dim keys that only work in the other layout, niri or dwindle,
+--                    workspaces = the Workspaces card, floating = the "Always floating" apps }
 --   bringHere      Hyper+G brings the window that last opened elsewhere (default true)
 --   followAppearance  Signpost uses the shell theme and macOS light/dark; false keeps it always dark (default true)
 --   style          "glass" (Liquid Glass, default) or "solid" (the earlier solid look); palette: Signpost Style: …
@@ -28,8 +30,6 @@
 --   settings       the settings table (default: require("../settings"))
 --   hide           action ids or bases to leave off the sheet, e.g. { "switchWorkspace" }
 --   labels         id -> what the sheet calls it, e.g. { ["toggleOverview"] = "Overview" }
---   showWorkspaces show the Workspaces card (default true)
---   showFloating   show the "Always floating" apps (default true)
 --   componentsOnHover  island components stay hidden until the pointer is on the notch (or the
 --                  top middle of a display without one); they slide back up when it leaves (default false)
 --   updateCheck    once a day, ask the checkout Signpost came from whether a newer version is

@@ -52,9 +52,9 @@ while [ $# -gt 0 ]; do
     case "$key" in
         look)
             case "$value" in
-                pill|glass|banner|hud) ;;
-                chip) ;; # removed in 0.6.0: the widget shows the default look
-                *) echo "signpost-notice: unknown look: $value (pill, glass, banner, hud)" >&2; exit 2 ;;
+                glass|banner|hud) ;;
+                chip|pill) ;; # removed (chip in 0.6.0, pill in 0.4.0): the widget shows the default look
+                *) echo "signpost-notice: unknown look: $value (glass, banner, hud)" >&2; exit 2 ;;
             esac
             set_field look "$(jstr "$value")" ;;
         accent)

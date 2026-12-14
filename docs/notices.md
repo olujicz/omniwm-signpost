@@ -19,7 +19,7 @@ The title comes first. Every flag after it takes one value:
 | `--symbol` | An SF Symbol name, such as `checkmark.circle` or `exclamationmark.triangle` |
 | `--bundle` | An app's bundle id, to show its icon. When the app isn't installed, the symbol shows instead. |
 | `--accent` | `blue` (the default), `amber`, `green`, `red`, `purple`, `gray` or `#rrggbb` |
-| `--look` | `glass` (a two-line capsule), `pill` (one line), `banner` or `hud`. In the solid style, `pill` and `glass` show as the banner. |
+| `--look` | `glass` (a capsule), `banner` or `hud`. In the solid style, `glass` shows as the banner. |
 | `--seconds` | How long it stays, from 0.5 to 30. The default is 1.8. |
 | `--display` | Which display shows it: an id such as `display:2`, or a display's name |
 | `--command` | A command from your `init.luau` to run when the notice is clicked (see below) |
@@ -106,7 +106,7 @@ The `show` trigger takes a JSON object of at most 4 KB. Only `title` is required
 | `symbol` | string | An SF Symbol name |
 | `bundle` | string | An app's bundle id, for its icon |
 | `accent` | string | `blue`, `amber`, `green`, `red`, `purple`, `gray` or `#rrggbb` |
-| `look` | string | `pill`, `glass`, `banner` or `hud` |
+| `look` | string | `glass`, `banner` or `hud` |
 | `seconds` | number | From 0.5 to 30, default 1.8 |
 | `display` | string | A display id or name |
 | `command` | string | An `init.luau` command to run on a click (ignored on window-anchored notices, which are click-through) |

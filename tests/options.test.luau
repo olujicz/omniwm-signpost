@@ -96,8 +96,22 @@ check("keys: bring and windowState", o.keys ~= nil and o.keys.bring == "B" and o
 o, problems = options.normalize({ keys = { meeting = "Y" } })
 check("keys: meeting is gone", o.keys ~= nil and o.keys.meeting == nil and #problems == 1, problems[1])
 
-o, problems = options.normalize({ showWorkspaces = 1 })
-check("showWorkspaces: must be boolean", o.showWorkspaces == nil and #problems == 1)
+o, problems = options.normalize({ cheatSheet = { workspaces = 1 } })
+check("cheatSheet.workspaces: must be boolean", o.showWorkspaces == nil and o.cheatSheet == true and #problems == 1, problems[1])
+o, problems = options.normalize({ cheatSheet = { workspaces = false, floating = false } })
+check("cheatSheet: workspaces and floating off", o.showWorkspaces == false and o.showFloating == false and #problems == 0)
+o, problems = options.normalize({ cheatSheet = false })
+check("cheatSheet: off", o.cheatSheet == false and #problems == 0)
+o, problems = options.normalize({ cheatSheet = { sound = true } })
+check("cheatSheet: unknown switch lists the known ones", #problems == 1
+    and string.find(problems[1], "unknown cheatSheet.sound (", 1, true) ~= nil
+    and string.find(problems[1], "runsActions", 1, true) ~= nil, problems[1])
+-- 0.3.0's sheet options are gone: unknown, each naming the new spelling.
+o, problems = options.normalize({ sheetRunsActions = false, showWorkspaces = false })
+check("old sheet options: removed", o.sheetRunsActions == true and o.showWorkspaces == nil and #problems == 2
+    and string.find(table.concat(problems, " | "), "(now cheatSheet = { runsActions", 1, true) ~= nil
+    and string.find(table.concat(problems, " | "), "(now cheatSheet = { workspaces", 1, true) ~= nil,
+    table.concat(problems, " | "))
 
 o, problems = options.normalize({ settings = "x" })
 check("settings: must be a table", o.settings == nil and #problems == 1)
@@ -105,7 +119,7 @@ check("settings: must be a table", o.settings == nil and #problems == 1)
 o, problems = options.normalize({ fooBar = 1 })
 check("unknown option reported", #problems == 1 and string.find(problems[1], "fooBar", 1, true) ~= nil, problems[1])
 
-o, problems = options.normalize({ sheetFollowsMode = false, notices = { ownToggles = false } })
+o, problems = options.normalize({ cheatSheet = { followsMode = false }, notices = { ownToggles = false } })
 check("switches off", o.sheetFollowsMode == false and o.noticeOwnToggles == false and o.notices == true and #problems == 0,
     problems[1])
 o, problems = options.normalize(nil)
@@ -116,7 +130,7 @@ check("notices table: bad and unknown switches dropped", o.notices == true and o
 o, problems = options.normalize({ notices = "on" })
 check("notices: boolean or table", o.notices == true and #problems == 1
     and string.find(problems[1], "boolean or a table", 1, true) ~= nil, problems[1])
-o, problems = options.normalize({ notices = { openedElsewhere = false }, sheetFollowsLayout = false })
+o, problems = options.normalize({ notices = { openedElsewhere = false }, cheatSheet = { followsLayout = false } })
 check("elsewhere/layout switches off", o.noticeOpenedElsewhere == false and o.sheetFollowsLayout == false and #problems == 0)
 -- 0.2.0's spellings are gone: unknown, each naming the new one.
 o, problems = options.normalize({ noticeOwnToggles = false, noticeOpenedElsewhere = false })
@@ -125,7 +139,7 @@ check("old notice switches: removed", o.noticeOwnToggles == true and o.noticeOpe
     table.concat(problems, " | "))
 o, problems = options.normalize(nil)
 check("elsewhere/layout default on", o.noticeOpenedElsewhere == true and o.sheetFollowsLayout == true)
-o, problems = options.normalize({ sheetRunsActions = false })
+o, problems = options.normalize({ cheatSheet = { runsActions = false } })
 check("runs actions switches off", o.sheetRunsActions == false and #problems == 0)
 o = options.normalize(nil)
 check("runs actions default on", o.sheetRunsActions == true)

@@ -49,7 +49,7 @@ notices = { ownToggles = false },
 
 The palette switches the style too, with "Signpost Style: Glass" and "Signpost Style: Solid". Signpost keeps that choice across restarts, but a `style` option in `init.luau` wins when the config reloads.
 
-"Signpost Look: Pill", "Glass", "Banner" and "HUD" in the palette set the default look. Every notice takes it unless it names its own, Signpost's window notices included. Each command shows the focused window's notice in the new look, so you can compare them. Signpost keeps the choice across restarts. In the solid style, `pill` and `glass` show as the banner.
+"Signpost Look: Glass", "Banner" and "HUD" in the palette set the default look. Every notice takes it unless it names its own, Signpost's window notices included. Each command shows the focused window's notice in the new look, so you can compare them. Signpost keeps the choice across restarts. In the solid style, `glass` shows as the banner.
 
 ## Positions
 
@@ -74,14 +74,25 @@ A piece slides in from its own edge.
 
 | Option | Default | What it does |
 |---|---|---|
-| `cheatSheet` | `true` | The Hyper+/ cheat sheet. |
-| `sheetRunsActions` | `true` | Click a row, or type and press Return, to run it. `false` makes the sheet read-only. |
-| `sheetFollowsMode` | `true` | In Window mode, the sheet opens with the Window mode card first. |
-| `sheetFollowsLayout` | `true` | Dim keys that only work in the other layout (niri or dwindle). |
-| `showWorkspaces` | `true` | The Workspaces card, with the apps assigned to each workspace. |
-| `showFloating` | `true` | The "Always floating" apps. |
+| `cheatSheet` | `true` | The Hyper+/ cheat sheet. A table turns it on and picks what it does (below). |
 | `hide` | none | Rows to leave off, by action id or the start of one. |
 | `labels` | none | New names for rows, keyed by action id. |
+
+`cheatSheet = { … }` takes these switches, all `true` unless you say otherwise:
+
+| Switch | What it does |
+|---|---|
+| `runsActions` | Click a row, or type and press Return, to run it. `false` makes the sheet read-only. |
+| `followsMode` | In Window mode, the sheet opens with the Window mode card first. |
+| `followsLayout` | Dim keys that only work in the other layout (niri or dwindle). |
+| `workspaces` | The Workspaces card, with the apps assigned to each workspace. |
+| `floating` | The "Always floating" apps. |
+
+```lua
+cheatSheet = { runsActions = false, floating = false },
+```
+
+Up to 0.3.0 these were `sheetRunsActions`, `sheetFollowsMode`, `sheetFollowsLayout`, `showWorkspaces` and `showFloating`. Signpost now logs those as unknown, with the new spelling.
 
 Action ids are the `id` values in the `hotkeys` list of your `settings.luau`, such as `toggleScratchpad.1` or `switchWorkspace.3`. The start of an id hides every row that begins with it, so `"switchWorkspace"` hides every "Go to workspace" row:
 
