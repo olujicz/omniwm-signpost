@@ -4,6 +4,8 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+## 0.3.0 (2026-12-14)
+
 - Fewer options for notices and where they sit: `notices = { ownToggles = false, openedElsewhere = false }` replaces `noticeOwnToggles` and `noticeOpenedElsewhere`, and `positions = { window = "top" }` replaces `noticePosition`. The old names still work for now; Signpost logs the new spelling for each.
 
 ## 0.2.0 (2026-12-14)
