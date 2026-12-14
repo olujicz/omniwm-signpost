@@ -123,6 +123,16 @@ function notices.openedElsewhere(e: any, settings: any, bringBinding: string?): 
     return json.encode(notice)
 end
 
+-- A window.open event rebuilt from a later read (`ctx`, with core.OPEN_READS): the window
+-- `opened` ({ id, bundleId }) on the workspace its row names now, since a rule may have moved
+-- it. Nil when the window is gone.
+function notices.reopened(ctx: any, opened: any): any?
+    local w = bring.row(ctx, opened.id)
+    if not w then return nil end
+    return { id = opened.id, bundleId = opened.bundleId, workspaceName = w.workspace,
+        windows = ctx.windows, workspaces = ctx.workspaces, monitors = ctx.monitors }
+end
+
 -- The notice for window `id`, or nil when the event has no such window. `own`: see describe.
 function notices.noticeFor(e: any, id: string?, own: boolean?): string?
     if not id or not e.windows then return nil end

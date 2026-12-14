@@ -18,6 +18,8 @@ local READS = { "windows", "details", "columns", "frames", "monitors", "rules", 
 core.OPEN_READS = { "windows", "workspaces", "monitors", "details" }
 -- Each key reads only what its action needs: the sheet only which display is current, bring the
 -- rows it moves windows between (as window.open), the window-state notice everything.
+-- Windows that opened out of sight, waiting to be looked at again; the oldest go past this.
+core.WAITING_MAX = 8
 core.KEY_READS = {
     ["signpost.cheatSheet"] = { "monitors", "details" },
     ["signpost.bring"] = core.OPEN_READS,
@@ -201,13 +203,32 @@ function core.make(wm: any): (options: any?) -> ()
             wm.timer({ afterSeconds = 5 }, function()
                 started = true
             end)
+            -- A window an app rule sends to its workspace opens before OmniWM shows you that
+            -- workspace, so the event's snapshot calls it out of sight. Each candidate is looked
+            -- at again a second later, with a fresh read: only one still out of sight counts.
+            -- One timer serves a burst of windows (a script may run 16 timers).
+            local waiting: { any } = {}
+            local recheck: any = nil
+            local function lookAgain(ctx: any)
+                recheck = nil
+                local list = waiting
+                waiting = {}
+                for _, opened in list do
+                    local e = notices.reopened(ctx, opened)
+                    local notice = e and notices.openedElsewhere(e, settings, bringBinding)
+                    if not notice then continue end
+                    if opts.bringHere then wm.store.set(ELSEWHERE_KEY, opened.id) end
+                    if tellElsewhere then
+                        wm.dispatch("shell", "trigger", WIDGET, "show", notice)
+                    end
+                end
+            end
             wm.on("window.open", function(e: any)
-                if not started then return end
-                local notice = notices.openedElsewhere(e, settings, bringBinding)
-                if not notice then return end
-                if opts.bringHere then wm.store.set(ELSEWHERE_KEY, e.id) end
-                if tellElsewhere then
-                    wm.dispatch("shell", "trigger", WIDGET, "show", notice)
+                if not started or not notices.openedElsewhere(e, settings, bringBinding) then return end
+                table.insert(waiting, { id = e.id, bundleId = e.bundleId })
+                if #waiting > core.WAITING_MAX then table.remove(waiting, 1) end
+                if not recheck then
+                    recheck = wm.timer({ afterSeconds = 1 }, lookAgain, { reads = core.OPEN_READS })
                 end
             end, { reads = core.OPEN_READS })
         end

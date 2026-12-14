@@ -46,6 +46,7 @@ local fake = {
         table.insert(timers, at, fn)
         table.insert(timerWaits, at, wait)
         newest = fn
+        return { cancel = function() end, rearm = function() return true end }
     end,
     launch = function(argv, fn)
         local list = if argv[1] == "/usr/bin/defaults" then glassReads else launches
@@ -124,17 +125,42 @@ local function opened(visible: boolean): any
         windows = { { id = "n1", app = "Slack", workspace = "3" } },
         workspaces = { { id = "ws3", name = "3", visible = visible } } }
 end
+-- window.open, then the look a second later (`later`, the fresh read; default: the same).
+local function openWith(handler, e: any, later: any?)
+    local n = #timers
+    handler(e)
+    if #timers > n then newest(later or e) end
+end
 reset()
 fresh()({ settings = settings })
 local open = handlers["window.open"]
 check("elsewhere: hook", open ~= nil)
-open(opened(false))
+openWith(open, opened(false))
 check("elsewhere: quiet while starting up", #shown() == 0)
 runTimers()
-open(opened(false))
+openWith(open, opened(false))
 check("elsewhere: notice once started", #shown() == 1)
-open(opened(true))
+openWith(open, opened(true))
 check("elsewhere: visible workspace, none", #shown() == 1)
+-- An app rule's window: out of sight when it opens, shown a moment later (OmniWM switched there).
+openWith(open, opened(false), opened(true))
+check("elsewhere: on screen a second later, none", #shown() == 1, #shown())
+-- Closed within that second: none.
+openWith(open, opened(false), { windows = {}, workspaces = opened(false).workspaces })
+check("elsewhere: gone a second later, none", #shown() == 1, #shown())
+-- Moved by a rule meanwhile: the workspace its row names now.
+local moved = opened(false)
+moved.windows[1].workspace = "1"
+moved.workspaces = { { id = "ws3", name = "3", visible = false }, { id = "ws1", name = "1", visible = true } }
+openWith(open, opened(false), moved)
+check("elsewhere: moved to a shown workspace, none", #shown() == 1, #shown())
+-- A burst of windows: one timer looks at them all.
+local before = #timers
+open(opened(false))
+open(opened(false))
+check("elsewhere: one timer for a burst", #timers == before + 1, #timers - before)
+newest(opened(false))
+check("elsewhere: each window of the burst told", #shown() == 3, #shown())
 reset()
 handlers["window.open"] = nil
 fresh()({ settings = settings, notices = { openedElsewhere = false }, bringHere = false })
@@ -153,7 +179,7 @@ reset()
 fresh()({ settings = settings })
 runTimers()
 open = handlers["window.open"]
-open(opened(false))
+openWith(open, opened(false))
 check("bring: notice names the key", #shown() == 1 and string.find(shown()[1], "G to bring it here", 1, true) ~= nil, shown()[1])
 local here = { windowId = "f1",
     windows = { { id = "n1", app = "Slack", workspace = "3" }, { id = "f1", app = "Code", workspace = "1" } },
@@ -169,7 +195,7 @@ check("bring: once only, then says so", #calls == before2 + 1 and #shown() == 2
 reset()
 fresh()({ settings = settings, notices = { openedElsewhere = false } })
 runTimers()
-handlers["window.open"](opened(false))
+openWith(handlers["window.open"], opened(false))
 check("bring without notices: no notice", #shown() == 0)
 keyed["Control+Option+Command+G"](here)
 check("bring without notices: still brings", has("window summon-right n1"))
@@ -178,7 +204,7 @@ check("bring without notices: still brings", has("window summon-right n1"))
 reset()
 fresh()({ settings = settings })
 runTimers()
-handlers["window.open"](opened(false))
+openWith(handlers["window.open"], opened(false))
 local stashed = table.clone(here)
 stashed.windows = { { id = "n1", app = "Slack", workspace = "3", scratchpad = true }, here.windows[2] }
 keyed["Control+Option+Command+G"](stashed)
@@ -439,7 +465,7 @@ fake.keymap.set = realSet
 reset()
 fresh()({ settings = settings })
 runTimers()
-handlers["window.open"](opened(false))
+openWith(handlers["window.open"], opened(false))
 local noWorkspace = { windowId = "f1", windows = here.windows, workspaces = {} }
 keyed["Control+Option+Command+G"](noWorkspace)
 keyed["Control+Option+Command+G"](here)
@@ -459,7 +485,7 @@ check("reload: un-toggle known as your own", #shown() == afterFirst, #shown())
 reset()
 fresh()({ settings = settings })
 runTimers()
-handlers["window.open"](opened(false))
+openWith(handlers["window.open"], opened(false))
 check("bring memory: saved", stored["signpost.lastElsewhere"] == "n1", stored["signpost.lastElsewhere"])
 reset(stored)
 fresh()({ settings = settings })
@@ -470,7 +496,7 @@ check("bring memory: used up", stored["signpost.lastElsewhere"] == nil)
 reset()
 fresh()({ settings = settings })
 runTimers()
-handlers["window.open"](opened(false))
+openWith(handlers["window.open"], opened(false))
 local minimizedHere = table.clone(here)
 minimizedHere.windows = { { id = "n1", app = "Slack", workspace = "3", minimized = true }, here.windows[2] }
 keyed["Control+Option+Command+G"](minimizedHere)
