@@ -8,6 +8,9 @@ command -v git >/dev/null 2>&1 || { echo "FAIL update-cli: needs git"; exit 1; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/signpost update.XXXXXX")
 tmp=$(cd "$tmp" && pwd)
 trap 'rm -rf "$tmp"' EXIT
+# A home of its own: nothing here may write to the real one (a log, a command in ~/.local/bin).
+mkdir "$tmp/home"
+export HOME="$tmp/home"
 fail=0
 check() { if eval "$2"; then :; else echo "FAIL $1"; fail=1; fi; }
 g() { git -c user.name=test -c user.email=test@example.com -c init.defaultBranch=main -c tag.gpgSign=false -c commit.gpgSign=false "$@" >/dev/null 2>&1; }
@@ -96,7 +99,7 @@ check "update: release content" 'grep -q "unreleased" "$tmp/cfg/signpost/setup.l
 check "update: no uncommitted changes from the checkout" '! grep -q "mine, uncommitted" "$tmp/cfg/signpost/core.luau"'
 check "update: checkout untouched" '[ "$(git -C "$tmp/src" rev-parse HEAD)" = "$srchead" ] && grep -q "mine, uncommitted" "$tmp/src/config/signpost/core.luau"'
 check "update: record still names the checkout" '[ "$(sed -n 1p "$tmp/cfg/.signpost-source")" = "$tmp/src" ]'
-check "update: commands into the recorded folder" 'grep -q "9.9.9" "$tmp/cfg/.signpost-installed" && [ -x "$tmp/bin/signpost-update" ] && [ ! -e "$HOME/.local/bin/signpost-update.new" ]'
+check "update: commands into the recorded folder" 'grep -q "9.9.9" "$tmp/cfg/.signpost-installed" && [ -x "$tmp/bin/signpost-update" ] && [ ! -e "$HOME/.local/bin" ]'
 check "update: still a copy" '[ ! -L "$tmp/cfg/signpost" ]'
 check "update: notice" 'grep -q "Signpost updated to 9.9.9" "$tmp/notices"'
 check "update: lock released" '[ ! -d "$tmp/cfg/.signpost-update.lock" ]'
@@ -181,6 +184,15 @@ cp "$tmp/VERSION.keep" "$tmp/src/VERSION"
 rm -f "$tmp/cfg/.signpost-installed"
 up --check || :
 check "linked, broken off: due" 'grep -q "is out" "$tmp/out"'
+
+# A record with no checkout on its first line: refused, not run against the repository the
+# current folder is in (here origin, which has releases).
+cp "$tmp/cfg/.signpost-source" "$tmp/source.keep"
+sed -i.bak '1s#.*##' "$tmp/cfg/.signpost-source" && rm "$tmp/cfg/.signpost-source.bak"
+if (cd "$tmp/origin" && "$tmp/bin/signpost-update" --check >"$tmp/out" 2>&1); then echo "FAIL empty checkout accepted"; fail=1; fi
+check "empty checkout: message" 'grep -q "names no checkout" "$tmp/out"'
+check "empty checkout: nothing from the current folder" '! grep -q "is out\|up to date" "$tmp/out"'
+cp "$tmp/source.keep" "$tmp/cfg/.signpost-source"
 
 # Without a record of the install: refused.
 rm "$tmp/cfg/.signpost-source"

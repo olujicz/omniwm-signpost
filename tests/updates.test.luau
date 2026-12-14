@@ -31,8 +31,10 @@ check("available: newer", updates.available({ ["signpost.updateAvailable"] = NEX
 -- only when an update is due, so a lower one is shown too.
 check("available: lower, after a restart of the numbers", updates.available({ ["signpost.updateAvailable"] = "0.0.1" }) == "0.0.1")
 check("available: v prefix", updates.available({ ["signpost.updateAvailable"] = "v" .. NEXT }) == "v" .. NEXT)
-check("available: same or none", updates.available({ ["signpost.updateAvailable"] = VERSION }) == nil
-    and updates.available({ ["signpost.updateAvailable"] = "v" .. VERSION }) == nil and updates.available({}) == nil)
+-- This same version: a repair (an install that broke off).
+check("available: same is a repair", updates.available({ ["signpost.updateAvailable"] = VERSION }) == VERSION
+    and updates.isRepair(VERSION) and updates.isRepair("v" .. VERSION) and not updates.isRepair(NEXT))
+check("available: none", updates.available({}) == nil)
 check("available: malformed", updates.available({ ["signpost.updateAvailable"] = "latest" }) == nil
     and updates.available({ ["signpost.updateAvailable"] = "1.2.3-beta" }) == nil)
 
@@ -40,6 +42,7 @@ check("available: malformed", updates.available({ ["signpost.updateAvailable"] =
 check("tag: none", updates.tag(VERSION, nil) == nil)
 check("tag: newer version", (updates.tag(nil, NEXT) :: any).text == NEXT .. " is out")
 check("tag: mismatch wins", (updates.tag("0.0.1", NEXT) :: any).text == "Reinstall")
+check("tag: repair", (updates.tag(nil, VERSION) :: any).text == "Repair" and (updates.tag(nil, VERSION) :: any).command == updates.COMMAND)
 
 -- The widget: a display whose workspace is the focused one.
 local omniwm, root
@@ -138,13 +141,44 @@ root.render(c)
 omniwm.fire()
 check("visible again: notice shown", c.state.notice ~= nil)
 check("visible again: kept", omniwm.stored.updateNotified == NEXT)
+-- Both were due at once: the mismatch notice waits for the update notice instead of replacing it.
+check("both due: update notice stays up", c.state.notice ~= nil and string.find(c.state.notice.title, NEXT, 1, true) ~= nil)
 root.render(c)
-omniwm.fire()
+omniwm.advance(1)
+check("both due: mismatch waits while it is up", string.find(c.state.notice.title, NEXT, 1, true) ~= nil)
+omniwm.advance(15) -- the update notice's time is up
+root.render(c)
+omniwm.advance(1)
+check("both due: mismatch after it", c.state.notice ~= nil and string.find(c.state.notice.title, "reinstall", 1, true) ~= nil)
 check("mismatch: logged once while it waited", #omniwm.logs == 1, #omniwm.logs)
 local timersAfter = 0
 root.render(c)
 for _, t in omniwm.timers do if not t.cancelled and t.seconds == 1 then timersAfter += 1 end end
 check("both shown: no more tries", timersAfter == 0, timersAfter)
+
+-- Replaced by another notice before its time is up: not kept as shown, and shown again later.
+fresh()
+c = context({ ["signpost.updateAvailable"] = NEXT })
+root.render(c)
+omniwm.advance(1)
+check("replaced: update notice up", c.state.notice ~= nil and omniwm.stored.updateNotified == NEXT)
+root.trigger(c, { name = "show", value = '{"title":"Hello","seconds":3}' })
+check("replaced: the new notice shows", c.state.notice.title == "Hello")
+check("replaced: update not kept as shown", omniwm.stored.updateNotified == nil, omniwm.stored.updateNotified)
+root.render(c)
+omniwm.advance(1)
+check("replaced: waits while the other is up", c.state.notice.title == "Hello")
+omniwm.advance(3)
+root.render(c)
+omniwm.advance(1)
+check("replaced: shown again after", c.state.notice ~= nil and string.find(c.state.notice.title, NEXT, 1, true) ~= nil)
+check("replaced: kept the second time", omniwm.stored.updateNotified == NEXT)
+-- Closed by a click (or the hide trigger): that counts as seen.
+root.trigger(c, { name = "hide" })
+root.render(c)
+local retries = 0
+for _, t in omniwm.timers do if not t.cancelled and t.seconds == 1 then retries += 1 end end
+check("closed: kept, no retry", omniwm.stored.updateNotified == NEXT and retries == 0, retries)
 
 -- Two displays: each arms its own timer and shows the notice only on itself, and only the one
 -- the notice is for (the focused workspace's) shows it. OmniShell lets no instance read
@@ -163,6 +197,16 @@ check("two displays: a timer each", armed == 2, armed)
 omniwm.fire()
 check("two displays: shown once, where it is for", (main.state.notice ~= nil) ~= (other.state.notice ~= nil))
 check("two displays: kept", omniwm.stored.updateNotified == NEXT)
+
+-- A repair: its own notice, shown even after this version's update notice was, and kept apart.
+fresh()
+omniwm.stored.updateNotified = VERSION
+c = context({ ["signpost.updateAvailable"] = VERSION })
+root.render(c)
+omniwm.advance(1)
+check("repair: notice", c.state.notice ~= nil and string.find(c.state.notice.title, "repair", 1, true) ~= nil
+    and c.state.notice.command == updates.COMMAND)
+check("repair: kept apart", omniwm.stored.updateNotified == "repair:" .. VERSION, omniwm.stored.updateNotified)
 
 if failures > 0 then error(failures .. " test(s) failed") end
 print("ok: updates")

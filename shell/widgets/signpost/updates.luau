@@ -18,12 +18,9 @@ updates.VERSION = VERSION
 -- The init.luau command that runs signpost-update (core.luau registers it, fromWidgets).
 updates.COMMAND = "Signpost: Update"
 
--- Key in omniwm.store: the update version a notice was shown for.
+-- Key in omniwm.store: the update version a notice was shown for ("repair:" before it for a
+-- repair, so a repair still shows after that version's update notice did).
 local NOTIFIED = "updateNotified"
-
--- A display that hasn't rendered while the others rendered this many times is taken as gone
--- (unplugged, lid closed): its ctx is dropped, so a notice isn't "shown" where no one sees it. A
--- display still there comes back with its next render.
 
 -- Runs init.luau command `name` from a click. OmniWM 0.9 takes such a click only from a bar,
 -- popout or drawer, not from an island, and raises an error: then the click opens the command
@@ -51,14 +48,27 @@ end
 
 -- The version to update to that the config half published, or nil. The config half publishes
 -- it only when an update is due, and versions can start over (0.1.0 after 0.8.0), so any
--- well-formed version other than this one counts, not only a higher one.
+-- well-formed version counts, not only a higher one. This same version means a repair: an
+-- install that broke off, which the update finishes.
 function updates.available(vars: any): string?
     local v = vars and vars["signpost.updateAvailable"]
-    if updates.parse(v) and not updates.same(v, VERSION) then return v end
+    if updates.parse(v) then return v end
     return nil
 end
 
+-- Whether an available version (updates.available) is a repair of this one.
+function updates.isRepair(latest: string): boolean
+    return updates.same(latest, VERSION)
+end
+
 function updates.updateNotice(latest: string): message.Notice
+    if updates.isRepair(latest) then
+        return (message.check({
+            title = "Signpost needs a repair",
+            text = "The last install broke off · click, then Signpost: Update",
+            symbol = "wrench.and.screwdriver", accent = "amber", seconds = 15, command = updates.COMMAND,
+        })) :: message.Notice
+    end
     return (message.check({
         title = "Signpost " .. latest .. " is out",
         text = "You have " .. VERSION .. " · click, then Signpost: Update",
@@ -81,6 +91,10 @@ function updates.tag(configVersion: string?, latest: string?): any
         return { text = "Reinstall", symbol = "arrow.clockwise.circle", accent = "amber",
             help = "Config " .. configVersion .. ", widget " .. VERSION .. ": run install.sh again" }
     end
+    if latest and updates.isRepair(latest) then
+        return { text = "Repair", symbol = "wrench.and.screwdriver", accent = "amber",
+            help = "The last install broke off. Click, then choose Signpost: Update", command = updates.COMMAND }
+    end
     if latest then
         return { text = latest .. " is out", symbol = "arrow.down.circle", accent = "blue",
             help = "You have " .. VERSION .. ". Click, then choose Signpost: Update", command = updates.COMMAND }
@@ -88,8 +102,9 @@ function updates.tag(configVersion: string?, latest: string?): any
     return nil
 end
 
--- `deps` = { omniwm }. `present(ctx, notice)` shows a notice on that display if it is for it
--- (noticelayer.present) and says whether it did.
+-- `deps` = { omniwm }. `present(ctx, notice, opts)` shows a notice on that display if it is for
+-- it (noticelayer.present) and says whether it did. These notices are polite: they wait while
+-- another notice is up, and one that a later notice replaces counts as not shown.
 function updates.checker(deps, present)
     local omniwm = deps.omniwm
     local s = {
@@ -104,8 +119,9 @@ function updates.checker(deps, present)
     -- (a fullscreen app may hide it) and the notice is for it. Each display arms its own timer
     -- and touches only its own ctx: OmniShell lets an instance read no other display's data. A
     -- gone display's timer never comes back, so nothing is kept for it. `due()` is asked again
-    -- when the timer fires (another display may have shown it meanwhile); `done(shown)` then.
-    local function later(ctx, kind: string, notice, due: () -> boolean, done: (boolean) -> ())
+    -- when the timer fires (another display may have shown it meanwhile); `done(shown)` then,
+    -- and `undo()` if a later notice replaces it before anyone saw it out.
+    local function later(ctx, kind: string, notice, due: () -> boolean, done: (boolean) -> (), undo: () -> ())
         local island = ctx.data.island
         if not island then return end
         local key = kind .. "@" .. context.displayKey(ctx)
@@ -115,7 +131,8 @@ function updates.checker(deps, present)
             s.pending[key] = nil
             if not due() then return end
             local now = ctx.data and ctx.data.island
-            done(now ~= nil and now.visible ~= false and present(ctx, notice))
+            done(now ~= nil and now.visible ~= false
+                and present(ctx, notice, { polite = true, onReplaced = undo }))
         end)
         if not timer then s.pending[key] = nil end
     end
@@ -126,15 +143,20 @@ function updates.checker(deps, present)
         local vars = ctx.data.vars or {}
 
         local latest = updates.available(vars)
-        if latest and s.announced ~= latest then
-            if omniwm.store.get(NOTIFIED) == latest then
-                s.announced = latest
+        local mark = if latest and updates.isRepair(latest) then "repair:" .. latest else latest
+        if latest and s.announced ~= mark then
+            if omniwm.store.get(NOTIFIED) == mark then
+                s.announced = mark
             else
-                later(ctx, "update", updates.updateNotice(latest), function() return s.announced ~= latest end, function(shown)
+                local before = omniwm.store.get(NOTIFIED)
+                later(ctx, "update", updates.updateNotice(latest), function() return s.announced ~= mark end, function(shown)
                     if shown then
-                        s.announced = latest
-                        omniwm.store.set(NOTIFIED, latest)
+                        s.announced = mark
+                        omniwm.store.set(NOTIFIED, mark)
                     end
+                end, function()
+                    if s.announced == mark then s.announced = nil end
+                    if omniwm.store.get(NOTIFIED) == mark then omniwm.store.set(NOTIFIED, before) end
                 end)
             end
         end
@@ -150,6 +172,8 @@ function updates.checker(deps, present)
             local version = configVersion
             later(ctx, "mismatch", updates.mismatchNotice(version), function() return s.mismatch ~= version end, function(shown)
                 if shown then s.mismatch = version end
+            end, function()
+                if s.mismatch == version then s.mismatch = nil end
             end)
         end
         return updates.tag(configVersion, latest)

@@ -112,6 +112,21 @@ launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is up to 
 check("up to date: cleared", last() == "shell unset signpost.updateAvailable", last())
 check("up to date: kept as an answer", stored["signpost.updateCheck"].at == clock)
 
+-- This same version due: an install that broke off. Published, so the update can finish it, but
+-- not kept: a reload (as the repair does) asks again a minute later instead of showing it.
+fresh()
+fire("start")
+launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is out (you have 0.6.0)\n", stderr = "" })
+check("repair: published", last() == "shell set signpost.updateAvailable 0.6.0", last())
+check("repair: not kept", stored["signpost.updateCheck"].latest == nil and stored["signpost.updateCheck"].repair == true)
+fresh(stored)
+fire("saved")
+check("repair: a reload shows nothing", last() == "shell unset signpost.updateAvailable", last())
+fire("start")
+check("repair: a reload asks again", #launches == 1, #launches)
+launches[1].fn({ status = "exited", code = 0, stdout = "Signpost 0.6.0 is up to date\n", stderr = "" })
+check("repair: done, cleared", last() == "shell unset signpost.updateAvailable" and not stored["signpost.updateCheck"].repair)
+
 -- A release lower than this half (versions restarted): published, as signpost-update said it's due.
 fresh()
 fire("start")

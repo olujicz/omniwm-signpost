@@ -4,6 +4,10 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+- An update notice, a reinstall notice or a component's alert no longer counts as shown when another notice replaces it at once: it waits while another notice is up, and comes back if one cut it short.
+- An install that broke off now shows a repair notice and the update button, so you can finish it from the palette or the bar.
+- `signpost-update` refuses a `.signpost-source` with no checkout on its first line, instead of updating from the repository the current folder is in.
+
 ## 0.3.0 (2026-12-14)
 
 - Fewer options for notices and where they sit: `notices = { ownToggles = false, openedElsewhere = false }` replaces `noticeOwnToggles` and `noticeOpenedElsewhere`, and `positions = { window = "top" }` replaces `noticePosition`. The old names still work for now; Signpost logs the new spelling for each.

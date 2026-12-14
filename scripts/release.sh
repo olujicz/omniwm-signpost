@@ -10,6 +10,11 @@ echo "$new" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "usage: scripts/rele
 old=$(cat VERSION)
 [ "$(git symbolic-ref --quiet --short HEAD)" = main ] || { echo "release: not on main" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || { echo "release: uncommitted changes" >&2; exit 1; }
+# This main must contain origin's: a main that is behind or went its own way can't be pushed, and
+# a tag pushed without it would hand users a commit that isn't on main.
+git fetch --quiet origin main || { echo "release: can't fetch origin's main" >&2; exit 1; }
+git merge-base --is-ancestor FETCH_HEAD HEAD \
+    || { echo "release: main is behind origin/main or went its own way; pull (or rebase) first" >&2; exit 1; }
 # Users update to the highest vX.Y.Z on origin, so the new one must be above every release
 # there, not only above VERSION. (A tag only in this checkout, such as one left from before a
 # version restart, is a leftover: delete it with `git tag -d`.)
@@ -33,6 +38,12 @@ awk -v v="$new" -v d="$today" '!done && /^## Unreleased/{print; print ""; print 
     CHANGELOG.md > CHANGELOG.md.new && mv CHANGELOG.md.new CHANGELOG.md
 sh tests/run.sh >/dev/null || { echo "release: tests fail; nothing committed (git checkout . to undo)" >&2; exit 1; }
 git commit --quiet -am "Release $new"
-git tag -a "v$new" -m "Signpost $new"
-echo "Released $new locally. To publish it:"
-echo "  git push origin main v$new"
+# Signed when git has a key to sign with, so `signpost.verifyTags` (CONTRIBUTING.md) accepts it.
+if [ -n "$(git config user.signingkey)" ]; then
+    git tag -s "v$new" -m "Signpost $new"
+else
+    git tag -a "v$new" -m "Signpost $new"
+    echo "release: v$new is not signed (no user.signingkey): updaters with signpost.verifyTags refuse it" >&2
+fi
+echo "Released $new locally. To publish it (--atomic: both or neither):"
+echo "  git push --atomic origin main v$new"

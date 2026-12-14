@@ -36,6 +36,7 @@ return function(deps)
         stopTimer(state)
         state.notice = nil
         state.hovered = nil
+        state.onReplaced = nil
     end
 
     -- Takes the current notice down in `seconds`. False (and logged) when OmniShell refuses the timer.
@@ -48,6 +49,7 @@ return function(deps)
                 state.timer = nil
                 state.notice = nil
                 state.hovered = nil
+                state.onReplaced = nil
             end
         end)
         if not timer then
@@ -92,14 +94,22 @@ return function(deps)
     end
 
     -- Shows a checked notice (message.check) if it is for this display; true when it did.
-    function layer.present(ctx, notice: message.Notice): boolean
+    -- `opts.polite`: an automatic notice (an update, a component's alert) that waits, false,
+    -- while another notice is up, instead of replacing it. `opts.onReplaced`: called if a later
+    -- notice takes this one down before its time is up or anyone closed it, so its caller can
+    -- take back "shown" and try again.
+    function layer.present(ctx, notice: message.Notice, opts: any?): boolean
         if not context.isTarget(ctx, message, notice.display) then return false end
         local state = ctx.state
+        if opts and opts.polite and state.notice ~= nil then return false end
+        local replaced = if state.notice ~= nil then state.onReplaced else nil
         layer.hide(ctx)
+        if replaced then replaced() end
         state.seq = (state.seq or 0) + 1
         -- No timer, no way to take the notice down: skip it rather than leave it up.
         if not arm(state, notice.seconds) then return false end
         state.notice = notice
+        state.onReplaced = opts and opts.onReplaced
         return true
     end
 

@@ -377,6 +377,27 @@ check("alert: not before half a second", hidden.state.notice == nil)
 omniwm.advance(0.1)
 check("alert: shown once the display can be seen", hidden.state.notice ~= nil and hidden.state.notice.title == "Done")
 
+-- An alert replaced by another notice before its time is up: not saved, shown again after it.
+-- And an alert waits while another notice is up instead of replacing it.
+fresh()
+local busy = context("1")
+busy.data.components = { { id = "timer", widget = "timer", title = "Timer" } }
+busy.data.catalog = { { widget = "timer", views = { "compact" } } }
+omniwm.activities.timer = { alert = { id = "8", title = "Done" } }
+root.render(busy)
+omniwm.advance(0.5)
+check("alert replaced: shown first", busy.state.notice ~= nil and busy.state.notice.title == "Done")
+root.trigger(busy, { name = "show", value = '{"title":"Moved","seconds":2}' })
+check("alert replaced: not saved", omniwm.stored.componentAlerts.timer == nil)
+root.render(busy)
+omniwm.advance(0.5)
+check("alert replaced: waits while the other is up", busy.state.notice.title == "Moved")
+omniwm.advance(2)
+root.render(busy)
+omniwm.advance(0.5)
+check("alert replaced: shown again after", busy.state.notice ~= nil and busy.state.notice.title == "Done")
+check("alert replaced: saved the second time", omniwm.stored.componentAlerts.timer == "8")
+
 -- Two monitors of the same model share a name: each is its own display.
 fresh()
 local twinA, twinB = context("2"), context("1")

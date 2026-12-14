@@ -3,10 +3,13 @@
 -- the checkout Signpost was installed from for its newest release (a vX.Y.Z tag; never a
 -- prompt), and a release it says is due goes to the widgets in the shell var
 -- signpost.updateAvailable: the island shows a notice, the signpost-update bar widget a button.
--- signpost-update decides what is due (a newer release, or any release when the installed
--- version is none, as after versions restarted at 0.1.0): this side only passes it on.
+-- signpost-update decides what is due (a newer release, any release when the installed
+-- version is none, as after versions restarted at 0.1.0, or this same version when an install
+-- broke off and needs finishing): this side only passes it on.
 -- The last answer is kept, so a reload publishes it again without asking, but only while this
--- half is still the version that asked: after an install it's dropped and asked again. Tested by
+-- half is still the version that asked: after an install it's dropped and asked again. A repair
+-- (the same version due) isn't kept: the repair reloads the config without changing the
+-- version, so after a reload it is asked again a minute later. Tested by
 -- tests/updatecheck.test.luau.
 
 local updatecheck = {}
@@ -16,7 +19,8 @@ updatecheck.HOUR = 60 * 60
 updatecheck.STARTUP = 60 -- quiet for a minute after the config loads
 updatecheck.VAR = "signpost.updateAvailable"
 -- { at = Unix seconds, latest = release due or nil, installed = this half's version } after an
--- answer; { failedAt, failures, installed } after none.
+-- answer (with repair = true and no latest after a repair was due); { failedAt, failures,
+-- installed } after none.
 local KEY = "signpost.updateCheck"
 
 -- signpost-update with `flag`: from the folder install.sh recorded (line 3 of .signpost-source),
@@ -70,7 +74,7 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
     end
 
     local function publish(latest: any)
-        if type(latest) == "string" and version(latest) and latest ~= current then
+        if type(latest) == "string" and version(latest) then
             wm.dispatch("shell", "set", updatecheck.VAR, latest)
         else
             wm.dispatch("shell", "unset", updatecheck.VAR)
@@ -87,7 +91,7 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
     -- it can't check), 1, 2, 4 … hours, at most a day. A time ahead of the clock (it was set
     -- wrong) counts as long ago.
     local function due(last: any): boolean
-        if type(last) ~= "table" then return true end
+        if type(last) ~= "table" or last.repair then return true end
         local now = clock()
         local at = tonumber(last.at) or tonumber(last.failedAt) or 0
         if at > now then return true end
@@ -120,7 +124,11 @@ function updatecheck.start(wm: any, current: string, now: (() -> number)?)
                     latest = if type(last) == "table" then last.latest else nil })
                 return
             end
-            wm.store.set(KEY, { at = clock(), latest = latest, installed = current })
+            if latest == current then
+                wm.store.set(KEY, { at = clock(), repair = true, installed = current })
+            else
+                wm.store.set(KEY, { at = clock(), latest = latest, installed = current })
+            end
             publish(latest)
         end)
     end

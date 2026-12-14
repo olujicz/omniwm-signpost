@@ -59,6 +59,8 @@ main() {
 
     [ -f "$record" ] || here "no $record; run install.sh from your checkout once"
     src=$(sed -n 1p "$record")
+    # Never empty: `git -C ""` would use whatever repository the current folder is in.
+    [ -n "$src" ] || here "$record names no checkout; run install.sh from your checkout again"
     how=$(sed -n 2p "$record")
     bin=$(sed -n 3p "$record")
     [ -n "$bin" ] || bin=$(dirname "$0")

@@ -21,12 +21,15 @@ local none = render({})
 check("up to date: nothing", none.w == 0 and none.h == 0 and none.onClick == nil)
 check("junk version: nothing", render({ ["signpost.updateAvailable"] = "soon" }).w == 0)
 check("pre-release: nothing", render({ ["signpost.updateAvailable"] = "0.9.0-beta" }).w == 0)
-check("installed version: nothing", render({ ["signpost.updateAvailable"] = INSTALLED }).w == 0
-    and render({ ["signpost.updateAvailable"] = "v" .. INSTALLED }).w == 0)
+-- The installed version itself: an install that broke off, which the update finishes.
+local repair = render({ ["signpost.updateAvailable"] = "v" .. INSTALLED })
+check("installed version: a repair button", repair.key == "update" and string.find(repair.help, "broke off", 1, true) ~= nil, repair.help)
 -- Versions start over with tag releases: any other well-formed version is an update.
 check("lower version after a restart: a button", render({ ["signpost.updateAvailable"] = "0.1.0" }).key == "update")
-check("available: differs from the installed one", button.available({ ["signpost.updateAvailable"] = "0.1.0" }, INSTALLED) == "0.1.0"
-    and button.available({ ["signpost.updateAvailable"] = INSTALLED }, INSTALLED) == nil)
+check("available: any well-formed version", button.available({ ["signpost.updateAvailable"] = "0.1.0" }) == "0.1.0"
+    and button.available({ ["signpost.updateAvailable"] = INSTALLED }) == INSTALLED)
+check("repair: only the installed version", button.isRepair(INSTALLED, INSTALLED) and not button.isRepair("0.1.0", INSTALLED)
+    and not button.isRepair(INSTALLED, nil))
 local b = render({ ["signpost.updateAvailable"] = "0.7.0" })
 check("newer: a button", b.key == "update" and b.w == button.SIZE and b.cursor == "pointer")
 check("newer: says which", string.find(b.help, "0.7.0", 1, true) ~= nil)

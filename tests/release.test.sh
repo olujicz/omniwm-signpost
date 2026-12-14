@@ -24,7 +24,7 @@ g -C "$co" add -A
 g -C "$co" commit -m start
 g -C "$co" tag -a "v$old" -m "$old"
 g -C "$co" push origin main "v$old"
-for kv in user.name=test user.email=test@example.com tag.gpgSign=false commit.gpgSign=false; do
+for kv in user.name=test user.email=test@example.com tag.gpgSign=false commit.gpgSign=false user.signingkey=; do
     g -C "$co" config "${kv%%=*}" "${kv#*=}"
 done
 rel() { (cd "$co" && sh scripts/release.sh "$@") >"$tmp/out" 2>&1; }
@@ -43,6 +43,17 @@ check "below origin: says so" 'grep -q "not newer than 40.0.0" "$tmp/out"'
 # Not newer than VERSION: refused.
 if rel "$old"; then echo "FAIL same version accepted"; fail=1; fi
 
+# Behind origin/main (someone pushed): refused before anything changes.
+g clone "$tmp/origin.git" "$tmp/other"
+echo "- elsewhere" >> "$tmp/other/README.md"
+g -C "$tmp/other" -c user.name=test -c user.email=test@example.com commit -am elsewhere
+g -C "$tmp/other" push origin main
+head=$(git -C "$co" rev-parse HEAD)
+if rel 41.0.0; then echo "FAIL behind origin accepted"; fail=1; fi
+check "behind origin: says so" 'grep -q "behind origin/main" "$tmp/out"'
+check "behind origin: nothing changed" '[ "$(git -C "$co" rev-parse HEAD)" = "$head" ] && [ "$(cat "$co/VERSION")" = "$old" ]'
+g -C "$co" pull --quiet --no-rebase origin main
+
 # A release: versions set everywhere, changelog dated, committed and tagged, nothing pushed.
 rel 41.0.0
 check "release: says so" 'grep -q "Released 41.0.0" "$tmp/out"'
@@ -52,6 +63,8 @@ check "release: changelog" 'grep -q "^## 41.0.0 (" "$co/CHANGELOG.md" && grep -q
 check "release: tagged" 'git -C "$co" rev-parse -q --verify refs/tags/v41.0.0 >/dev/null'
 check "release: clean tree" '[ -z "$(git -C "$co" status --porcelain)" ]'
 check "release: not pushed" '! git -C "$co" ls-remote --tags origin | grep -q v41.0.0'
+check "release: atomic push" 'grep -q "git push --atomic origin main v41.0.0" "$tmp/out"'
+check "release: unsigned, said so" 'grep -q "not signed" "$tmp/out"'
 
 # A version.luau that doesn't say the old version: stopped before anything is committed.
 echo "- Another." > "$tmp/entry"

@@ -4,7 +4,7 @@
 -- each new id shows one notice on the focused display, titled by the component when the alert
 -- has no title (OmniWM's lake timer sends only an id). The last id shown per component is saved,
 -- so a reload doesn't show it again. Tested by tests/root.test.luau.
---   deps = { omniwm }; present(ctx, notice) = noticelayer.present
+--   deps = { omniwm }; present(ctx, notice, opts) = noticelayer.present
 
 local message = require("./message")
 local context = require("./context")
@@ -59,7 +59,16 @@ return function(deps, present)
             local timer = omniwm.after(0.5, function()
                 if seen[id] == alertId then return end
                 local now = ctx.data and ctx.data.island
-                if now ~= nil and now.visible ~= false and present(ctx, notice) then
+                local before = seen[id]
+                -- Polite: it waits while another notice is up. Replaced before its time, it
+                -- isn't seen: taken back, and tried again on a later render.
+                local function undo()
+                    if seen[id] ~= alertId then return end
+                    seen[id] = before
+                    omniwm.store.set(KEY, seen)
+                    if asked[key] == alertId then asked[key] = nil end
+                end
+                if now ~= nil and now.visible ~= false and present(ctx, notice, { polite = true, onReplaced = undo }) then
                     seen[id] = alertId
                     omniwm.store.set(KEY, seen)
                 elseif asked[key] == alertId then
