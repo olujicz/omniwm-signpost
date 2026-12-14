@@ -4,6 +4,8 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+## 0.2.0 (2026-12-14)
+
 - Meeting mode is gone, with its palette command, its chip and the `meetingMode`, `meetingApps`, `keys.meeting` and `positions.meetingChip` options. Signpost now sticks to notices and the cheat sheet. Remove those options from `setup{}`: Signpost logs them as unknown. Alerts stay, so Mullion's meeting alert with Join still works.
 - An island component's alert is no longer lost when the focused display is hidden by a fullscreen app: it shows once the display can be seen. Two monitors of the same model no longer share one alert or update notice.
 - Two updates started at the same moment can no longer both take over a lock left behind and install at once, and a lock left by a run that died no longer blocks updates for good when its process number is used again.
