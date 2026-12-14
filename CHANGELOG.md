@@ -4,6 +4,8 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+## 0.4.0 (2026-12-14)
+
 - An update notice, a reinstall notice or a component's alert no longer counts as shown when another notice replaces it at once: it waits while another notice is up, and comes back if one cut it short.
 - Updating is simpler: run `signpost-update` in a terminal. The "Signpost: Update" palette command, the update in the background with its log and lock, the repair notice and the `signpost-update` bar widget are gone. The daily check, its notice and the cheat sheet's tag stay, and now say to run `signpost-update`. The installer removes the old bar widget (backing it up if you changed it): take `"signpost-update"` out of your bar in `shell/shell.luau`.
 - The cheat sheet's switches moved into `cheatSheet = { … }`, as the notices' did: `runsActions`, `followsMode`, `followsLayout`, `workspaces` and `floating` replace `sheetRunsActions`, `sheetFollowsMode`, `sheetFollowsLayout`, `showWorkspaces` and `showFloating`. Signpost logs the new spelling for each old one it finds.
