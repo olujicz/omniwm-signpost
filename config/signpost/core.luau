@@ -32,8 +32,6 @@ function core.positionVar(p: { at: string, x: number, y: number }): string
     return p.at .. " " .. tostring(math.floor(p.x + 0.5)) .. " " .. tostring(math.floor(p.y + 0.5))
 end
 local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars the last publish set
--- Meeting mode's saved meeting and chip, removed after 0.1.0: cleared once at start.
-local MEETING_KEY = "signpost.meeting"
 local ELSEWHERE_KEY = "signpost.lastElsewhere" -- the bring key's window, kept across reloads
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
 local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
@@ -316,22 +314,8 @@ function core.make(wm: any): (options: any?) -> ()
                     wm.dispatch("shell", "unset", "signpost.position." .. piece)
                 end
             end
-            if opts.followAppearance then
-                wm.dispatch("shell", "unset", "signpost.theme")
-            else
-                wm.dispatch("shell", "set", "signpost.theme", "dark")
-            end
             -- This half's version, which the widget compares with its own (a reinstall warning).
             wm.dispatch("shell", "set", "signpost.configVersion", VERSION)
-            if opts.tint then
-                wm.dispatch("shell", "set", "signpost.tint", tostring(opts.tint))
-            else
-                wm.dispatch("shell", "unset", "signpost.tint")
-            end
-            -- Left by meeting mode (removed after 0.1.0).
-            if wm.store.get(MEETING_KEY) ~= nil then wm.store.set(MEETING_KEY, nil) end
-            wm.dispatch("shell", "unset", "signpost.meetingChip")
-            wm.dispatch("shell", "unset", "signpost.chip") -- from 0.3.0's pause chip
             -- Last: a trigger is refused while automation is off or Overview is open, and a
             -- refusal drops the rest of this callback.
             if opts.style then
@@ -339,23 +323,21 @@ function core.make(wm: any): (options: any?) -> ()
             end
         end)
 
-        -- Without a tint of its own, Signpost follows macOS's Liquid Glass setting: read it at
-        -- start, and again when System Settings loses focus (where it is changed) or after wake.
-        if not opts.tint then
-            local last: string? = nil
-            local function readGlass()
-                wm.launch(GLASS_READ, function(result: any)
-                    local value = core.glassTint(result)
-                    if value and value ~= last then
-                        last = value
-                        wm.dispatch("shell", "set", "signpost.glassTint", value)
-                    end
-                end)
-            end
-            wm.timer({ afterSeconds = 1 }, readGlass)
-            wm.on("app.deactivated", readGlass, { filter = { bundleId = SETTINGS_APP } })
-            wm.on("system.wake", readGlass)
+        -- Signpost follows macOS's Liquid Glass setting: read it at start, and again when System
+        -- Settings loses focus (where it is changed) or after wake.
+        local last: string? = nil
+        local function readGlass()
+            wm.launch(GLASS_READ, function(result: any)
+                local value = core.glassTint(result)
+                if value and value ~= last then
+                    last = value
+                    wm.dispatch("shell", "set", "signpost.glassTint", value)
+                end
+            end)
         end
+        wm.timer({ afterSeconds = 1 }, readGlass)
+        wm.on("app.deactivated", readGlass, { filter = { bundleId = SETTINGS_APP } })
+        wm.on("system.wake", readGlass)
 
         -- The keyboard mode goes to the widget for the mode-aware sheet.
         if opts.cheatSheet and opts.sheetFollowsMode then

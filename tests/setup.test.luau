@@ -96,7 +96,6 @@ check("both on: publishes", has("shell set signpost.sheet.count 1"))
 check("both on: remembers chunk count", stored["signpost.sheetChunks"] == 1, stored["signpost.sheetChunks"])
 
 check("both on: mode hook", has("on keybinds.submap"))
-check("both on: old chip var cleared", has("shell unset signpost.chip"))
 
 -- Float/tile notices: your own toggle too, without "you toggled it"; rules' changes as before.
 local function state(override: string?)
@@ -217,25 +216,6 @@ check("update: no palette command", commands["Signpost: Update"] == nil)
 check("update: no check", #launches == 0 and not has("shell unset signpost.updateAvailable"))
 check("update: old switch logged", has("log signpost: unknown option updateCheck (gone in 0.5.0: to update, pull your checkout and run install.sh)"))
 
--- Meeting mode is gone: what it left before a reload is cleared, and its options are unknown.
-reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
-fresh()({ settings = settings, meetingMode = true, keys = { meeting = "Y" } })
-runTimers()
-check("meeting mode gone: saved meeting and chip cleared", stored["signpost.meeting"] == nil
-    and has("shell unset signpost.meetingChip"))
-check("meeting mode gone: no command, no key", not has("command Signpost: Meeting Mode")
-    and not has("key Control+Option+Command+Y"))
-check("meeting mode gone: options logged", has("log signpost: unknown option meetingMode"))
-
--- Appearance switch reaches the widget.
-reset()
-fresh()({ settings = settings, followAppearance = false })
-runTimers()
-check("appearance off: always dark", has("shell set signpost.theme dark"))
-reset()
-fresh()({ settings = settings })
-runTimers()
-check("appearance on: var cleared", has("shell unset signpost.theme"))
 
 -- Style: the option reaches the widget at reload; without it the widget keeps what was picked.
 reset()
@@ -243,17 +223,10 @@ fresh()({ settings = settings, style = "solid" })
 runTimers()
 check("style option: sent to the widget", has("shell trigger signpost style solid"))
 check("style: palette commands", has("command Signpost Style: Glass") and has("command Signpost Style: Solid"))
-check("tint option: var set", (function()
-    reset()
-    fresh()({ settings = settings, tint = 0.7 })
-    runTimers()
-    return has("shell set signpost.tint 0.7")
-end)())
 reset()
 fresh()({ settings = settings })
 runTimers()
 check("no style option: widget keeps its own", not has("shell trigger signpost style"))
-check("no tint option: var cleared", has("shell unset signpost.tint"))
 
 -- The config half's version reaches the widget.
 reset()
@@ -408,10 +381,6 @@ check("glass: unchanged, not sent again", #calls == before)
 onDeactivated()
 glassReads[3].fn({ status = "exited", code = 0, stdout = "0\n" })
 check("glass: change sent", has("shell set signpost.glassTint 0"))
-reset()
-fresh()({ settings = settings, tint = 0.5 })
-runTimers()
-check("glass: own tint, not read", #glassReads == 0 and not has("on app.deactivated"))
 check("glassTint: missing key is Clear", core.glassTint({ status = "exited", code = 1, stdout = "" }) == "0")
 check("glassTint: unreadable", core.glassTint({ status = "timed-out", stdout = "" }) == nil
     and core.glassTint({ status = "exited", code = 0, stdout = "x" }) == nil)

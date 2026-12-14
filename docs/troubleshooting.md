@@ -50,7 +50,7 @@ Signpost asks Spotlight which apps are installed when OmniWM loads your config. 
 
 Glass shows a blur of whatever is behind it, so a busy wallpaper or window shows through. Two fixes:
 
-- Raise `tint`, for example `tint = 0.8`, to cover more of the glass with the theme's color. Or set System Settings › Appearance › Liquid Glass to Tinted, which Signpost follows when `tint` is unset.
+- Set System Settings › Appearance › Liquid Glass to Tinted. Signpost follows it and covers more of the glass with the theme's color.
 - Switch to the solid style with "Signpost Style: Solid" in the palette, or `style = "solid"` in `setup()`.
 
 ## "Signpost needs a reinstall"

@@ -14,7 +14,6 @@ run() { "$here/install.sh" "$@" >"$tmp/out" 2>&1; }
 run "$cfg"
 check "copy: config"  '[ -f "$cfg/signpost/setup.luau" ] && [ ! -L "$cfg/signpost" ]'
 check "copy: widget"  '[ -f "$cfg/shell/widgets/signpost/init.luau" ]'
-check "copy: no bar widget" '[ ! -e "$cfg/shell/widgets/signpost-update" ]'
 check "copy: cli"     '[ -x "$tmp/bin/signpost-notice" ]'
 check "copy: no update cli, no source record" '[ ! -e "$tmp/bin/signpost-update" ] && [ ! -e "$cfg/.signpost-source" ]'
 check "copy: no backup when nothing was there" '[ ! -d "$cfg/.backups" ]'
@@ -97,35 +96,11 @@ check ".DS_Store: no backup" '[ ! -d "$cfg/.backups" ]'
 touch "$cfg/signpost/mine.luau"
 run "$cfg"
 check "added file: backed up" 'ls "$cfg"/.backups/*/signpost/mine.luau >/dev/null 2>&1'
-check "no completion record" '[ ! -e "$cfg/.signpost-installed" ]'
 check "no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
-
-# Up to 0.3.0 there was an update bar widget, a completion record and an update lock and log:
-# all removed, the widget backed up if it was changed, and the bar named.
-rm -rf "$cfg/.backups"
-mkdir -p "$cfg/shell/widgets/signpost-update" "$cfg/.signpost-update.lock"
-echo "-- old" > "$cfg/shell/widgets/signpost-update/init.luau"
-(cd "$cfg/shell/widgets/signpost-update" && find . -type f ! -name .installed | LC_ALL=C sort |
-    while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done) | cksum > "$cfg/shell/widgets/signpost-update/.installed"
-echo 0.3.0 > "$cfg/.signpost-installed"; echo log > "$cfg/.signpost-update.log"
-run "$cfg"
-check "retired widget: removed" '[ ! -e "$cfg/shell/widgets/signpost-update" ]'
-check "retired widget: untouched, no backup" '[ ! -d "$cfg/.backups" ]'
-check "retired widget, not in a bar: no note" '! grep -q "out of your bar" "$tmp/out"'
-check "retired files: removed" '[ ! -e "$cfg/.signpost-installed" ] && [ ! -e "$cfg/.signpost-update.log" ] && [ ! -e "$cfg/.signpost-update.lock" ]'
-mkdir -p "$cfg/shell/widgets/signpost-update"; echo "-- mine" > "$cfg/shell/widgets/signpost-update/init.luau"
-cp "$cfg/shell/shell.luau" "$tmp/shell.keep"
-printf -- '-- "signpost-update" in a comment\nreturn { trailing = { "media", "signpost-update" } }\n' > "$cfg/shell/shell.luau"
-run "$cfg"
-check "retired widget, in a bar: says to take it out" 'grep -q "out of your bar" "$tmp/out"'
-cp "$tmp/shell.keep" "$cfg/shell/shell.luau"
-check "retired widget, changed: backed up" 'grep -q mine "$cfg"/.backups/*/shell/widgets/signpost-update/init.luau'
-run "$cfg"
-check "nothing retired: no note" '! grep -q "out of your bar" "$tmp/out"'
-rm -rf "$cfg/.backups"
 
 # Up to 0.4.0 there was a signpost-update command and its record: removed, the command backed
 # up if it was changed. A link into this checkout goes; one into another checkout stays.
+rm -rf "$cfg/.backups"
 printf '#!/bin/sh\n' > "$tmp/bin/signpost-update"; cksum < "$tmp/bin/signpost-update" > "$cfg/.signpost-update.installed"
 printf '%s\ncopy\n%s\n' "$here" "$tmp/bin" > "$cfg/.signpost-source"
 run "$cfg"

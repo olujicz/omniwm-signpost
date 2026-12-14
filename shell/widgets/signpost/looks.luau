@@ -253,9 +253,9 @@ local function hudMark(t, m, ink: string?)
         else t.ui.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = ink or m.accent }
 end
 
--- The solid style's HUD: an opaque card like its banner (even with a tint set by hand: on a card
--- this big any see-through lets text behind it be read), with the accent as a short bar along the
--- top (the banner has it down its side) and the title in the accent.
+-- The solid style's HUD: an opaque card like its banner (on a card this big any see-through lets
+-- text behind it be read), with the accent as a short bar along the top (the banner has it down
+-- its side) and the title in the accent.
 local function solidHud(t, m)
     local U, C = t.ui, t.C
     return U.stack, {

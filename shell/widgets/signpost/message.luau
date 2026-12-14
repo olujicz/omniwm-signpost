@@ -44,9 +44,6 @@ message.ACCENTS = ACCENTS
 -- tests/message.test.luau and tests/notice-cli.test.sh check them against this one.
 message.LOOKS = { "glass", "banner", "hud" }
 
--- Looks that were removed: a notice or `look` trigger naming one gets the default look.
-message.RETIRED = { chip = true, pill = true }
-
 function message.isLook(name: string): boolean
     return table.find(message.LOOKS, name) ~= nil
 end
@@ -107,9 +104,7 @@ function message.check(t: any): (Notice?, string?)
     local look: string? = nil
     if t.look ~= nil then
         local l = tostring(t.look)
-        if message.RETIRED[l] then
-            look = nil
-        elseif not message.isLook(l) then
+        if not message.isLook(l) then
             return nil, "unknown look: " .. l
         else
             look = l

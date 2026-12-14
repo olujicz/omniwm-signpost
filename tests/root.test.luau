@@ -440,10 +440,6 @@ root.trigger(c, { name = "look", value = "hud" })
 check("look: saved", omniwm.stored.look == "hud" and c.state.look == "hud")
 root.trigger(c, { name = "look", value = "nope" })
 check("look: unknown logged", #omniwm.logs == 1)
--- A removed look: the default look again, and a log line saying so.
-root.trigger(c, { name = "look", value = "chip" })
-check("look: removed one falls back", omniwm.stored.look == "" and c.state.look == "" and #omniwm.logs == 2
-    and string.find(omniwm.logs[2], "removed", 1, true) ~= nil)
 omniwm.logs = {}
 root.trigger(c, { name = "style", value = "solid" })
 check("style: saved", omniwm.stored.style == "solid")
@@ -676,9 +672,6 @@ tree = key(root.render(c), "notice")
 check("glass hud: unbadged symbol keeps accent role", key(tree, "mark").color == "green", key(tree, "mark").color)
 check("glass hud: text allows 2 lines when there is no detail", key(tree, "text").lines == 2, key(tree, "text").lines)
 root.trigger(c, { name = "style", value = "solid" })
--- A notice naming a removed look shows in the default look.
-root.trigger(c, { name = "show", value = '{"title":"T","look":"chip"}' })
-check("removed look: shown in the default", key(root.render(c), "notice") ~= nil)
 root.trigger(c, { name = "style", value = "glass" })
 root.trigger(c, { name = "show", value = '{"title":"Glass","text":"second line","look":"glass"}' })
 tree = key(root.render(c), "notice")
@@ -686,14 +679,14 @@ local label, second = key(tree, "label"), key(tree, "second")
 check("glass look: second line in the text color", label ~= nil and second ~= nil and second.color == label.color
     and second.size == 12, second and second.color)
 
--- The pill look is gone: a notice naming it shows in the default look.
+-- A saved look that is gone (pill, before 0.5.0): notices take the default look.
 fresh()
+omniwm.stored.look = "pill"
 c = context("1")
-root.trigger(c, { name = "show", value = '{"title":"Pill","look":"pill"}' })
-check("pill: retired, default look", c.state.notice ~= nil and c.state.notice.look == nil and key(root.render(c), "glass") ~= nil)
+root.trigger(c, { name = "show", value = '{"title":"Pill"}' })
+check("unknown saved look: default look", c.state.notice ~= nil and key(root.render(c), "glass") ~= nil)
 root.trigger(c, { name = "look", value = "pill" })
-check("pill: as the default look, retired and logged", omniwm.stored.look == ""
-    and string.find(omniwm.logs[#omniwm.logs], "pill look was removed", 1, true) ~= nil, omniwm.logs[#omniwm.logs])
+check("unknown look trigger: logged", omniwm.logs[#omniwm.logs] == "signpost: unknown look: pill", omniwm.logs[#omniwm.logs])
 for _, look in { "glass", "banner", "hud" } do
     root.trigger(c, { name = "show", value = '{"title":"T","look":"' .. look .. '","symbol":"bolt","bundle":"com.example.gone"}' })
     local shown = key(key(root.render(c), "notice"), "icon")

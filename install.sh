@@ -88,19 +88,8 @@ code() {
 requires() { code "$dir/init.luau" | grep -q 'signpost/setup'; }
 island_root() { code "$dir/shell/shell.luau" | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; }
 
-# What earlier versions left that this one has no use for. Sets `retired` when the old bar
-# widget was there.
+# What earlier versions left that this one has no use for.
 retire() {
-    # Left by versions up to 0.3.0: the update bar widget (gone in 0.4.0; one you changed is backed up
-    # first), the completion record and the background update's lock and log.
-    retired=0
-    old="$dir/shell/widgets/signpost-update"
-    if [ -L "$old" ]; then rm "$old"; retired=1
-    elif [ -d "$old" ]; then
-        recorded "$old" || keep "$old" shell/widgets/signpost-update
-        rm -rf "$old"; retired=1
-    fi
-    rm -rf "$dir/.signpost-installed" "$dir/.signpost-update.log" "$dir/.signpost-update.lock" "$dir/.signpost-update.lock.takeover"
     # Left by versions up to 0.4.0: the signpost-update command (a copy you changed is backed up
     # first, a link to another checkout is left alone) and its record of where Signpost came from.
     cli="$bin/signpost-update"
@@ -246,10 +235,6 @@ how=installed; [ "$link" = 1 ] && how="linked from $here"
 echo "signpost $(cat "$here/VERSION") $how into $dir"
 if [ -d "$backup" ]; then
     echo "  your changed copy is in $backup"
-fi
-# Named only while a bar still lists it (comments aside).
-if [ "$retired" = 1 ] && code "$dir/shell/shell.luau" | grep -q '"signpost-update"'; then
-    echo "  removed the signpost-update bar widget: take \"signpost-update\" out of your bar in shell/shell.luau"
 fi
 case ":$PATH:" in
     *":$bin:"*) ;;

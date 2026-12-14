@@ -34,8 +34,6 @@ export type Options = {
     sheetFollowsMode: boolean,
     sheetRunsActions: boolean,
     columnMap: boolean,
-    followAppearance: boolean,
-    tint: number?,
     style: string?,
     noticePosition: string,
     positions: { [string]: Position }?,
@@ -51,8 +49,8 @@ export type Options = {
 }
 
 local KNOWN = {
-    notices = "boolean|table", cheatSheet = "boolean|table", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", componentsOnHover = "boolean",
-    tint = "number", style = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
+    notices = "boolean|table", cheatSheet = "boolean|table", columnMap = "boolean", bringHere = "boolean", componentsOnHover = "boolean",
+    style = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true }
 -- notices = { … } and cheatSheet = { … }: their switches, each to its field in Options, in the
@@ -64,15 +62,9 @@ local SWITCHES: { [string]: { { string } } } = {
 }
 -- Options earlier versions had, removed since: unknown now, but the log says what took their place.
 local REMOVED = {
-    noticeOwnToggles = "now notices = { ownToggles = … }",
-    noticeOpenedElsewhere = "now notices = { openedElsewhere = … }",
-    noticePosition = "now positions = { window = … }",
-    sheetRunsActions = "now cheatSheet = { runsActions = … }",
-    sheetFollowsMode = "now cheatSheet = { followsMode = … }",
-    sheetFollowsLayout = "now cheatSheet = { followsLayout = … }",
-    showWorkspaces = "now cheatSheet = { workspaces = … }",
-    showFloating = "now cheatSheet = { floating = … }",
     updateCheck = "gone in 0.5.0: to update, pull your checkout and run install.sh",
+    tint = "gone in 0.5.0: Signpost follows System Settings › Appearance › Liquid Glass",
+    followAppearance = "gone in 0.5.0: Signpost follows your shell theme and macOS light and dark mode",
 }
 
 -- One key for keys = { … }: a single character other than "+" or a space, or a key name
@@ -93,7 +85,7 @@ function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
         noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
-        columnMap = true, followAppearance = true, bringHere = true,
+        columnMap = true, bringHere = true,
         componentsOnHover = false, noticePosition = "bottom" }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
@@ -148,16 +140,8 @@ function options.normalize(raw: any): (Options, { string })
         end
     end
     if ok("columnMap") then out.columnMap = raw.columnMap end
-    if ok("followAppearance") then out.followAppearance = raw.followAppearance end
     if ok("bringHere") then out.bringHere = raw.bringHere end
     if ok("componentsOnHover") then out.componentsOnHover = raw.componentsOnHover end
-    if ok("tint") then
-        if finite(raw.tint) and raw.tint >= 0 and raw.tint <= 1 then
-            out.tint = raw.tint
-        else
-            table.insert(problems, "tint must be from 0 to 1, got " .. tostring(raw.tint))
-        end
-    end
     if ok("style") then
         if table.find(options.STYLES, raw.style) then
             out.style = raw.style

@@ -9,8 +9,10 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 - An upgrade no longer shows a false "Signpost needs a reinstall" notice while the config half catches up with the new widget.
 - The cheat sheet works with app rules for many apps: past about 70, the Spotlight query was too long for OmniWM and the sheet never got its data.
 - Looking for installed apps takes a few hundredths of a second at reload instead of most of a second.
-- A `style` option no longer stops the version check and the tint from reaching the widget when OmniWM refuses the style switch (automation off, Overview open).
+- A `style` option no longer stops the version check from reaching the widget when OmniWM refuses the style switch (automation off, Overview open).
 - The installer ignores commented-out lines in `init.luau` and `shell.luau`.
+- The `tint` and `followAppearance` options are gone. Signpost follows System Settings › Appearance › Liquid Glass for the tint, and your shell theme and macOS light and dark mode for its colors. `setup()` logs either option as unknown and says so.
+- Upgrades from 0.3.0 and older are no longer cleaned up: the hints for options removed in 0.2.0 and 0.3.0 are gone, and so is the cleanup of meeting mode, the pause chip, the pill look and the 0.3.0 update bar widget. Coming from 0.3.0 or older, upgrade through 0.4.0 first.
 
 ## 0.4.0 (2026-12-14)
 

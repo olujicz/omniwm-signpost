@@ -44,8 +44,8 @@ notices = { ownToggles = false },
 | Option | Default | What it does |
 |---|---|---|
 | `style` | `"glass"` | `"glass"` puts notices, the sheet and the chips on Liquid Glass. `"solid"` puts them on opaque cards: notices show as a banner with an accent bar, or as a solid HUD. |
-| `tint` | macOS | How much of the theme's color covers the glass, from `0` (a clear blur) to `1` (solid). Unset, it follows System Settings › Appearance › Liquid Glass (Clear to Tinted) and changes with it. |
-| `followAppearance` | `true` | Use your shell theme's colors and follow macOS light and dark mode. `false` keeps Signpost's original always-dark look. |
+
+Signpost uses your shell theme's colors and follows macOS light and dark mode. How much of the theme's color covers the glass follows System Settings › Appearance › Liquid Glass (Clear to Tinted) and changes with it.
 
 The palette switches the style too, with "Signpost Style: Glass" and "Signpost Style: Solid". Signpost keeps that choice across restarts, but a `style` option in `init.luau` wins when the config reloads.
 
@@ -92,7 +92,7 @@ A piece slides in from its own edge.
 cheatSheet = { runsActions = false, floating = false },
 ```
 
-Up to 0.3.0 these were `sheetRunsActions`, `sheetFollowsMode`, `sheetFollowsLayout`, `showWorkspaces` and `showFloating`. Signpost now logs those as unknown, with the new spelling.
+Up to 0.3.0 these were `sheetRunsActions`, `sheetFollowsMode`, `sheetFollowsLayout`, `showWorkspaces` and `showFloating`. Signpost logs those as unknown options.
 
 Action ids are the `id` values in the `hotkeys` list of your `settings.luau`, such as `toggleScratchpad.1` or `switchWorkspace.3`. The start of an id hides every row that begins with it, so `"switchWorkspace"` hides every "Go to workspace" row:
 

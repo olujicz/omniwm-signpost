@@ -53,8 +53,6 @@ n = parse({ title = "a", look = "hud" })
 check("look hud", n and n.look == "hud")
 n, err = parse({ title = "a", look = "neon" })
 check("look unknown", n == nil and err == "unknown look: neon")
-n = parse({ title = "a", look = "chip" })
-check("look removed: default", n and n.look == nil)
 
 n, err = parse({})
 check("title missing", n == nil and err == "title is required")
@@ -183,7 +181,7 @@ for _, look in { "glass", "banner" } do
     check("width: " .. look .. " as built", w == builtWidth(look, colors.themed), w)
     check("width: " .. look .. " at most its widest", w <= looks.MAX_WIDTH[look], w)
 end
-local solid = colors.make(nil, nil, "solid")
+local solid = colors.make(nil, "solid")
 check("width: solid draws glass as its banner", looks.width("glass", solid, long) == looks.width("banner", solid, long))
 check("width: solid banner is wide for long text", looks.width("banner", solid, long) > 300, looks.width("banner", solid, long))
 local edge = message.windowPlacement({ x = 1620, y = 100, w = 300, h = 600 }, 1920, 1080, 33, 44, 28,

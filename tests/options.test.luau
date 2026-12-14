@@ -30,22 +30,12 @@ check("hide list: bad entry dropped", o.hide ~= nil and #o.hide == 1 and o.hide[
 o, problems = options.normalize({ labels = { a = "b", c = 1 } })
 check("labels: bad entry dropped", o.labels ~= nil and o.labels.a == "b" and o.labels.c == nil and #problems == 1)
 
-o, problems = options.normalize({ tint = 0.7 })
-check("tint kept", o.tint == 0.7 and #problems == 0)
-o, problems = options.normalize({ tint = 2 })
-check("tint out of range: dropped", o.tint == nil and #problems == 1, problems[1])
-o, problems = options.normalize({ tint = 0 / 0 })
-check("tint NaN: dropped", o.tint == nil and #problems == 1, problems[1])
-o, problems = options.normalize({ tint = math.huge })
-check("tint infinite: dropped", o.tint == nil and #problems == 1, problems[1])
 for _, bad in { math.huge, -math.huge, 0 / 0 } do
     o, problems = options.normalize({ positions = { notice = { at = "top", x = bad, y = 0 }, hud = { at = "top", x = 0, y = bad } } })
     check("positions: non-finite nudge dropped (" .. tostring(bad) .. ")",
         o.positions ~= nil and o.positions.notice == nil and o.positions.hud == nil and #problems == 2, #problems)
 end
 check("finite", options.finite(1.5) and not options.finite(math.huge) and not options.finite(0 / 0) and not options.finite("1"))
-o, problems = options.normalize({ tint = "solid" })
-check("tint not a number: dropped", o.tint == nil and #problems == 1, problems[1])
 
 o, problems = options.normalize({ style = "solid" })
 check("style kept", o.style == "solid" and #problems == 0)
@@ -53,10 +43,15 @@ o, problems = options.normalize({ positions = { window = "top" } })
 check("positions.window kept", o.noticePosition == "top" and #problems == 0, problems[1])
 o, problems = options.normalize({ positions = { window = "left" } })
 check("unknown positions.window: bottom", o.noticePosition == "bottom" and #problems == 1, problems[1])
--- 0.2.0's noticePosition is gone: unknown, and the log names the new spelling.
-o, problems = options.normalize({ noticePosition = "top" })
-check("noticePosition: removed, new spelling named", o.noticePosition == "bottom" and #problems == 1
-    and string.find(problems[1], "unknown option noticePosition (now positions = { window", 1, true) ~= nil, problems[1])
+-- 0.5.0 took out tint and followAppearance: unknown, and the log says what Signpost does instead.
+o, problems = options.normalize({ tint = 0.7 })
+check("tint: removed, glass setting named", #problems == 1
+    and string.find(problems[1], "unknown option tint (gone in 0.5.0: Signpost follows System Settings", 1, true) ~= nil,
+    problems[1])
+o, problems = options.normalize({ followAppearance = false })
+check("followAppearance: removed, light and dark named", #problems == 1
+    and string.find(problems[1], "unknown option followAppearance (gone in 0.5.0: Signpost follows your shell theme", 1, true)
+        ~= nil, problems[1])
 
 -- positions: a spot name or { at, x, y }; plain names map to OmniShell aligns.
 o, problems = options.normalize({ positions = { notice = "topRight", columnMap = { at = "middle", x = 3, y = -8 },
@@ -80,7 +75,7 @@ check("keys: good kept, bad dropped", o.keys ~= nil and o.keys.windowState == "W
     table.concat(problems, " | "))
 
 o, problems = options.normalize(nil)
-check("new switches default on", o.followAppearance == true and o.columnMap == true and o.bringHere == true)
+check("new switches default on", o.columnMap == true and o.bringHere == true)
 o, problems = options.normalize({ columnMap = false, bringHere = false })
 check("new switches off", o.columnMap == false and o.bringHere == false and #problems == 0)
 check("componentsOnHover: off by default", o.componentsOnHover == false)
@@ -106,12 +101,6 @@ o, problems = options.normalize({ cheatSheet = { sound = true } })
 check("cheatSheet: unknown switch lists the known ones", #problems == 1
     and string.find(problems[1], "unknown cheatSheet.sound (", 1, true) ~= nil
     and string.find(problems[1], "runsActions", 1, true) ~= nil, problems[1])
--- 0.3.0's sheet options are gone: unknown, each naming the new spelling.
-o, problems = options.normalize({ sheetRunsActions = false, showWorkspaces = false })
-check("old sheet options: removed", o.sheetRunsActions == true and o.showWorkspaces == nil and #problems == 2
-    and string.find(table.concat(problems, " | "), "(now cheatSheet = { runsActions", 1, true) ~= nil
-    and string.find(table.concat(problems, " | "), "(now cheatSheet = { workspaces", 1, true) ~= nil,
-    table.concat(problems, " | "))
 
 o, problems = options.normalize({ settings = "x" })
 check("settings: must be a table", o.settings == nil and #problems == 1)
@@ -132,11 +121,6 @@ check("notices: boolean or table", o.notices == true and #problems == 1
     and string.find(problems[1], "boolean or a table", 1, true) ~= nil, problems[1])
 o, problems = options.normalize({ notices = { openedElsewhere = false }, cheatSheet = { followsLayout = false } })
 check("elsewhere/layout switches off", o.noticeOpenedElsewhere == false and o.sheetFollowsLayout == false and #problems == 0)
--- 0.2.0's spellings are gone: unknown, each naming the new one.
-o, problems = options.normalize({ noticeOwnToggles = false, noticeOpenedElsewhere = false })
-check("old notice switches: removed", o.noticeOwnToggles == true and o.noticeOpenedElsewhere == true
-    and #problems == 2 and string.find(table.concat(problems, " | "), "(now notices = { ownToggles", 1, true) ~= nil,
-    table.concat(problems, " | "))
 o, problems = options.normalize(nil)
 check("elsewhere/layout default on", o.noticeOpenedElsewhere == true and o.sheetFollowsLayout == true)
 o, problems = options.normalize({ cheatSheet = { runsActions = false } })
