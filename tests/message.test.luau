@@ -137,8 +137,7 @@ local docked = message.windowPlacement({ x = 0, y = 40, w = 800, h = 1040 }, 192
 check("bottom stops at the Dock", docked ~= nil and docked.y + docked.h == 1000)
 check("usableBottom: from usableRect", message.usableBottom({ y = 33, h = 967 }, 1080) == 1000)
 check("usableBottom: odd rect ignored", message.usableBottom({ y = 0, h = 2000 }, 1080) == 1080 and message.usableBottom(nil, 1080) == 1080)
-check("noticeTop: under the menu bar", message.noticeTop(24, nil) == 32)
-check("noticeTop: under the meeting chip", message.noticeTop(24, 26) == 64)
+check("noticeTop: under the menu bar", message.noticeTop(24) == 32)
 local motion = { appear = { opacity = 0, dy = -8 }, exit = { opacity = 0 } }
 local appear = motion.appear
 message.mirrorMotion(motion)

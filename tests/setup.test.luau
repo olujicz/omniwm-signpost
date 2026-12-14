@@ -206,7 +206,7 @@ fresh()({ settings = { general = settings.general, appRules = {},
 check("clash in any modifier order: G left alone", not has("key Control+Option+Command+G"))
 check("clash in any modifier order: logged", has("log signpost: Hyper+G is already focusPrevious"))
 
--- Meeting mode: palette toggle; the call comes here, notices pause, then it goes back.
+-- Palette commands, by name.
 local commands = {}
 local commandOpts = {}
 fake.command = function(name: string, fn, opts) table.insert(calls, "command " .. name); commands[name] = fn; commandOpts[name] = opts end
@@ -244,70 +244,15 @@ launches[1].fn({ status = "exited", code = 0 })
 updateCmd({})
 check("update: launched again once the first is done", #launches == 2, #launches)
 
-reset()
-fresh()({ settings = settings })
+-- Meeting mode is gone: what it left before a reload is cleared, and its options are unknown.
+reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
+fresh()({ settings = settings, meetingMode = true, keys = { meeting = "Y" } })
 runTimers()
-check("meeting: no key by default", not has("key Control+Option+Command+Y"))
-local toggle = commands["Signpost: Meeting Mode"]
-check("meeting: palette command", toggle ~= nil)
-local call = { windowId = "f1",
-    windows = { { id = "z1", bundleId = "us.zoom.xos", app = "zoom.us", title = "Zoom Meeting", workspace = "5" },
-        { id = "f1", app = "Code", workspace = "1" } },
-    workspaces = { { id = "ws1", name = "1", focused = true }, { id = "ws5", name = "5" } },
-    monitors = { { id = "2", current = true } } }
-toggle(call)
-check("meeting on: call summoned", has("window summon-right z1"))
-check("meeting on: chip", has("shell set signpost.meetingChip {"))
-update = handlers["window.update_state"]
-local shownBefore = #shown()
-update(state("force-float"))
-check("meeting on: notices paused", #shown() == shownBefore)
-local back = table.clone(call)
-back.windows = { { id = "z1", bundleId = "us.zoom.xos", workspace = "1" }, { id = "f1", workspace = "1" } }
-toggle(back)
-check("meeting off: call sent back", has("window move-to-workspace z1 5"))
-check("meeting off: chip off", has("shell unset signpost.meetingChip"))
-update(state(nil))
-check("meeting off: notices back", #shown() == shownBefore + 1)
--- Closing the call's window ends meeting mode without moving anything.
-toggle(call)
-local moves = 0
-for _, c in calls do if string.find(c, "move-to-workspace", 1, true) then moves += 1 end end
-handlers["window.close"]({ id = "z1" })
-toggle(call) -- starts again (it was off), rather than stopping
-local moves2 = 0
-for _, c in calls do if string.find(c, "move-to-workspace", 1, true) then moves2 += 1 end end
-check("meeting: closing the call ends it, nothing sent back", moves2 == moves)
--- The chip follows the call: to the display its window is on after it moved there.
-local function chipSent(): string?
-    local last = nil
-    for _, c in calls do
-        local chip = string.match(c, "^shell set signpost%.meetingChip (%{.*)$")
-        if chip then last = chip end
-    end
-    return last
-end
-reset()
-fresh()({ settings = settings })
-runTimers()
-commands["Signpost: Meeting Mode"](call)
-local moved = table.clone(call)
-moved.windows = { { id = "z1", bundleId = "us.zoom.xos", app = "zoom.us", workspace = "1", monitor = "3" } }
-local sentBefore = #calls
-handlers["window.move_to_workspace"](moved)
-check("meeting: chip follows the call to its display", (chipSent() or ""):find("display:3", 1, true) ~= nil, chipSent())
-check("meeting: chip saved where it is", stored["signpost.meeting"].chip == chipSent())
-local sentAfter = #calls
-handlers["monitor.layout_changed"](moved)
-check("meeting: same display, nothing sent again", #calls == sentAfter and sentAfter > sentBefore)
-handlers["window.moved"]({ windows = moved.windows }) -- no meeting change: still quiet
-check("meeting: a move on the same display is quiet", #calls == sentAfter)
-reset()
-fresh()({ settings = settings, meetingMode = false, keys = { meeting = "Y" } })
-check("meeting off switch: no command, no key", not has("command Signpost: Meeting Mode") and not has("key Control+Option+Command+Y"))
-reset()
-fresh()({ settings = settings, keys = { meeting = "Y" } })
-check("meeting key when given", has("key Control+Option+Command+Y"))
+check("meeting mode gone: saved meeting and chip cleared", stored["signpost.meeting"] == nil
+    and has("shell unset signpost.meetingChip"))
+check("meeting mode gone: no command, no key", not has("command Signpost: Meeting Mode")
+    and not has("key Control+Option+Command+Y"))
+check("meeting mode gone: options logged", has("log signpost: unknown option meetingMode"))
 
 -- Appearance switch reaches the widget.
 reset()
@@ -369,13 +314,12 @@ fresh()({ settings = settings, noticePosition = "top" })
 runTimers()
 check("notice position top: var set", has("shell set signpost.noticePosition top"))
 check("positions unset by default", has("shell unset signpost.position.notice")
-    and has("shell unset signpost.position.columnMap") and has("shell unset signpost.position.meetingChip"))
+    and has("shell unset signpost.position.columnMap"))
 reset()
 fresh()({ settings = settings, positions = { notice = "topRight", columnMap = { at = "bottomLeft", x = 4.4, y = -20 } } })
 runTimers()
 check("positions: notice var", has("shell set signpost.position.notice topTrailing 0 0"))
 check("positions: map var, nudge in whole points", has("shell set signpost.position.columnMap bottomLeading 4 -20"))
-check("positions: chip left alone", has("shell unset signpost.position.meetingChip"))
 
 -- noticeOwnToggles = false: your toggles stay quiet, rules' changes still show.
 reset()
@@ -550,36 +494,6 @@ check("refused chord: setup carries on", ok and has("key Control+Option+Command+
 check("refused chord: logged", has("log signpost: couldn't bind Hyper+I"))
 fake.keymap.set = realSet
 
--- Meeting mode survives a reload: the chip comes back and the window still goes home.
-reset()
-fresh()({ settings = settings })
-runTimers()
-commands["Signpost: Meeting Mode"](call)
-check("meeting saved", type(stored["signpost.meeting"]) == "table" and stored["signpost.meeting"].id == "z1"
-    and stored["signpost.meeting"].from == "5")
-local saved = stored
-reset(saved)
-fresh()({ settings = settings })
-runTimers()
-check("reload: chip back", has("shell set signpost.meetingChip {") and not has("shell unset signpost.meetingChip"))
-commands["Signpost: Meeting Mode"](back)
-check("reload: call sent back", has("window move-to-workspace z1 5"))
-check("reload: meeting cleared", stored["signpost.meeting"] == nil)
--- The call closed during the reload: no chip, nothing to send back, notices not paused.
-reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
-fresh()({ settings = settings })
-runTimers({ windows = { { id = "a1" } } })
-check("reload, call closed: chip off", has("shell unset signpost.meetingChip") and not has("shell set signpost.meetingChip {"))
-check("reload, call closed: meeting dropped", stored["signpost.meeting"] == nil)
-reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
-fresh()({ settings = settings })
-runTimers({ windows = { { id = "z1" } } })
-check("reload, call open: chip back", has("shell set signpost.meetingChip {") and not has("shell unset signpost.meetingChip"))
-reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
-fresh()({ settings = settings, meetingMode = false })
-runTimers()
-check("meeting mode off: saved meeting dropped", stored["signpost.meeting"] == nil and has("shell unset signpost.meetingChip"))
-
 -- Bring keeps the window when there is no focused workspace for a moment.
 reset()
 fresh()({ settings = settings })
@@ -625,100 +539,6 @@ check("bring minimized: not brought, says so", not has("window summon-right n1")
 check("bring minimized: kept", stored["signpost.lastElsewhere"] == "n1")
 handlers["window.close"]({ id = "n1" })
 check("bring: closed window forgotten", stored["signpost.lastElsewhere"] == nil)
-
--- A meeting saved before a reload counts at once, before the 1 s timer: a toggle ends it
--- (sending the call back) instead of starting another, and notices stay paused.
-reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}", bundle = "us.zoom.xos" } })
-fresh()({ settings = settings })
-local quiet = #shown()
-local withCall = state("force-float")
-table.insert(withCall.windows, { id = "z1", bundleId = "us.zoom.xos", workspace = "1" })
-handlers["window.update_state"](withCall)
-check("reload, before restore: notices paused", #shown() == quiet, #shown())
-check("reload, before restore: chip back", has("shell set signpost.meetingChip {}"))
-commands["Signpost: Meeting Mode"](back)
-check("reload, before restore: toggle ends it and sends the call back", has("window move-to-workspace z1 5")
-    and stored["signpost.meeting"] == nil, stored["signpost.meeting"])
-reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
-fresh()({ settings = settings })
-commands["Signpost: Meeting Mode"](back)
-runTimers({ windows = back.windows, workspaces = back.workspaces })
-check("reload, toggled before the timer: stays off", stored["signpost.meeting"] == nil
-    and not has("window summon-right"), stored["signpost.meeting"])
-
--- The from workspace is gone: the call stays where it is, and that is said.
-reset()
-fresh()({ settings = settings })
-runTimers()
-commands["Signpost: Meeting Mode"](call)
-local noWs5 = table.clone(back)
-noWs5.workspaces = { { id = "ws1", name = "1", focused = true } }
-commands["Signpost: Meeting Mode"](noWs5)
-check("from gone: nothing moved", not has("window move-to-workspace z1 5"))
-check("from gone: logged", has("log signpost: meeting mode: workspace 5 is gone"))
-check("from gone: meeting off", stored["signpost.meeting"] == nil and has("shell unset signpost.meetingChip"))
-reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
-fresh()({ settings = settings })
-runTimers({ windows = { { id = "z1", workspace = "1" } }, workspaces = { { name = "1" } } })
-check("reload, from gone: logged and dropped", has("log signpost: meeting mode: workspace 5 is gone")
-    and stored["signpost.meeting"] ~= nil and stored["signpost.meeting"].from == nil)
-
--- Zoom and Teams swap the pre-join window for the meeting's: meeting mode follows.
-reset()
-fresh()({ settings = settings })
-runTimers()
-commands["Signpost: Meeting Mode"](call)
-local swapped = { id = "z1", bundleId = "us.zoom.xos", windowId = "f1",
-    windows = { { id = "z2", bundleId = "us.zoom.xos", app = "zoom.us", title = "Zoom Meeting", workspace = "5" },
-        { id = "f1", app = "Code", workspace = "1" } },
-    workspaces = call.workspaces, monitors = call.monitors }
-local offsBefore = 0
-for _, c in calls do if c == "shell unset signpost.meetingChip" then offsBefore += 1 end end
-local function offsNow(): number
-    local n = 0
-    for _, c in calls do if c == "shell unset signpost.meetingChip" then n += 1 end end
-    return n
-end
-handlers["window.close"](swapped)
-check("swap: new call window brought here", has("window summon-right z2"))
-check("swap: meeting goes on with it", stored["signpost.meeting"] ~= nil and stored["signpost.meeting"].id == "z2"
-    and stored["signpost.meeting"].from == "5", stored["signpost.meeting"] and stored["signpost.meeting"].id)
-check("swap: chip not turned off", offsNow() == offsBefore)
--- The new window isn't there yet: wait, then carry on with it.
-reset()
-fresh()({ settings = settings })
-runTimers()
-commands["Signpost: Meeting Mode"](call)
-local homeLeft = { id = "z1", bundleId = "us.zoom.xos",
-    windows = { { id = "h1", bundleId = "us.zoom.xos", title = "Zoom Workplace", workspace = "5" }, { id = "f1", workspace = "1" } },
-    workspaces = call.workspaces }
-local timersBefore = #timers
-offsBefore = offsNow()
-handlers["window.close"](homeLeft)
-check("swap pending: not ended yet", stored["signpost.meeting"] ~= nil and offsNow() == offsBefore)
-check("swap pending: a grace timer", #timers == timersBefore + 1, #timers - timersBefore)
-newest(swapped)
-check("swap late: carried on", stored["signpost.meeting"] ~= nil and stored["signpost.meeting"].id == "z2")
--- Only the home window is left after the wait: the call ended.
-reset()
-fresh()({ settings = settings })
-runTimers()
-commands["Signpost: Meeting Mode"](call)
-offsBefore = offsNow()
-handlers["window.close"](homeLeft)
-newest(homeLeft)
-check("hung up: meeting off, home window left alone", stored["signpost.meeting"] == nil
-    and offsNow() == offsBefore + 1 and not has("window summon-right h1"))
--- Toggled off during the wait: the timer does nothing.
-reset()
-fresh()({ settings = settings })
-runTimers()
-commands["Signpost: Meeting Mode"](call)
-handlers["window.close"](homeLeft)
-commands["Signpost: Meeting Mode"](back)
-local afterOff = #calls
-newest(swapped)
-check("toggled off during the wait: timer does nothing", #calls == afterOff and stored["signpost.meeting"] == nil, #calls - afterOff)
 
 -- A partial Spotlight index doesn't hide installed apps: what mdfind misses gets a look in the
 -- app folders, and when that can't tell either, every app stays on the sheet.

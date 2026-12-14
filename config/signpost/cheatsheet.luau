@@ -54,12 +54,10 @@ export type SignpostKey = { id: string, key: string, binding: string }
 
 -- Shortcuts Signpost binds itself (not in settings.luau hotkeys): bound as hyper + key by
 -- setup, listed on the sheet from here, so the two can't disagree. `keys` overrides the keys.
--- Meeting mode has no key unless you give it one (it is in the command palette).
 local SIGNPOST_KEYS: { { id: string, option: string, default: string? } } = {
     { id = "signpost.windowState", option = "windowState", default = "I" },
     { id = "signpost.cheatSheet", option = "cheatSheet", default = "/" },
     { id = "signpost.bring", option = "bring", default = "G" },
-    { id = "signpost.meeting", option = "meeting", default = nil },
 }
 
 function cheatsheet.signpostKeys(keys: any?): { SignpostKey }

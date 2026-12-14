@@ -1,6 +1,6 @@
 --!nonstrict
 -- The island's other layers: the column map (niri workspaces, shown briefly when the focused
--- column changes; shell var signpost.columnMap = "off" turns it off), the meeting chip, and the
+-- column changes; shell var signpost.columnMap = "off" turns it off), and the
 -- strip of island components with the open one's panel.
 -- `deps` = { ui, omniwm, json }: OmniShell's globals in init.luau, fakes in tests.
 
@@ -13,11 +13,9 @@ local frost = require("./frost")
 local liquid = require("./liquid")
 local placement = require("./placement")
 
-local CHIP_H = 26 -- the meeting chip's height
-
 return function(deps)
-    local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
-    local overlays = { CHIP_H = CHIP_H }
+    local ui, omniwm = deps.ui, deps.omniwm
+    local overlays = {}
 
     -- Column map ----------------------------------------------------------------------------
 
@@ -114,88 +112,6 @@ return function(deps)
                 align = pos.align, dx = dx, dy = dy, decorative = true,
                 appear = appear, exit = { opacity = 0, animate = 0.2 },
                 ui.row(row) } }
-    end
-
-    -- Meeting chip ---------------------------------------------------------------------------
-
-    -- Room for "Meeting · notices paused" at 12 pt semibold (about 150 pt), with a little to spare;
-    -- measured when OmniShell can, so the chip's padding is even on both sides.
-    local CHIP_TEXT = "Meeting · notices paused"
-    local CHIP_TEXT_W = 156
-    local CHIP_TEXT_MAX = 240
-    local function chipTextWidth(ctx): number
-        local measure = ctx.format and ctx.format.measure
-        if not measure then return CHIP_TEXT_W end
-        local w = measure(CHIP_TEXT, { size = 12, weight = "semibold" })
-        if type(w) ~= "number" then return CHIP_TEXT_W end
-        return math.min(CHIP_TEXT_MAX, math.ceil(w) + 2)
-    end
-
-    -- Where the meeting chip sits: under the menu bar, or where shell var
-    -- signpost.position.meetingChip puts it.
-    function overlays.meetingPosition(ctx): placement.Position
-        return placement.read(ctx.data.vars, "meetingChip", "top")
-    end
-
-    -- The meeting chip: the shell value signpost.meetingChip the config half sets, else one a
-    -- `meeting` trigger left (an older config half). Decoded once per change.
-    local chipText: string? = nil
-    local chipValue: any = nil
-    function overlays.meetingChip(ctx): any
-        local raw = ctx.data.vars and ctx.data.vars["signpost.meetingChip"]
-        if type(raw) ~= "string" then
-            return ctx.state.meeting
-        end
-        if raw ~= chipText then
-            chipText = raw
-            local ok, data = pcall(json.decode, raw)
-            chipValue = if ok and type(data) == "table" then data else nil
-            if chipValue == nil then omniwm.log("signpost: meeting chip: not a JSON object") end
-        end
-        return chipValue
-    end
-
-    -- A quiet chip under the menu bar on the call's display while meeting mode is on. Decorative:
-    -- clicks go to the window under it.
-    function overlays.meeting(ctx, island, C)
-        local MOTION = C.style.motion
-        local m = overlays.meetingChip(ctx)
-        if not m then return nil end
-        if not context.isTarget(ctx, message, if type(m.display) == "string" then m.display else nil) then return nil end
-        local height = island.size.h
-        local pos = overlays.meetingPosition(ctx)
-        local gap = height - message.usableBottom(island.usableRect, height)
-        local dx, dy = placement.offset(pos, (island.menuBar or 0) + 6, gap + 12)
-        -- The solid style's chip: an opaque card with the banner's outline and a soft shadow (the
-        -- glass style moves the content onto native glass below).
-        local chip = { key = "chip", h = CHIP_H, gap = 7, pad = 10, radius = 13, fill = C.overlay,
-            border = C.bannerBorder, borderWidth = 1,
-            shadow = C.shadow, shadowRadius = 10, shadowOffset = { x = 0, y = 3 },
-            align = pos.align, dx = dx, dy = dy, decorative = true,
-            appear = { opacity = 0, dy = if placement.flips(pos, "top") then 8 else -8, animate = MOTION },
-            exit = { opacity = 0, animate = 0.16 },
-            ui.box{ key = "dot", w = 8, h = 8, radius = 4, fill = C.alert, decorative = true } }
-        if type(m.bundle) == "string" then
-            -- OmniShell draws the placeholder when the app has no icon (it isn't installed).
-            chip[#chip + 1] = ui.icon{ key = "icon", app = m.bundle, w = 16, h = 16, placeholder = "video.fill",
-                decorative = true }
-        end
-        local textW = chipTextWidth(ctx)
-        chip[#chip + 1] = ui.text{ key = "text", text = CHIP_TEXT, size = 12, weight = "semibold",
-            color = C.text, decorative = true, lines = 1, maxWidth = textW }
-        if C.style.liquidBlur then
-            -- Native glass needs the chip's width: padding, dot, the icon if any, and room for the text.
-            local w = 20 + 8 + 7 + textW + (if type(m.bundle) == "string" then 16 + 7 else 0)
-            local outer = { key = "chip", align = chip.align, dx = chip.dx, dy = chip.dy, decorative = true,
-                appear = chip.appear, exit = chip.exit }
-            local content = { key = "row", gap = 7, pad = 10, center = true, decorative = true }
-            for i = 1, #chip do
-                content[i] = chip[i]
-            end
-            return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top",
-                liquid(outer, w, CHIP_H, CHIP_H / 2, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.row, content, ui) }
-        end
-        return ui.stack{ key = "meeting", w = island.size.w, h = island.size.h, align = "top", ui.row(chip) }
     end
 
     -- Island components ---------------------------------------------------------------------

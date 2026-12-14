@@ -65,8 +65,7 @@ check("glass: rim on the edge", colors.themed.rim ~= nil and colors.themed.sheet
 check("solid: no rim", solid.rim == nil and solid.sheetBorder == "foreground/0.08")
 check("themed accents are system colors", colors.themed.accents ~= nil and colors.themed.accents.amber == "orange"
     and solid.accents ~= nil and solid.accents.blue == "blue")
-check("dark keeps hex accents", colors.dark.accents == nil and colors.dark.alert == "#ff453a")
-check("themed call dot is the system red", colors.themed.alert == "red")
+check("dark keeps hex accents", colors.dark.accents == nil)
 check("glass: stronger blur", colors.themed.style.blur == 30 and solid.style.blur == nil)
 
 -- Native glass looks like macOS's tinted glass: the tint and a dark hairline cover the glass

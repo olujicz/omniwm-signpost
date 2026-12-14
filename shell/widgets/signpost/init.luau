@@ -18,8 +18,6 @@
 --   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau);
 --                                               click a row, or type and press Return, to run it
 --   omniwmctl shell trigger signpost mode <name>       keyboard mode (setup.luau sends it)
---   omniwmctl shell trigger signpost meeting <off|json>   meeting-mode chip (setup.luau sends it);
---                                               fields: app, bundle, display
 -- Without `display` a notice shows on the focused display only. With windowX/Y/W/H (display
 -- top-left points; init.luau sends them) it sits at the bottom of that window (top with shell
 -- var signpost.noticePosition = "top"), else at the top of the display.

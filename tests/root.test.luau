@@ -1,6 +1,6 @@
 -- Run: tests/run.sh (or: luau tests/root.test.luau)
 -- The whole widget (root.luau, which init.luau hands OmniShell's globals) against fake globals:
--- triggers, notices, the column map, the meeting chip, components and the cheat sheet.
+-- triggers, notices, the column map, components and the cheat sheet.
 local fake = require("./fakeshell")
 local makeRoot = require("../shell/widgets/signpost/root")
 local cheatsheet = require("../config/signpost/cheatsheet")
@@ -113,19 +113,6 @@ root.trigger(short, { name = "show", value = '{"title":"Hi","look":"glass"}' })
 local st, en = key(root.render(short), "start"), key(root.render(short), "end")
 check("glass: short notice centred", st ~= nil and en ~= nil and st.w == en.w and st.w > 4, st and st.w)
 
--- The meeting chip is as wide as its measured text, not the spare-room estimate.
-fresh()
-local mc = context("1")
-mc.format = { measure = function(text: string, _) return 120, 14 end }
-root.trigger(mc, { name = "meeting", value = '{"app":"zoom.us"}' })
-local chipText = key(root.render(mc), "text")
-check("meeting: chip text measured", chipText ~= nil and chipText.maxWidth == 122, chipText and chipText.maxWidth)
-mc.format = { measure = function(_text: string, _) return 180, 14 end }
-chipText = key(root.render(mc), "text")
-check("meeting: wider measured text isn't clipped at 156", chipText ~= nil and chipText.maxWidth == 182, chipText and chipText.maxWidth)
-mc.format = { measure = function(_text: string, _) return 300, 14 end }
-chipText = key(root.render(mc), "text")
-check("meeting: measured text capped at 240", chipText ~= nil and chipText.maxWidth == 240, chipText and chipText.maxWidth)
 check("notice: host events ignored", (function()
     root.trigger(here, { source = "host", name = "show", value = '{"title":"x"}' })
     return here.state.notice == nil
@@ -171,7 +158,7 @@ root.trigger(c, { name = "show", value = '{"title":"Floating","windowX":100,"win
 placed = fake.find(root.render(c), function(n) return n.align == "top" and n.dy == 28 end)
 check("noticePosition top: at the window's top", placed ~= nil and placed.appear.dy < 0)
 
--- positions: a notice placed at the bottom right, rising from below; past the chip when they share a spot.
+-- positions: a notice placed at the bottom right, rising from below.
 fresh()
 local pc = context("1")
 pc.data.vars["signpost.position.notice"] = "bottomTrailing 0 0"
@@ -190,46 +177,12 @@ check("hud: own position", hudNode ~= nil and hudNode.align == "center" and hudN
 pc.data.vars["signpost.position.hud"] = "bottomLeading 0 0"
 hudNode = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
 check("hud: low in a bottom corner, not lifted", hudNode ~= nil and hudNode.dy == -(1080 - (24 + 990) + 18), hudNode and hudNode.dy)
-root.trigger(pc, { name = "show", value = '{"title":"Corner"}' })
-pc.data.vars["signpost.position.meetingChip"] = "bottomTrailing 0 0"
-root.trigger(pc, { name = "meeting", value = '{"app":"zoom.us"}' })
-local chipNode = key(root.render(pc), "chip")
-corner = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
-check("positions: chip moved", chipNode ~= nil and chipNode.align == "bottomTrailing" and chipNode.appear.dy > 0)
-check("positions: notice above the chip in the same spot", corner ~= nil
-    and corner.dy == -(1080 - (24 + 990) + 18) - (26 + 6), corner and corner.dy)
-
--- The meeting chip: on the call's display; a notice at the top goes under it.
+-- A notice at the top sits under the menu bar.
 fresh()
 c = context("1")
-root.trigger(c, { name = "meeting", value = '{"app":"zoom.us","bundle":"us.zoom.xos"}' })
 root.trigger(c, { name = "show", value = '{"title":"Hello"}' })
-tree = root.render(c)
-check("meeting: chip shows", key(tree, "meeting") ~= nil)
--- A child's own align places it in its parent: without one the chip would sit mid-screen.
-check("meeting: chip at the top", (key(tree, "chip") or {}).align == "top", (key(tree, "chip") or {}).align)
-local notice = fake.find(key(tree, "notice"), function(n) return n.onHover ~= nil end)
-check("meeting: notice under the chip", notice ~= nil and notice.dy == 24 + 8 + 26 + 6, notice and notice.dy)
-root.trigger(c, { name = "meeting", value = "off" })
-tree = root.render(c)
-notice = fake.find(key(tree, "notice"), function(n) return n.onHover ~= nil end)
-check("meeting off: chip gone, notice back up", key(tree, "meeting") == nil and notice.dy == 32)
-root.trigger(c, { name = "meeting", value = "{bad" })
-check("meeting: bad JSON logged", #omniwm.logs == 1)
-
--- The chip as the config half sends it now: the shell value signpost.meetingChip, which
--- needs no trigger and is there when the island comes back from a reload.
-fresh()
-c = context("1")
-c.data.vars["signpost.meetingChip"] = '{"app":"zoom.us","bundle":"us.zoom.xos"}'
-check("meeting value: chip shows", key(root.render(c), "meeting") ~= nil)
-c.data.vars["signpost.meetingChip"] = nil
-check("meeting value unset: chip gone", key(root.render(c), "meeting") == nil)
-c.data.vars["signpost.meetingChip"] = "{bad"
-local logsBefore = #omniwm.logs
-root.render(c)
-root.render(c)
-check("meeting value: bad JSON logged once", #omniwm.logs == logsBefore + 1)
+local notice = fake.find(key(root.render(c), "notice"), function(n) return n.onHover ~= nil end)
+check("notice: under the menu bar", notice ~= nil and notice.dy == 32, notice and notice.dy)
 
 -- The column map: shows on the focused display when the focused column changes, even though
 -- the island holds no keyboard focus (island.focused is false then).
@@ -653,14 +606,6 @@ tree = key(root.render(c), "notice")
 check("glass hud: unbadged symbol keeps accent role", key(tree, "mark").color == "green", key(tree, "mark").color)
 check("glass hud: text allows 2 lines when there is no detail", key(tree, "text").lines == 2, key(tree, "text").lines)
 root.trigger(c, { name = "style", value = "solid" })
--- The solid meeting chip is an opaque card (no material to blur what's behind it).
-root.trigger(c, { name = "meeting", value = '{"app":"zoom.us","bundle":"us.zoom.xos"}' })
-local solidChip = key(root.render(c), "chip")
-check("solid chip: opaque card", solidChip ~= nil and solidChip.fill == "surface" and solidChip.material == nil
-    and solidChip.border ~= nil and solidChip.shadow ~= nil, solidChip and solidChip.fill)
--- An app without an icon (not installed): a camera on the chip, not a dashed square.
-check("chip: camera when the app has no icon", (key(solidChip, "icon") or {}).placeholder == "video.fill")
-root.trigger(c, { name = "meeting", value = "off" })
 -- A notice naming a removed look shows in the default look.
 root.trigger(c, { name = "show", value = '{"title":"T","look":"chip"}' })
 check("removed look: shown in the default", key(root.render(c), "notice") ~= nil)
@@ -868,8 +813,8 @@ omniwm = fake.omniwm()
 local quiet = { decode = function(_text: string): (any, string?) return nil, "bad JSON at 2" end }
 root = makeRoot({ ui = fake.ui, omniwm = omniwm, json = quiet })
 local badCtx = context("1")
-root.trigger(badCtx, { name = "meeting", value = "{x" })
-check("bad meeting JSON: reason logged", omniwm.logs[#omniwm.logs] == "signpost: meeting chip: bad JSON at 2",
+root.trigger(badCtx, { name = "alert", value = "{x" })
+check("bad alert JSON: reason logged", string.find(omniwm.logs[#omniwm.logs] or "", "bad JSON at 2", 1, true) ~= nil,
     omniwm.logs[#omniwm.logs])
 badCtx.data.vars = { ["signpost.sheet.1"] = "{x", ["signpost.sheet.count"] = "1",
     ["signpost.sheet.version"] = cheatsheet.version("{x") }

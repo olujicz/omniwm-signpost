@@ -117,7 +117,7 @@ return function(deps)
     end
 
     -- The notice's tree (layer.render guards it).
-    local function draw(ctx, island, C, chip, notice)
+    local function draw(ctx, island, C, notice)
         local width, height = island.size.w, island.size.h
         local m = {
             title = notice.title, text = notice.text, detail = notice.detail, bundle = notice.bundle,
@@ -169,12 +169,8 @@ return function(deps)
         local pos = placement.read(ctx.data.vars, if hud then "hud" else "notice", if hud then "bottom" else "top")
         local gap = height - message.usableBottom(island.usableRect, height)
         -- Only straight below the middle is the HUD lifted; in the bottom corners it sits low.
-        local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar, nil),
+        local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar),
             gap + (if hud and pos.align == "bottom" then placement.HUD_LIFT else 18))
-        -- In the meeting chip's spot it goes past the chip: below it, or above it at the bottom.
-        if chip and chip.align == pos.align then
-            dy += (if placement.edge(pos.align) == "bottom" then -1 else 1) * (chip.h + 6)
-        end
         props.align, props.dx, props.dy = pos.align, dx, dy
         if placement.flips(pos, "top") then message.mirrorMotion(props) end
         -- The card and its close button in one piece: the pointer on it keeps the notice up.
@@ -195,13 +191,12 @@ return function(deps)
         return ui.stack{ key = "notice", w = width, h = height, align = "top", ui.stack(piece) }
     end
 
-    -- The current notice in colors `C`; `chip`: the meeting chip ({ h, align }) when this display
-    -- shows it, so a notice in the same spot goes past it. A notice that fails to draw is logged
-    -- and taken down, so it can't take the rest of the island with it (or log on every render).
-    function layer.render(ctx, island, C, chip: { h: number, align: string }?)
+    -- The current notice in colors `C`. A notice that fails to draw is logged and taken down, so
+    -- it can't take the rest of the island with it (or log on every render).
+    function layer.render(ctx, island, C)
         local notice = ctx.state.notice
         if not notice then return nil end
-        local ok, tree = pcall(draw, ctx, island, C, chip, notice)
+        local ok, tree = pcall(draw, ctx, island, C, notice)
         if ok then return tree end
         omniwm.log("signpost: notice " .. tostring(notice.look or "") .. ": " .. tostring(tree))
         layer.hide(ctx)

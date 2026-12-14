@@ -45,7 +45,7 @@ The palette switches the style too, with "Signpost Style: Glass" and "Signpost S
 
 ## Positions
 
-By default a notice and the meeting chip sit at the top, under the menu bar. The HUD sits low in the middle, as on older macOS, and the column map sits at the bottom, above the Dock.
+By default a notice sits at the top, under the menu bar. The HUD sits low in the middle, as on older macOS, and the column map sits at the bottom, above the Dock.
 
 Move any of them with `positions`. Give a spot name, or a table with the spot and a nudge in points (`x` to the right, `y` down):
 
@@ -53,14 +53,13 @@ Move any of them with `positions`. Give a spot name, or a table with the spot an
 positions = {
     notice = "topRight",
     hud = "center",
-    meetingChip = "topLeft",
     columnMap = { at = "bottom", y = -20 },
 }
 ```
 
-The pieces are `notice`, `hud`, `columnMap` and `meetingChip`. The spots are `top`, `bottom`, `center`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft` and `bottomRight`.
+The pieces are `notice`, `hud` and `columnMap`. The spots are `top`, `bottom`, `center`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft` and `bottomRight`.
 
-A piece slides in from its own edge. A notice in the same spot as the meeting chip sits past it instead of on top of it. Notices about a window ignore `positions` and use `noticePosition`: the top or bottom of that window.
+A piece slides in from its own edge. Notices about a window ignore `positions` and use `noticePosition`: the top or bottom of that window.
 
 ## Cheat sheet
 
@@ -86,30 +85,18 @@ labels = { toggleOverview = "Overview", toggleScratchpad = "Scratchpad" },
 
 | Option | Default | What it does |
 |---|---|---|
-| `keys` | `{ windowState = "I", cheatSheet = "/", bring = "G" }` | The keys Signpost binds after Hyper. Add `meeting = "…"` to give meeting mode a key. |
+| `keys` | `{ windowState = "I", cheatSheet = "/", bring = "G" }` | The keys Signpost binds after Hyper. |
 | `hyper` | your Hyper modifiers | The modifiers in front of each key. Defaults to `settings.general.hyperKeyModifiers`. |
 
 A key is one character, or a key name such as `F5`, `Space` or `Slash`. Leave out the modifiers: Signpost adds Hyper itself, so `"Shift+G"` binds nothing.
 
 If `settings.luau` already binds one of Signpost's keys, your binding wins. Signpost logs the clash and skips its own key, so pick another one with `keys`.
 
-## Column map and meeting mode
+## Column map
 
 | Option | Default | What it does |
 |---|---|---|
 | `columnMap` | `true` | The bar at the bottom of a niri workspace that shows which column you're in. |
-| `meetingMode` | `true` | The "Signpost: Meeting Mode" palette command. |
-| `meetingApps` | Zoom, Teams, Webex, FaceTime | Bundle ids of the call apps meeting mode looks for. It takes the focused window if that belongs to a call app, then any call app's window, and otherwise the focused window, for a call in a browser. |
-
-To add another call app, list the defaults along with it, since `meetingApps` replaces the list:
-
-```lua
-meetingApps = {
-    "us.zoom.xos", "com.microsoft.teams2", "com.microsoft.teams",
-    "com.cisco.webexmeetingsapp", "Cisco-Systems.Spark", "com.apple.FaceTime",
-    "com.tinyspeck.slackmacgap", -- Slack huddles
-},
-```
 
 ## Updates
 

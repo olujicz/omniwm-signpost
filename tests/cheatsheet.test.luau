@@ -181,9 +181,8 @@ check("keyName: named key kept", cheatsheet.keyName("Space") == "Space")
 local ks = cheatsheet.signpostKeys(nil)
 check("signpostKeys: defaults", #ks == 3 and ks[1].key == "I" and ks[1].binding == "Hyper+I" and ks[2].binding == "Hyper+Slash"
     and ks[3].id == "signpost.bring" and ks[3].binding == "Hyper+G")
-ks = cheatsheet.signpostKeys({ meeting = "y", bring = "B" })
-check("signpostKeys: meeting only when given", #ks == 4 and ks[4].id == "signpost.meeting" and ks[4].binding == "Hyper+Y"
-    and ks[3].binding == "Hyper+B")
+ks = cheatsheet.signpostKeys({ bring = "B" })
+check("signpostKeys: bring given", #ks == 3 and ks[3].binding == "Hyper+B")
 ks = cheatsheet.signpostKeys({ windowState = "w" })
 check("signpostKeys: custom", ks[1].key == "W" and ks[1].binding == "Hyper+W" and ks[2].key == "/")
 

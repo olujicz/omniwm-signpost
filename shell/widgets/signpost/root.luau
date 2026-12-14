@@ -15,7 +15,7 @@ local components = require("./components")
 local componentAlerts = require("./componentalerts")
 
 return function(deps)
-    local ui, omniwm, json = deps.ui, deps.omniwm, deps.json
+    local ui, omniwm = deps.ui, deps.omniwm
     local notices = noticelayer(deps)
     local overlays = overlaysModule(deps)
     local alerts = alertlayer(deps)
@@ -60,19 +60,6 @@ return function(deps)
             notices.hide(ctx)
         elseif event.name == "sheet" then
             sheet.command(ctx, event.value)
-        elseif event.name == "meeting" then
-            local value = event.value or "off"
-            if value == "off" then
-                ctx.state.meeting = nil
-            else
-                -- json.decode returns nil and the reason for bad JSON; pcall covers a decoder that throws.
-                local ok, data, err = pcall(json.decode, value)
-                if ok and type(data) == "table" then
-                    ctx.state.meeting = data
-                else
-                    omniwm.log("signpost: meeting chip: " .. tostring(if ok then err or "not a JSON object" else data))
-                end
-            end
         elseif event.name == "mode" then
             -- The first word; older setups sent a display after it, which no one needs.
             ctx.state.mode = string.match(event.value or "", "^([^ \t]+)") or "normal"
@@ -102,11 +89,8 @@ return function(deps)
         end
         local map = overlays.columnMap(ctx, island, C)
         if map then layers[#layers + 1] = map end
-        local chip = overlays.meeting(ctx, island, C)
-        if chip then layers[#layers + 1] = chip end
-        -- Notices keep drawing above the sheet, and under the meeting chip when it shows.
-        local notice = notices.render(ctx, island, C,
-            if chip then { h = overlays.CHIP_H, align = overlays.meetingPosition(ctx).align } else nil)
+        -- Notices keep drawing above the sheet.
+        local notice = notices.render(ctx, island, C)
         if notice then layers[#layers + 1] = notice end
         -- An alert sits above everything else.
         local card = alerts.render(ctx, island, C)

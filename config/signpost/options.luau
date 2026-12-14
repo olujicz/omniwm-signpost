@@ -11,7 +11,7 @@ options.STYLES = { "glass", "solid" }
 
 -- The pieces setup{ positions = … } can move. The widget (placement.luau) keeps its own copy;
 -- tests/placement.test.luau checks they match.
-options.PIECES = { "notice", "hud", "columnMap", "meetingChip" }
+options.PIECES = { "notice", "hud", "columnMap" }
 
 -- Spot names for positions, to OmniShell aligns. Plain names first; OmniShell's own work too.
 options.SPOTS = {
@@ -24,7 +24,7 @@ options.SPOTS = {
 local SPOT_LIST = "top, bottom, center, left, right, topLeft, topRight, bottomLeft or bottomRight"
 
 export type Position = { at: string, x: number, y: number }
-export type Keys = { windowState: string?, cheatSheet: string?, bring: string?, meeting: string? }
+export type Keys = { windowState: string?, cheatSheet: string?, bring: string? }
 export type Options = {
     notices: boolean,
     cheatSheet: boolean,
@@ -40,8 +40,6 @@ export type Options = {
     noticePosition: string,
     positions: { [string]: Position }?,
     bringHere: boolean,
-    meetingMode: boolean,
-    meetingApps: { string }?,
     hyper: string?,
     settings: any?,
     keys: Keys?,
@@ -54,10 +52,10 @@ export type Options = {
 }
 
 local KNOWN = {
-    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", meetingMode = "boolean", showWorkspaces = "boolean", showFloating = "boolean", updateCheck = "boolean", componentsOnHover = "boolean",
-    tint = "number", style = "string", noticePosition = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table", meetingApps = "table",
+    notices = "boolean", cheatSheet = "boolean", noticeOwnToggles = "boolean", noticeOpenedElsewhere = "boolean", sheetFollowsLayout = "boolean", sheetFollowsMode = "boolean", sheetRunsActions = "boolean", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", showWorkspaces = "boolean", showFloating = "boolean", updateCheck = "boolean", componentsOnHover = "boolean",
+    tint = "number", style = "string", noticePosition = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
 }
-local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true, meeting = true }
+local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true }
 
 -- One key for keys = { … }: a single character other than "+" or a space, or a key name
 -- (letters and digits, starting with a letter: "F5", "Space", "Slash"). Not a chord: Signpost
@@ -77,7 +75,7 @@ function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
         noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
-        columnMap = true, followAppearance = true, bringHere = true, meetingMode = true, updateCheck = true,
+        columnMap = true, followAppearance = true, bringHere = true, updateCheck = true,
         componentsOnHover = false, noticePosition = "bottom" }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
@@ -107,7 +105,6 @@ function options.normalize(raw: any): (Options, { string })
     if ok("columnMap") then out.columnMap = raw.columnMap end
     if ok("followAppearance") then out.followAppearance = raw.followAppearance end
     if ok("bringHere") then out.bringHere = raw.bringHere end
-    if ok("meetingMode") then out.meetingMode = raw.meetingMode end
     if ok("showWorkspaces") then out.showWorkspaces = raw.showWorkspaces end
     if ok("showFloating") then out.showFloating = raw.showFloating end
     if ok("updateCheck") then out.updateCheck = raw.updateCheck end
@@ -170,17 +167,6 @@ function options.normalize(raw: any): (Options, { string })
         end
         out.hide = hide
     end
-    if ok("meetingApps") then
-        local apps: { string } = {}
-        for _, v in raw.meetingApps do
-            if type(v) == "string" and v ~= "" then
-                table.insert(apps, v)
-            else
-                table.insert(problems, "meetingApps entries must be bundle ids, got " .. type(v))
-            end
-        end
-        out.meetingApps = apps
-    end
     if ok("labels") then
         local labels: { [string]: string } = {}
         for k, v in raw.labels do
@@ -196,7 +182,7 @@ function options.normalize(raw: any): (Options, { string })
         local keys: Keys = {}
         for k, v in raw.keys do
             if not KEY_NAMES[k] then
-                table.insert(problems, "unknown key " .. tostring(k) .. " (windowState, cheatSheet, bring, meeting)")
+                table.insert(problems, "unknown key " .. tostring(k) .. " (windowState, cheatSheet, bring)")
             elseif type(v) ~= "string" or not options.isKey(v) then
                 table.insert(problems, "keys." .. tostring(k) .. " must be one key, such as \"I\", \"/\" or \"F5\""
                     .. " (Signpost adds Hyper itself)")

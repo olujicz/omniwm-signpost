@@ -1,6 +1,6 @@
 --!strict
 -- Signpost's colors and style. `themed` uses the shell palette's roles, so notices, the sheet,
--- the column map and the meeting chip follow the theme and macOS light/dark like OmniWM's own
+-- and the column map follow the theme and macOS light/dark like OmniWM's own
 -- widgets. `dark` is the original always-dark look (setup{ followAppearance = false }).
 -- Two styles: "glass" (default) puts every surface on Liquid Glass or a frosted material, with
 -- `tint` (0–1, setup{ tint = … }) for how much of the theme's surface color covers it: 0 shows
@@ -21,7 +21,7 @@ export type Style = {
     name: string,
     defaultLook: string, -- notice look when none was picked
     sheetMaterial: string, -- the cheat sheet
-    overlayMaterial: string?, -- column map, meeting chip, component panel
+    overlayMaterial: string?, -- column map, component panel
     sheetPad: number, sheetRadius: number, sheetGap: number, gap: number,
     cardRadius: number, fieldRadius: number, activeBorder: number,
     sheetShadowRadius: number, sheetShadowY: number, sheetBounce: number,
@@ -52,13 +52,12 @@ export type Colors = {
     -- sheet
     sheet: string, sheetBorder: string, sheetShadow: string, cap: string, card: string, cardBorder: string,
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
-    -- column map, meeting chip, component panel
+    -- column map, component panel
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
     rim: string?, -- light edge on glass surfaces (glass style only)
     edgeWidth: number?, -- width of `edge` (glass style)
     night: boolean?, -- glass style in dark mode (or the always-dark theme)
     edge: string?, -- dark hairline around native glass pieces (glass style only)
-    alert: string, -- the meeting chip's call dot
     accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
     light: boolean, -- light mode (themed, macOS light): accents need their darker ink for text
     style: Style,
@@ -158,7 +157,7 @@ local GLASS_THEMED = {
 }
 
 -- Solid style ---------------------------------------------------------------------------
--- The banner, the HUD, the column map, the meeting chip and the component panel are opaque: they
+-- The banner, the HUD, the column map and the component panel are opaque: they
 -- have no blur behind them, so any see-through lets the window's own text and buttons show
 -- between theirs. The sheet keeps a little see-through over its frosted material.
 
@@ -219,7 +218,6 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
         out.edgeWidth = colors.HAIRLINE
         out.sheetBorder = out.rim
     end
-    out.alert = if dark then "#ff453a" else "red"
     out.accents = if dark then nil else ACCENT_ROLES
     out.light = not dark and appearance ~= "dark"
     out.style = s

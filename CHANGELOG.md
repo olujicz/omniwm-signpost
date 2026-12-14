@@ -4,9 +4,9 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+- Meeting mode is gone, with its palette command, its chip and the `meetingMode`, `meetingApps`, `keys.meeting` and `positions.meetingChip` options. Signpost now sticks to notices and the cheat sheet. Remove those options from `setup{}`: Signpost logs them as unknown. Alerts stay, so Mullion's meeting alert with Join still works.
 - An island component's alert is no longer lost when the focused display is hidden by a fullscreen app: it shows once the display can be seen. Two monitors of the same model no longer share one alert or update notice.
 - Two updates started at the same moment can no longer both take over a lock left behind and install at once, and a lock left by a run that died no longer blocks updates for good when its process number is used again.
-- The meeting chip no longer fails to switch with "shell trigger: the widget has no available trigger" when the island reloads at the same moment as `init.luau`. The chip now travels as the shell value `signpost.meetingChip`, which the island picks up when it comes back.
 - The cheat sheet knows OmniWM's new align-column shortcuts (left, center, right), which replace Center column after OmniWM 0.9, and runs them when clicked. It also names the Community shortcut.
 - Island components can stay hidden until you hover the notch: `setup{ componentsOnHover = true }`. The strip slides down while the pointer is there, resting on a component opens it, and both slide back up when you move away.
 - An alert from any island component shows as a Signpost notice.
@@ -14,7 +14,7 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 - Closer to macOS 27's own look, measured from Apple's UI Kit: the glass banner is shaped like a notification (rounder corners, a bold title, a 32 pt icon); the sheet's search field and the tags beside it are capsules at the system search field's size, and the Hyper tag is neutral; notice shadows are lighter.
 - Arrow-key rows on the cheat sheet run from the keyboard: "focus left" and Return focuses left, and "position 3" runs the third of a row on F1–F9.
 - OmniShell's island toggle (`omniwmctl shell toggle signpost`, the island shortcut) opens and closes the cheat sheet. The sheet closes when another window or app takes focus, so it no longer comes back after a fullscreen Space.
-- The meeting chip follows the call to the display it is on, also after displays change. An alert for a display that went away is dropped, and a notice that replaces one under the pointer keeps its own time.
+- An alert for a display that went away is dropped, and a notice that replaces one under the pointer keeps its own time.
 - Updates work from a checkout in a git worktree, and a stalled HTTPS connection gives up instead of hanging. A second update no longer wipes the running one's log, and a lock left by a run that died is taken over at once. A linked install says when its checkout has moved on.
 - The update no longer offers to go back from a release you made but haven't pushed. If copying a command fails, the installed one stays.
 - The update button no longer stays after you install: an update check answered for the version you had is dropped, and Signpost asks again a minute after loading.

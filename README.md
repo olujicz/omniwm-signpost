@@ -23,8 +23,6 @@ Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](h
 
 **Column map.** On a niri workspace with two or more columns, a small bar shows at the bottom of the screen when the focused column changes. It stays for a moment. The long segment is the column you're in, and an outlined segment is a column with tabs. It never takes clicks.
 
-**Meeting mode.** Run "Signpost: Meeting Mode" from the command palette when a call starts. Signpost brings the call's window next to the window you're in: Zoom, Teams, Webex or FaceTime, or the focused window for a call in a browser. It pauses its own notices and shows a small "Meeting" chip. Run it again afterwards and the call's window goes back to its workspace. Closing the call's window ends meeting mode too. It has no key unless you give it one with `keys = { meeting = "Y" }`.
-
 **Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. Type to filter. Esc clears the search, and a second Esc closes the panel.
 
 <img src="docs/images/dark-glass-sheet.png" alt="The cheat sheet on glass in dark mode, with cards for navigation, columns, windows, tools, workspaces and Window mode" width="800">
@@ -39,7 +37,7 @@ The cheat sheet adapts to what you are doing:
 
 **Island components.** Signpost takes over OmniWM's island, so it also hosts the island's components: small packages such as a clock or a timer. They show in a strip on the menu bar, split around the notch if your display has one, or stay hidden until you hover the notch. See [Island components](docs/configuration.md#island-components).
 
-**Follows your theme.** Notices, the cheat sheet, the column map and the meeting chip use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark. The component strip stays black so it blends with the notch.
+**Follows your theme.** Notices, the cheat sheet and the column map use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark. The component strip stays black so it blends with the notch.
 
 **Glass or solid.** Signpost draws on Liquid Glass by default. If you'd rather not have glass, `style = "solid"` puts everything on opaque cards, with an accent bar on notices. The palette switches between them too: "Signpost Style: Glass" and "Signpost Style: Solid".
 
@@ -116,7 +114,7 @@ Pass options to `setup()` in `init.luau`. Every option is optional:
 require("./signpost/setup")({
     style = "solid",                 -- opaque cards instead of Liquid Glass
     noticeOwnToggles = false,        -- notices only when an app rule moves a window
-    keys = { meeting = "Y" },        -- Hyper+Y toggles meeting mode
+    keys = { bring = "B" },          -- Hyper+B brings the window here
     hide = { "switchWorkspace" },    -- leave rows off the cheat sheet
 })
 ```
@@ -133,7 +131,7 @@ require("./signpost/setup")({
 | Return | In the cheat sheet: run the row marked ↩ |
 | Esc | In the cheat sheet: clear the search, then close |
 
-Hyper means the modifiers in your OmniWM settings, Control+Option+Command by default. The command palette has the rest: "Signpost: Meeting Mode", "Signpost: Bring Window Here", "Signpost Style: …" and "Signpost Look: …".
+Hyper means the modifiers in your OmniWM settings, Control+Option+Command by default. The command palette has the rest: "Signpost: Bring Window Here", "Signpost Style: …" and "Signpost Look: …".
 
 ## Show your own notices
 

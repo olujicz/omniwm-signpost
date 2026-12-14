@@ -5,7 +5,6 @@ local notices = require("./notice")
 local cheatsheet = require("./cheatsheet")
 local optionsModule = require("./options")
 local bring = require("./bring")
-local meeting = require("./meeting")
 local VERSION = require("./version")
 local updatecheck = require("./updatecheck")
 
@@ -13,7 +12,7 @@ local core = {}
 
 local WIDGET = "signpost"
 local READS = { "windows", "details", "columns", "frames", "monitors", "rules", "workspaces" }
--- What window.open needs (notices.openedElsewhere, the meeting check): the window and workspace
+-- What window.open needs (notices.openedElsewhere): the window and workspace
 -- rows, and the monitors for the display you're on. "details" is required: without it a
 -- workspace row has no `visible` or `displayName`, and every new window looked out of sight.
 core.OPEN_READS = { "windows", "workspaces", "monitors", "details" }
@@ -27,14 +26,9 @@ function core.positionVar(p: { at: string, x: number, y: number }): string
     return p.at .. " " .. tostring(math.floor(p.x + 0.5)) .. " " .. tostring(math.floor(p.y + 0.5))
 end
 local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars the last publish set
-local MEETING_KEY = "signpost.meeting" -- the meeting in progress ({ id, from?, bundle?, chip }), kept across reloads
+-- Meeting mode's saved meeting and chip, removed after 0.1.0: cleared once at start.
+local MEETING_KEY = "signpost.meeting"
 local ELSEWHERE_KEY = "signpost.lastElsewhere" -- the bring key's window, kept across reloads
--- How long meeting mode waits, after the call's window closes, for the app's next call window.
-core.MEETING_GRACE = 4
-local MEETING_READS = { "windows", "workspaces", "monitors" }
--- What moves the meeting chip with the call (core.luau's followCall).
-core.MEETING_FOLLOW = { "window.move_to_workspace", "window.moved", "workspace.move_to_monitor", "monitor.added",
-    "monitor.removed", "monitor.layout_changed" }
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
 local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
 local SETTINGS_APP = "com.apple.systempreferences"
@@ -56,11 +50,6 @@ end
 function core.make(wm: any): (options: any?) -> ()
     local done = false
 
-    -- The call window while meeting mode is on, where it came from, and its app. omniwm.store
-    -- only works in callbacks, so a meeting saved before a reload is read by the first callback
-    -- that needs it (loadMeeting), not while init.luau loads.
-    local inMeeting: { id: string, from: string?, bundle: string? }? = nil
-    local meetingLoaded = false
     local sheetMayBeOpen = false -- the sheet key was pressed since the last close sent
 
     local function run(dispatches: { { string } })
@@ -141,7 +130,7 @@ function core.make(wm: any): (options: any?) -> ()
         -- Signpost skips it and says so. Worked out first, so notices can name the bring key.
         local wanted: { [string]: boolean } = {
             ["signpost.windowState"] = opts.notices, ["signpost.cheatSheet"] = opts.cheatSheet,
-            ["signpost.bring"] = opts.bringHere, ["signpost.meeting"] = opts.meetingMode,
+            ["signpost.bring"] = opts.bringHere,
         }
         -- Two Signpost keys on one chord: the first in signpostKeys order keeps it.
         local free: { [string]: any } = {}
@@ -168,114 +157,6 @@ function core.make(wm: any): (options: any?) -> ()
         local bringKey = free["signpost.bring"]
         local bringBinding: string? = if opts.bringHere and bringKey then shown(bringKey.binding) else nil
 
-        -- The meeting chip goes to the widget as the shell value signpost.meetingChip ("off"
-        -- unsets it), not a trigger: a value needs no widget to take it, so it is not refused
-        -- while the island reloads (a style switch reloading with init.luau), and the widget
-        -- finds it when it comes back.
-        local function meetingChip(value: string)
-            if value == "off" then
-                wm.dispatch("shell", "unset", "signpost.meetingChip")
-            else
-                wm.dispatch("shell", "set", "signpost.meetingChip", value)
-            end
-        end
-
-        -- Meeting state. The saved meeting comes back in the first callback that asks (a toggle
-        -- or a notice right after a reload must see it), with its chip; `present` is a window id
-        -- to count as open (window.close reads the windows without the one that closed).
-        local function loadMeeting(e: any?, present: string?)
-            if meetingLoaded then return end
-            meetingLoaded = true
-            if not opts.meetingMode then
-                wm.store.set(MEETING_KEY, nil)
-                meetingChip("off")
-                return
-            end
-            local raw = wm.store.get(MEETING_KEY)
-            local check = e
-            if e and present and type(e.windows) == "table" then
-                local rows = table.clone(e.windows)
-                table.insert(rows, { id = present })
-                check = { windows = rows, workspaces = e.workspaces }
-            end
-            local saved = meeting.restore(raw, check)
-            if saved then
-                inMeeting = { id = saved.id, from = saved.from, bundle = saved.bundle }
-                if saved.gone then
-                    wm.log("signpost: meeting mode: " .. saved.gone)
-                    wm.store.set(MEETING_KEY, { id = saved.id, bundle = saved.bundle, chip = saved.chip })
-                end
-                meetingChip(saved.chip)
-            else
-                wm.store.set(MEETING_KEY, nil)
-                meetingChip("off")
-            end
-        end
-        local function endMeeting()
-            inMeeting = nil
-            wm.store.set(MEETING_KEY, nil)
-            meetingChip("off")
-        end
-        -- Meeting mode on window `w`: remembered across reloads, and its chip shown where the
-        -- call is (here if it was moved, else its own display).
-        local function beginMeeting(ctx: any, w: any, from: string?, moved: boolean)
-            inMeeting = { id = w.id, from = from, bundle = w.bundleId }
-            local display: string? = if moved or not w.monitor
-                then notices.currentDisplay(ctx) else notices.displayId(w.monitor)
-            local chip = meeting.chip(w, display)
-            wm.store.set(MEETING_KEY, { id = w.id, from = from, bundle = w.bundleId, chip = chip })
-            meetingChip(chip)
-        end
-        -- The call's window closed. Zoom and Teams swap the pre-join window for the meeting's:
-        -- carry on with the app's next call window, brought here if it opened elsewhere. Without
-        -- one now, wait a moment (it may not be open or titled yet), then end.
-        local graceToken = 0
-        local function carryOn(ctx: any, m: { id: string, from: string?, bundle: string? }): boolean
-            local w = meeting.successor(ctx, m.bundle, m.id)
-            if not w then return false end
-            local ws = bring.focusedWorkspace(ctx)
-            local plan = if ws and w.workspace ~= ws.name then bring.plan(ctx, w.id) else nil
-            if plan then run(plan) end
-            wm.log("signpost: meeting mode carries on with the call's new window")
-            beginMeeting(ctx, w, m.from or (if plan then w.workspace else nil), plan ~= nil)
-            return true
-        end
-        local function callClosed(e: any)
-            local m = inMeeting
-            if not m then return end
-            if not m.bundle and type(e.bundleId) == "string" then m.bundle = e.bundleId end
-            if carryOn(e, m) then return end
-            graceToken += 1
-            local token = graceToken
-            wm.timer({ afterSeconds = core.MEETING_GRACE }, function(ctx: any?)
-                -- Toggled off or carried on meanwhile: nothing to do.
-                if token ~= graceToken or inMeeting ~= m then return end
-                if ctx and carryOn(ctx, m) then return end
-                -- The call ended by closing its window: nothing to send back.
-                endMeeting()
-            end, { reads = MEETING_READS })
-        end
-        -- The chip follows the call: to the display its window is on now, after it moved to
-        -- another workspace or display, or displays came, went or were renumbered (the saved
-        -- chip's display may no longer exist after a reload, too).
-        local function followCall(e: any)
-            loadMeeting(e)
-            local m = inMeeting
-            if not m then return end
-            local w = bring.row(e, m.id)
-            if not w or not w.monitor then return end
-            local chip = meeting.chip(w, notices.displayId(w.monitor))
-            local saved = wm.store.get(MEETING_KEY)
-            if type(saved) == "table" and saved.chip == chip then return end
-            wm.store.set(MEETING_KEY, { id = m.id, from = m.from, bundle = m.bundle, chip = chip })
-            meetingChip(chip)
-        end
-        if opts.meetingMode then
-            for _, event in core.MEETING_FOLLOW do
-                wm.on(event, followCall, { reads = MEETING_READS })
-            end
-        end
-
         -- The last override seen per window tells your own float/tile toggle (override set or
         -- cleared) from a rule's change. After a reload nothing has been seen yet, so every event
         -- notes the other windows' overrides as they stand (`known`): only the first window to
@@ -301,8 +182,6 @@ function core.make(wm: any): (options: any?) -> ()
                 overrides[e.id] = now
                 local own = notices.ownToggle(previous, now)
                 if own and not opts.noticeOwnToggles then return end
-                loadMeeting(e)
-                if inMeeting then return end -- paused in meeting mode; Hyper+I still answers
                 show(e, e.id, own)
             end, { reads = READS })
         end
@@ -311,10 +190,7 @@ function core.make(wm: any): (options: any?) -> ()
             overrides[e.id] = nil
             known[e.id] = nil
             if opts.bringHere and wm.store.get(ELSEWHERE_KEY) == e.id then wm.store.set(ELSEWHERE_KEY, nil) end
-            if not opts.meetingMode then return end
-            loadMeeting(e, e.id)
-            if inMeeting and inMeeting.id == e.id then callClosed(e) end
-        end, if opts.meetingMode then { reads = MEETING_READS } else nil)
+        end)
 
         -- A new window on a workspace no display shows: say where it went, and remember it for
         -- the bring key. Quiet for the first seconds after loading, when OmniWM admits every
@@ -330,8 +206,7 @@ function core.make(wm: any): (options: any?) -> ()
                 local notice = notices.openedElsewhere(e, settings, bringBinding)
                 if not notice then return end
                 if opts.bringHere then wm.store.set(ELSEWHERE_KEY, e.id) end
-                loadMeeting(e)
-                if tellElsewhere and not inMeeting then
+                if tellElsewhere then
                     wm.dispatch("shell", "trigger", WIDGET, "show", notice)
                 end
             end, { reads = core.OPEN_READS })
@@ -426,35 +301,6 @@ function core.make(wm: any): (options: any?) -> ()
             actions["signpost.bring"] = bringIt
             wm.command("Signpost: Bring Window Here", bringIt, { reads = READS })
         end
-        if opts.meetingMode then
-            local apps = opts.meetingApps or meeting.DEFAULT_APPS
-            local function toggleMeeting(ctx: any)
-                loadMeeting(ctx)
-                local current = inMeeting
-                if current then
-                    graceToken += 1 -- a pending close check is moot
-                    local dispatches, note = meeting.stop(ctx, current.id, current.from)
-                    if note then
-                        wm.log("signpost: meeting mode: " .. note)
-                        say("Meeting mode off", note, ctx)
-                    end
-                    endMeeting()
-                    run(dispatches)
-                    return
-                end
-                local w = meeting.find(ctx, apps)
-                if not w then
-                    say("No call window", "focus the call, then try again", ctx)
-                    return
-                end
-                local started = meeting.start(ctx, w)
-                run(started.dispatches)
-                beginMeeting(ctx, w, started.from, started.from ~= nil)
-            end
-            actions["signpost.meeting"] = toggleMeeting
-            wm.command("Signpost: Meeting Mode", toggleMeeting, { reads = READS })
-        end
-
         local listed = {}
         local sheetHotkey: string? = nil
         for _, k in cheatsheet.signpostKeys(opts.keys) do
@@ -473,10 +319,8 @@ function core.make(wm: any): (options: any?) -> ()
             end
         end
 
-        -- Widget-only switches, and the meeting chip: a meeting from before a reload carries on
-        -- (its window still goes back when it ends) while its window is open, else no chip is
-        -- left over. The windows are read for that: the call may have closed during the reload.
-        wm.timer({ afterSeconds = 1 }, function(ctx: any?)
+        -- Widget-only switches.
+        wm.timer({ afterSeconds = 1 }, function()
             if opts.columnMap then
                 wm.dispatch("shell", "unset", "signpost.columnMap")
             else
@@ -516,11 +360,10 @@ function core.make(wm: any): (options: any?) -> ()
             else
                 wm.dispatch("shell", "unset", "signpost.tint")
             end
-            -- The saved meeting, unless an earlier callback already brought it back, its chip
-            -- on the display the call is on now.
-            loadMeeting(ctx)
-            if ctx and opts.meetingMode then followCall(ctx) end
-        end, { reads = MEETING_READS })
+            -- Left by meeting mode (removed after 0.1.0).
+            if wm.store.get(MEETING_KEY) ~= nil then wm.store.set(MEETING_KEY, nil) end
+            wm.dispatch("shell", "unset", "signpost.meetingChip")
+        end)
 
         -- Without a tint of its own, Signpost follows macOS's Liquid Glass setting: read it at
         -- start, and again when System Settings loses focus (where it is changed) or after wake.

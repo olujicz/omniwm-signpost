@@ -197,12 +197,9 @@ function message.usableBottom(r: { y: number, h: number }?, height: number): num
     return height
 end
 
--- Where a notice at the top of the display goes: under the menu bar, and under the meeting chip
--- when this display shows it (`chipH`, nil when not).
-function message.noticeTop(menuBar: number?, chipH: number?): number
-    local top = (menuBar or 0) + 8
-    if chipH then top += chipH + 6 end
-    return top
+-- Where a notice at the top of the display goes: under the menu bar.
+function message.noticeTop(menuBar: number?): number
+    return (menuBar or 0) + 8
 end
 
 -- A notice's appear and exit motion mirrored top to bottom, for a card at the bottom of a

@@ -41,7 +41,6 @@ Read the log. Signpost logs a message when:
 - `signpost-notice` exits with a message about a look, an accent or the seconds: the value is wrong. Its message lists the right ones.
 - No message, and no notice: the widget dropped it. The log says why, for example `signpost: unknown accent: pink` or `signpost: title is required`.
 - A notice with `--display` shows nowhere: the id or name doesn't match a display. Check `omniwmctl query displays`.
-- Meeting mode is on: it pauses Signpost's window notices. Your own notices still show.
 
 ## An app is missing from the Workspaces card
 

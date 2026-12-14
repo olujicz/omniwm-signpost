@@ -1,7 +1,7 @@
 --!nonstrict
 -- A Liquid Glass surface of known size: OmniShell's native glass body (ui.glass: backdrop blur,
 -- tint, light rim and shadow) behind the content. Only for pieces whose size is fixed or can be
--- worked out (column map, meeting chip, HUD notice): a glass body needs its shape's size up front.
+-- worked out (column map, HUD notice): a glass body needs its shape's size up front.
 --
 -- Layers, back to front:
 --   solidify  a material with no blur and neutral saturation: invisible, until Reduce

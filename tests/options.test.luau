@@ -56,10 +56,10 @@ check("unknown noticePosition: bottom", o.noticePosition == "bottom" and #proble
 
 -- positions: a spot name or { at, x, y }; plain names map to OmniShell aligns.
 o, problems = options.normalize({ positions = { notice = "topRight", columnMap = { at = "middle", x = 3, y = -8 },
-    meetingChip = "bottomLeading" } })
+    hud = "bottomLeading" } })
 check("positions: spots", o.positions ~= nil and o.positions.notice.at == "topTrailing" and o.positions.notice.x == 0
     and o.positions.columnMap.at == "center" and o.positions.columnMap.y == -8
-    and o.positions.meetingChip.at == "bottomLeading" and #problems == 0, problems[1])
+    and o.positions.hud.at == "bottomLeading" and #problems == 0, problems[1])
 o, problems = options.normalize({ positions = { sheet = "top", notice = "upperLeft", columnMap = { at = "top", x = "1" } } })
 check("positions: unknown piece, spot and nudge dropped", o.positions ~= nil and next(o.positions) == nil and #problems == 3,
     problems[1])
@@ -76,19 +76,21 @@ check("keys: good kept, bad dropped", o.keys ~= nil and o.keys.windowState == "W
     table.concat(problems, " | "))
 
 o, problems = options.normalize(nil)
-check("new switches default on", o.followAppearance == true and o.columnMap == true and o.bringHere == true and o.meetingMode == true)
-o, problems = options.normalize({ columnMap = false, bringHere = false, meetingMode = false })
-check("new switches off", o.columnMap == false and o.bringHere == false and o.meetingMode == false and #problems == 0)
+check("new switches default on", o.followAppearance == true and o.columnMap == true and o.bringHere == true)
+o, problems = options.normalize({ columnMap = false, bringHere = false })
+check("new switches off", o.columnMap == false and o.bringHere == false and #problems == 0)
 check("componentsOnHover: off by default", o.componentsOnHover == false)
 o, problems = options.normalize({ componentsOnHover = true })
 check("componentsOnHover: on", o.componentsOnHover == true and #problems == 0)
 o, problems = options.normalize({ componentsOnHover = "yes" })
 check("componentsOnHover: wrong type dropped", o.componentsOnHover == false and #problems == 1)
-o, problems = options.normalize({ meetingApps = { "us.zoom.xos", 4, "" } })
-check("meetingApps: bad entries dropped", o.meetingApps ~= nil and #o.meetingApps == 1 and #problems == 2,
+o, problems = options.normalize({ meetingMode = true, meetingApps = { "us.zoom.xos" } })
+check("meeting mode options: gone, so unknown", o.meetingMode == nil and o.meetingApps == nil and #problems == 2,
     table.concat(problems, " | "))
-o, problems = options.normalize({ keys = { bring = "B", meeting = "Y" } })
-check("keys: bring and meeting", o.keys ~= nil and o.keys.bring == "B" and o.keys.meeting == "Y" and #problems == 0)
+o, problems = options.normalize({ keys = { bring = "B", windowState = "Y" } })
+check("keys: bring and windowState", o.keys ~= nil and o.keys.bring == "B" and o.keys.windowState == "Y" and #problems == 0)
+o, problems = options.normalize({ keys = { meeting = "Y" } })
+check("keys: meeting is gone", o.keys ~= nil and o.keys.meeting == nil and #problems == 1, problems[1])
 
 o, problems = options.normalize({ showWorkspaces = 1 })
 check("showWorkspaces: must be boolean", o.showWorkspaces == nil and #problems == 1)
