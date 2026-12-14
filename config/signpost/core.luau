@@ -15,6 +15,12 @@ local READS = { "windows", "details", "columns", "frames", "monitors", "rules", 
 -- rows, and the monitors for the display you're on. "details" is required: without it a
 -- workspace row has no `visible` or `displayName`, and every new window looked out of sight.
 core.OPEN_READS = { "windows", "workspaces", "monitors", "details" }
+-- Each key reads only what its action needs: the sheet only which display is current, bring the
+-- rows it moves windows between (as window.open), the window-state notice everything.
+core.KEY_READS = {
+    ["signpost.cheatSheet"] = { "monitors", "details" },
+    ["signpost.bring"] = core.OPEN_READS,
+}
 -- The notice looks, one palette command each. The widget (message.luau) keeps its own copy;
 -- tests/message.test.luau checks they match.
 core.LOOKS = { "glass", "banner", "hud" }
@@ -263,7 +269,7 @@ function core.make(wm: any): (options: any?) -> ()
                 run(plan)
             end
             actions["signpost.bring"] = bringIt
-            wm.command("Signpost: Bring Window Here", bringIt, { reads = READS })
+            wm.command("Signpost: Bring Window Here", bringIt, { reads = core.OPEN_READS })
         end
         local listed = {}
         local sheetHotkey: string? = nil
@@ -271,7 +277,8 @@ function core.make(wm: any): (options: any?) -> ()
             local action = actions[k.id]
             if not action or not free[k.id] then continue end
             -- A bad chord (keys = { bring = "Shift+G" } slipped past options) mustn't stop init.luau.
-            local ok, err = pcall(wm.keymap.set, cheatsheet.chord(hyper, k.key), action, { reads = READS })
+            local ok, err = pcall(wm.keymap.set, cheatsheet.chord(hyper, k.key), action,
+                { reads = core.KEY_READS[k.id] or READS })
             if not ok then
                 wm.log("signpost: couldn't bind " .. k.binding .. " (" .. tostring(err) .. ")")
                 continue
@@ -352,8 +359,12 @@ function core.make(wm: any): (options: any?) -> ()
         -- The keyboard mode goes to the widget for the mode-aware sheet.
         if opts.cheatSheet and opts.sheetFollowsMode then
             -- The mode is global, so every display's instance takes it as is.
+            -- Sent only when it changes: each trigger renders the widget on every display.
+            local lastMode: string? = nil -- unknown after a reload: the widget may be in any mode
             wm.on("keybinds.submap", function(e: any)
                 local name = string.gsub(tostring(e.name or "normal"), "[ \t\r\n]+", "-")
+                if name == lastMode then return end
+                lastMode = name
                 wm.dispatch("shell", "trigger", WIDGET, "mode", name)
             end)
         end

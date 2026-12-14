@@ -363,6 +363,11 @@ check("hook captured", submap ~= nil)
 if submap then
     submap({ name = "window", monitors = { { id = 2, current = true } } })
     check("hook: mode trigger, the name only", table.find(calls, "shell trigger signpost mode window") ~= nil)
+    local sent = #calls
+    submap({ name = "window" })
+    check("hook: same mode again, nothing sent", #calls == sent)
+    submap({ name = "normal" })
+    check("hook: back to normal, sent", has("shell trigger signpost mode normal"))
 end
 
 -- Bad options are logged; setup still runs.
@@ -567,6 +572,15 @@ local openReads = table.concat(eventReads["window.open"] or {}, ",")
 check("open reads: rows, monitors and their details", openReads == "windows,workspaces,monitors,details", openReads)
 check("update_state reads: the full set", #(eventReads["window.update_state"] or {}) == 7)
 fake.on = plainOn
+
+-- Each key reads only what its action needs.
+reset()
+local keyReads = {}
+fake.keymap.set = function(chord: string, fn, o) table.insert(calls, "key " .. chord); keyReads[chord] = table.concat(o.reads, ",") end
+fresh()({ settings = settings })
+check("reads: sheet key, the current display", keyReads["Control+Option+Command+/"] == "monitors,details", keyReads["Control+Option+Command+/"])
+check("reads: bring key, the rows it moves between", keyReads["Control+Option+Command+G"] == "windows,workspaces,monitors,details")
+check("reads: window-state key, everything", #string.split(keyReads["Control+Option+Command+I"] or "", ",") == 7)
 
 -- The sheet closes when another window or app takes focus (a swipe to a fullscreen Space),
 -- once per opening.
