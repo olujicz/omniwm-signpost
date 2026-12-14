@@ -94,9 +94,13 @@ If you keep your config in git or yadm, add `.backups/` to your ignore list.
 
 ### Update
 
-Signpost checks once a day whether a new release is out. Releases are the version tags on GitHub; changes pushed between them don't count. When one is, a notice tells you once, and the cheat sheet shows it in its header.
+Releases are the version tags on GitHub; changes pushed to `main` between them don't count. To update, check out the newest release in your checkout and run the installer again:
 
-To update, run `signpost-update` in a terminal. It installs the newest release from the checkout you installed from, without changing that checkout's branch or your edits in it. `signpost-update --check` only says whether there is a new release. A linked install (`--link`) is the checkout itself: pull there instead. See [Updates](docs/configuration.md#updates).
+```sh
+git fetch --tags && git checkout "$(git tag -l 'v*' --sort=-v:refname | head -n 1)" && ./install.sh
+```
+
+A linked install (`--link`) is the checkout itself, so checking out the release is enough.
 
 If the config half and the widget come from different versions, Signpost shows a "needs a reinstall" notice. [CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 
@@ -153,7 +157,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/olujicz/omniwm-s
 
 1. Remove the `require("./signpost/setup")` line from `init.luau`.
 2. Set your island root in `shell/shell.luau` back to what it was.
-3. Delete `signpost/`, `shell/widgets/signpost/` and `shell/widgets/signpost-update/` from your config folder, and `~/.local/bin/signpost-notice` and `~/.local/bin/signpost-update`. Take `"signpost-update"` out of your bar if you added it.
+3. Delete `signpost/` and `shell/widgets/signpost/` from your config folder, and `~/.local/bin/signpost-notice`.
 4. OmniWM reloads on its own; restart it if the island still shows Signpost.
 
 ## License

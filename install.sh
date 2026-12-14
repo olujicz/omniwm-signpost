@@ -125,7 +125,7 @@ place "$here/config/signpost" "signpost"
 # The commands get the same care: each one's checksum is kept next to the config (a bin folder
 # is no place for extra files), and a copy changed since is backed up before it is replaced.
 mkdir -p "$bin"
-for name in signpost-notice signpost-update; do
+for name in signpost-notice; do
     cli="$bin/$name"
     cli_sum="$dir/.$name.installed"
     # An untouched copy or a link stays until the new one replaces it: a copy that fails leaves
@@ -147,12 +147,6 @@ for name in signpost-notice signpost-update; do
         cksum < "$cli" > "$cli_sum"
     fi
 done
-# Where this install came from, for signpost-update: the checkout, "link" or "copy", and the
-# folder the commands went to. signpost-update installs a release from a staged export of the
-# checkout, and names the checkout in SIGNPOST_SOURCE.
-source=${SIGNPOST_SOURCE:-$here}
-printf '%s\n%s\n%s\n' "$source" "$([ "$link" = 1 ] && echo link || echo copy)" "$bin" > "$dir/.signpost-source"
-
 # Left by versions up to 0.3.0: the update bar widget (gone in 0.4.0; one you changed is backed up
 # first), the completion record and the background update's lock and log.
 retired=0
@@ -164,6 +158,17 @@ elif [ -d "$old" ]; then
     rm -rf "$old"; retired=1
 fi
 rm -rf "$dir/.signpost-installed" "$dir/.signpost-update.log" "$dir/.signpost-update.lock" "$dir/.signpost-update.lock.takeover"
+# Left by versions up to 0.4.0: the signpost-update command (a copy you changed is backed up
+# first, a link to another checkout is left alone) and its record of where Signpost came from.
+cli="$bin/signpost-update"
+if [ -L "$cli" ]; then
+    case "$(readlink "$cli")" in "$here"/*) rm "$cli" ;; esac
+elif [ -f "$cli" ]; then
+    { [ -f "$dir/.signpost-update.installed" ] && [ "$(cksum < "$cli")" = "$(cat "$dir/.signpost-update.installed")" ]; } \
+        || { mkdir -p "$backup/bin"; cp "$cli" "$backup/bin/signpost-update"; }
+    rm "$cli"
+fi
+rm -f "$dir/.signpost-update.installed" "$dir/.signpost-source"
 
 how=installed; [ "$link" = 1 ] && how="linked from $here"
 echo "signpost $(cat "$here/VERSION") $how into $dir"
@@ -176,7 +181,7 @@ if [ "$retired" = 1 ] && grep -v '^[[:space:]]*--' "$dir/shell/shell.luau" 2>/de
 fi
 case ":$PATH:" in
     *":$bin:"*) ;;
-    *) echo "  note: $bin is not on your PATH, so signpost-notice and signpost-update won't be found by name" ;;
+    *) echo "  note: $bin is not on your PATH, so signpost-notice won't be found by name" ;;
 esac
 
 grep -q 'signpost/setup' "$dir/init.luau" 2>/dev/null || cat <<'MSG'

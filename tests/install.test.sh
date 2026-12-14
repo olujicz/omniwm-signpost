@@ -16,8 +16,7 @@ check "copy: config"  '[ -f "$cfg/signpost/setup.luau" ] && [ ! -L "$cfg/signpos
 check "copy: widget"  '[ -f "$cfg/shell/widgets/signpost/init.luau" ]'
 check "copy: no bar widget" '[ ! -e "$cfg/shell/widgets/signpost-update" ]'
 check "copy: cli"     '[ -x "$tmp/bin/signpost-notice" ]'
-check "copy: update cli" '[ -x "$tmp/bin/signpost-update" ] && [ ! -L "$tmp/bin/signpost-update" ]'
-check "copy: source recorded" '[ "$(sed -n 1p "$cfg/.signpost-source")" = "$here" ] && [ "$(sed -n 2p "$cfg/.signpost-source")" = copy ]'
+check "copy: no update cli, no source record" '[ ! -e "$tmp/bin/signpost-update" ] && [ ! -e "$cfg/.signpost-source" ]'
 check "copy: no backup when nothing was there" '[ ! -d "$cfg/.backups" ]'
 check "says: init line"   'grep -q "signpost/setup" "$tmp/out"'
 check "says: create shell.luau" 'grep -q "Create shell/shell.luau" "$tmp/out"'
@@ -60,7 +59,6 @@ check "upgrade: new copy" '! grep -q "older version" "$cfg/signpost/setup.luau"'
 
 run "$cfg" --link
 check "--link after DIR" '[ -L "$cfg/signpost" ] && [ -L "$cfg/shell/widgets/signpost" ] && [ -L "$tmp/bin/signpost-notice" ]'
-check "--link: update cli linked, source says link" '[ -L "$tmp/bin/signpost-update" ] && [ "$(sed -n 2p "$cfg/.signpost-source")" = link ]'
 run --link "$cfg"
 check "--link again" '[ -L "$cfg/signpost" ]'
 run "$cfg"
@@ -100,7 +98,6 @@ touch "$cfg/signpost/mine.luau"
 run "$cfg"
 check "added file: backed up" 'ls "$cfg"/.backups/*/signpost/mine.luau >/dev/null 2>&1'
 check "no completion record" '[ ! -e "$cfg/.signpost-installed" ]'
-check "complete: bin folder recorded" '[ "$(sed -n 3p "$cfg/.signpost-source")" = "$tmp/bin" ]'
 check "no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
 
 # Up to 0.3.0 there was an update bar widget, a completion record and an update lock and log:
@@ -126,6 +123,25 @@ check "retired widget, changed: backed up" 'grep -q mine "$cfg"/.backups/*/shell
 run "$cfg"
 check "nothing retired: no note" '! grep -q "out of your bar" "$tmp/out"'
 rm -rf "$cfg/.backups"
+
+# Up to 0.4.0 there was a signpost-update command and its record: removed, the command backed
+# up if it was changed. A link into this checkout goes; one into another checkout stays.
+printf '#!/bin/sh\n' > "$tmp/bin/signpost-update"; cksum < "$tmp/bin/signpost-update" > "$cfg/.signpost-update.installed"
+printf '%s\ncopy\n%s\n' "$here" "$tmp/bin" > "$cfg/.signpost-source"
+run "$cfg"
+check "retired command: removed" '[ ! -e "$tmp/bin/signpost-update" ] && [ ! -e "$cfg/.signpost-update.installed" ] && [ ! -e "$cfg/.signpost-source" ]'
+check "retired command: untouched, no backup" '[ ! -d "$cfg/.backups" ]'
+printf '#!/bin/sh\n# mine\n' > "$tmp/bin/signpost-update"
+run "$cfg"
+check "retired command, changed: backed up" '[ ! -e "$tmp/bin/signpost-update" ] && grep -q mine "$cfg"/.backups/*/bin/signpost-update'
+rm -rf "$cfg/.backups"
+ln -s "$here/bin/signpost-update" "$tmp/bin/signpost-update"
+run "$cfg"
+check "retired command, linked here: removed" '[ ! -L "$tmp/bin/signpost-update" ]'
+ln -s "$tmp/elsewhere/bin/signpost-update" "$tmp/bin/signpost-update"
+run "$cfg"
+check "retired command, linked elsewhere: kept" '[ -L "$tmp/bin/signpost-update" ]'
+rm "$tmp/bin/signpost-update"
 
 # A copy that fails halfway: the installed copy stays as it was.
 co="$tmp/broken checkout"; mkdir "$co"
@@ -161,10 +177,10 @@ check "back again: same folder still" '[ "$(ino "$cfg/signpost/setup.luau")" = "
 # A command that fails to copy: the installed one stays.
 co3="$tmp/cli checkout"; mkdir "$co3"
 (cd "$here" && tar cf - --exclude .git --exclude docs/images .) | (cd "$co3" && tar xf -)
-echo "# next" >> "$co3/bin/signpost-update"; chmod 000 "$co3/bin/signpost-update"
+echo "# next" >> "$co3/bin/signpost-notice"; chmod 000 "$co3/bin/signpost-notice"
 if "$co3/install.sh" "$cfg" >"$tmp/out" 2>&1; then echo "FAIL unreadable command accepted"; fail=1; fi
-chmod 755 "$co3/bin/signpost-update"
-check "failed command copy: old command kept" '[ -x "$tmp/bin/signpost-update" ]'
+chmod 755 "$co3/bin/signpost-notice"
+check "failed command copy: old command kept" '[ -x "$tmp/bin/signpost-notice" ] && ! grep -q "# next" "$tmp/bin/signpost-notice"'
 
 [ "$fail" = 0 ] && echo "ok: install"
 exit "$fail"

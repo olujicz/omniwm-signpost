@@ -2,7 +2,7 @@
 # Make a release: scripts/release.sh X.Y.Z
 # Sets the version in VERSION and both version.luau files, turns the changelog's "Unreleased"
 # section into "X.Y.Z (date)", runs the tests, commits and tags vX.Y.Z. It pushes nothing: the
-# push (printed at the end) is what users see as an update, so look over the result first.
+# push (printed at the end) is what users see as a release, so look over the result first.
 set -eu
 cd "$(dirname "$0")/.."
 new=${1:-}
@@ -15,7 +15,7 @@ old=$(cat VERSION)
 git fetch --quiet origin main || { echo "release: can't fetch origin's main" >&2; exit 1; }
 git merge-base --is-ancestor FETCH_HEAD HEAD \
     || { echo "release: main is behind origin/main or went its own way; pull (or rebase) first" >&2; exit 1; }
-# Users update to the highest vX.Y.Z on origin, so the new one must be above every release
+# Users install the highest vX.Y.Z on origin, so the new one must be above every release
 # there, not only above VERSION. (A tag only in this checkout, such as one left from before a
 # version restart, is a leftover: delete it with `git tag -d`.)
 tags=$(git ls-remote --tags --refs origin 'refs/tags/v*') || { echo "release: can't list origin's tags" >&2; exit 1; }
@@ -38,9 +38,9 @@ awk -v v="$new" -v d="$today" '!done && /^## Unreleased/{print; print ""; print 
     CHANGELOG.md > CHANGELOG.md.new && mv CHANGELOG.md.new CHANGELOG.md
 sh tests/run.sh >/dev/null || { echo "release: tests fail; nothing committed (git checkout . to undo)" >&2; exit 1; }
 git commit --quiet -am "Release $new"
-# Signed when git has a key to sign with, so `signpost.verifyTags` (CONTRIBUTING.md) accepts it;
-# else unsigned, whatever tag.gpgSign says, and said so. A tag that fails (a key that can't
-# sign, a passphrase not given) takes the release commit back, so the release can run again.
+# Signed when git has a key to sign with, so `git verify-tag` accepts it; else unsigned, whatever
+# tag.gpgSign says, and said so. A tag that fails (a key that can't sign, a passphrase not given)
+# takes the release commit back, so the release can run again.
 if [ -n "$(git config user.signingkey)" ]; then
     git tag -s "v$new" -m "Signpost $new" || {
         git reset --quiet --hard HEAD~1
@@ -49,7 +49,7 @@ if [ -n "$(git config user.signingkey)" ]; then
     }
 else
     git -c tag.gpgSign=false tag -a "v$new" -m "Signpost $new"
-    echo "release: v$new is not signed (no user.signingkey): updaters with signpost.verifyTags refuse it" >&2
+    echo "release: v$new is not signed (no user.signingkey)" >&2
 fi
 echo "Released $new locally. To publish it (--atomic: both or neither):"
 echo "  git push --atomic origin main v$new"

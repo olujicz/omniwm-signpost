@@ -118,20 +118,6 @@ If `settings.luau` already binds one of Signpost's keys, your binding wins. Sign
 |---|---|---|
 | `columnMap` | `true` | The bar at the bottom of a niri workspace that shows which column you're in. |
 
-## Updates
-
-| Option | Default | What it does |
-|---|---|---|
-| `updateCheck` | `true` | Once a day, check whether a new Signpost release is out. `false` turns the check off. |
-
-The check runs `signpost-update --check`, which asks the origin of the checkout you installed from for its release tags (`vX.Y.Z`) and compares the newest with yours. Commits pushed between releases don't count. It never prompts: an SSH key that wants a passphrase makes the check fail quietly instead. After a failed check it tries again an hour later. It is the same source the update itself uses, so Signpost says a version is out exactly when an update would install one. It sends nothing about your setup, and it needs no network permission in OmniWM, since `init.luau` starts it.
-
-When a newer version is out, Signpost shows a notice once for that version, for 15 seconds. It stays up while your pointer is on it, and its close button dismisses it (see [Hover, dismiss and click](notices.md#hover-dismiss-and-click)). The cheat sheet's header shows it too, until you update.
-
-To update, run `signpost-update` in a terminal. It exports the newest release from the checkout you installed from and runs its `install.sh`. The checkout's branch and any edits in it stay as they are. If it stops, it says why: fix that and run it again. A linked install (`install.sh --link`) is the checkout itself: pull there instead.
-
-If you installed into a config folder other than `~/.config/omniwm`, set `OMNIWM_CONFIG_DIR` for `signpost-update` too.
-
 ## Settings file
 
 | Option | Default | What it does |

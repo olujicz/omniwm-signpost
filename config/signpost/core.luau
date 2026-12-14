@@ -6,7 +6,6 @@ local cheatsheet = require("./cheatsheet")
 local optionsModule = require("./options")
 local bring = require("./bring")
 local VERSION = require("./version")
-local updatecheck = require("./updatecheck")
 
 local core = {}
 
@@ -221,13 +220,6 @@ function core.make(wm: any): (options: any?) -> ()
             wm.command("Signpost Style: " .. (string.gsub(style, "^[a-z]", string.upper)), function()
                 wm.dispatch("shell", "trigger", WIDGET, "style", style)
             end)
-        end
-
-        -- Once a day: is a newer version out? (signpost-update --check; updatecheck.luau)
-        if opts.updateCheck then
-            updatecheck.start(wm, VERSION)
-        else
-            wm.timer({ afterSeconds = 1 }, function() updatecheck.off(wm) end)
         end
 
 

@@ -51,14 +51,12 @@ The cheat sheet in the images shows your keys with made-up workspaces and apps (
 
 ## Releases
 
-A release is a `vX.Y.Z` tag on GitHub. `signpost-update` and the daily update check look only at those tags, so pushes to `main` between releases never reach users. Push to `main` as often as you like; release when a set of changes is worth it, not after every push.
+A release is a `vX.Y.Z` tag on GitHub. The README tells users to install the newest tag, so pushes to `main` between releases don't reach them. Push to `main` as often as you like; release when a set of changes is worth it, not after every push.
 
 - Every change that users notice gets a line under `## Unreleased` in `CHANGELOG.md`, in the same commit.
 - To release, on a clean `main`: `scripts/release.sh X.Y.Z`. It sets the version in `VERSION` and both `version.luau` files, dates the changelog section, runs the tests, commits "Release X.Y.Z" and tags `vX.Y.Z`. Then push both at once: `git push --atomic origin main vX.Y.Z`. It refuses to start when your `main` is behind `origin/main`. With `user.signingkey` set in git it signs the tag; without one it says the tag is unsigned.
 - Numbers: while Signpost is 0.x, bump the minor (0.2.0) for new features or changed behavior and the patch (0.1.1) for fixes only.
 - Never move or delete a published tag. A bad release is fixed by the next one.
-
-To require signed releases on your machine, run `git config signpost.verifyTags true` in your checkout: the updater then refuses a tag `git verify-tag` doesn't accept. Releases up to 0.3.0 are not signed, so turn this on only once a signed release is out.
 
 ## Pull requests
 

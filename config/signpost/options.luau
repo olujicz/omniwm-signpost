@@ -47,12 +47,11 @@ export type Options = {
     labels: { [string]: string }?,
     showWorkspaces: boolean?,
     showFloating: boolean?,
-    updateCheck: boolean,
     componentsOnHover: boolean,
 }
 
 local KNOWN = {
-    notices = "boolean|table", cheatSheet = "boolean|table", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", updateCheck = "boolean", componentsOnHover = "boolean",
+    notices = "boolean|table", cheatSheet = "boolean|table", columnMap = "boolean", followAppearance = "boolean", bringHere = "boolean", componentsOnHover = "boolean",
     tint = "number", style = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true }
@@ -63,17 +62,17 @@ local SWITCHES: { [string]: { { string } } } = {
     cheatSheet = { { "runsActions", "sheetRunsActions" }, { "followsMode", "sheetFollowsMode" },
         { "followsLayout", "sheetFollowsLayout" }, { "workspaces", "showWorkspaces" }, { "floating", "showFloating" } },
 }
--- Options earlier versions had in their place, removed in 0.4.0: unknown now, but the log names
--- the new spelling.
+-- Options earlier versions had, removed since: unknown now, but the log says what took their place.
 local REMOVED = {
-    noticeOwnToggles = "notices = { ownToggles = … }",
-    noticeOpenedElsewhere = "notices = { openedElsewhere = … }",
-    noticePosition = "positions = { window = … }",
-    sheetRunsActions = "cheatSheet = { runsActions = … }",
-    sheetFollowsMode = "cheatSheet = { followsMode = … }",
-    sheetFollowsLayout = "cheatSheet = { followsLayout = … }",
-    showWorkspaces = "cheatSheet = { workspaces = … }",
-    showFloating = "cheatSheet = { floating = … }",
+    noticeOwnToggles = "now notices = { ownToggles = … }",
+    noticeOpenedElsewhere = "now notices = { openedElsewhere = … }",
+    noticePosition = "now positions = { window = … }",
+    sheetRunsActions = "now cheatSheet = { runsActions = … }",
+    sheetFollowsMode = "now cheatSheet = { followsMode = … }",
+    sheetFollowsLayout = "now cheatSheet = { followsLayout = … }",
+    showWorkspaces = "now cheatSheet = { workspaces = … }",
+    showFloating = "now cheatSheet = { floating = … }",
+    updateCheck = "gone in 0.5.0: to update, pull your checkout and run install.sh",
 }
 
 -- One key for keys = { … }: a single character other than "+" or a space, or a key name
@@ -94,7 +93,7 @@ function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
         noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
-        columnMap = true, followAppearance = true, bringHere = true, updateCheck = true,
+        columnMap = true, followAppearance = true, bringHere = true,
         componentsOnHover = false, noticePosition = "bottom" }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
@@ -112,8 +111,8 @@ function options.normalize(raw: any): (Options, { string })
     for name, value in raw do
         local want = KNOWN[name]
         if not want then
-            local now = (REMOVED :: any)[name]
-            table.insert(problems, "unknown option " .. tostring(name) .. if now then " (now " .. now .. ")" else "")
+            local note = (REMOVED :: any)[name]
+            table.insert(problems, "unknown option " .. tostring(name) .. if note then " (" .. note .. ")" else "")
         elseif not fits(want, value) then
             table.insert(problems, string.format("%s must be a %s, got %s", tostring(name),
                 (string.gsub(want, "|", " or a ")), type(value)))
@@ -151,7 +150,6 @@ function options.normalize(raw: any): (Options, { string })
     if ok("columnMap") then out.columnMap = raw.columnMap end
     if ok("followAppearance") then out.followAppearance = raw.followAppearance end
     if ok("bringHere") then out.bringHere = raw.bringHere end
-    if ok("updateCheck") then out.updateCheck = raw.updateCheck end
     if ok("componentsOnHover") then out.componentsOnHover = raw.componentsOnHover end
     if ok("tint") then
         if finite(raw.tint) and raw.tint >= 0 and raw.tint <= 1 then

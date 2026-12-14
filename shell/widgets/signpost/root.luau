@@ -10,7 +10,7 @@ local noticelayer = require("./noticelayer")
 local overlaysModule = require("./overlays")
 local sheetlayer = require("./sheetlayer")
 local alertlayer = require("./alertlayer")
-local updates = require("./updates")
+local versionmatch = require("./versionmatch")
 local components = require("./components")
 local componentAlerts = require("./componentalerts")
 
@@ -21,7 +21,7 @@ return function(deps)
     local alerts = alertlayer(deps)
     -- Escape answers an alert before it reaches the sheet under it.
     local sheet = sheetlayer(deps, { escape = alerts.escape })
-    local checker = updates.checker(deps, notices.present)
+    local checker = versionmatch.checker(deps, notices.present)
     local alertsFromComponents = componentAlerts(deps, notices.present)
     local root = {}
 
@@ -70,7 +70,7 @@ return function(deps)
         -- The style the widget keeps ("glass" or "solid"; the `style` trigger sets it).
         local style = context.saved(ctx, omniwm.store, "style")
         local C = colors.pick(ctx.data.vars, if colors.isStyle(style) then style else nil, ctx.data.appearance)
-        -- The update check and version match; `tag` goes in the cheat sheet's header.
+        -- The version match; `tag` goes in the cheat sheet's header.
         local tag = checker.render(ctx)
         local island = ctx.data.island
         if not island then

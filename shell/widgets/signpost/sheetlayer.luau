@@ -165,7 +165,7 @@ return function(deps, hooks)
     -- The sheet tree is rebuilt only when what it shows changes (model, query, size, field), not on
     -- every render while it is open: a big config is ~1000 nodes and render has an 8 ms budget.
     -- The handlers are module-level, so a cached tree never holds stale ones.
-    -- `tag`: the update check's header tag (updates.tag), or nil.
+    -- `tag`: the version match's header tag (versionmatch.tag), or nil.
     function sheet.render(ctx, w: number, h: number, C, tag: any?)
         local state = ctx.state
         local tagKey = if tag then tag.text .. "\n" .. tag.help else ""

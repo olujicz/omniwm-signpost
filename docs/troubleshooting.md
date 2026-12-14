@@ -53,24 +53,12 @@ Glass shows a blur of whatever is behind it, so a busy wallpaper or window shows
 - Raise `tint`, for example `tint = 0.8`, to cover more of the glass with the theme's color. Or set System Settings › Appearance › Liquid Glass to Tinted, which Signpost follows when `tint` is unset.
 - Switch to the solid style with "Signpost Style: Solid" in the palette, or `style = "solid"` in `setup()`.
 
-## The update check doesn't run
-
-- Look in the log for `signpost: update check:` followed by the reason, such as `main has no upstream branch` or a git error.
-- The check needs `git` and the checkout you installed from (`.signpost-source` in your config folder names it).
-- `updateCheck = false` in `setup()` turns the check off.
-
-`signpost-update --check` asks the repository directly, without the widget.
-
 ## "Signpost needs a reinstall"
 
-The config half (`signpost/`) and the widget (`shell/widgets/signpost/`) come from different versions. That happens when only one of them was copied, or a copy was restored from a backup. Run `signpost-update`, or `install.sh` from your checkout, to put both back in step.
-
-## An update failed
-
-`signpost-update` prints why it stopped: the repository didn't answer, the checkout it installed from is gone, or `install.sh` failed. Fix what it reports and run it again. If the install itself stopped partway, `install.sh` from your checkout puts both halves back in step.
+The config half (`signpost/`) and the widget (`shell/widgets/signpost/`) come from different versions. That happens when only one of them was copied, or a copy was restored from a backup. Run `install.sh` from your checkout to put both back in step.
 
 ## Something looks wrong after an update
 
-Run the installer again after `git pull`. It updates both halves, `signpost/` and `shell/widgets/signpost/`, and they must come from the same version.
+Run the installer again from your checkout. It updates both halves, `signpost/` and `shell/widgets/signpost/`, and they must come from the same version.
 
 If you edited an installed copy, the installer moved your copy to `.backups/` in your config folder before it put the new one in place. Compare the two to carry your change over.

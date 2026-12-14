@@ -6,7 +6,7 @@
 --   ui: the constructors to build with (OmniShell's `ui` when not given; tests pass their own).
 --   focus: title of the card for the keyboard mode that is on; it goes first, highlighted.
 --   layout: the focused workspace's layout when keys for the other one are dimmed (header tag).
---   tag: { text, symbol, help, accent } from the update check (updates.tag), or nil: a header tag.
+--   tag: { text, symbol, help, accent } from the version match (versionmatch.tag), or nil: a header tag.
 --   runs: rows with a command (run.luau) are clickable; returnID marks the row Return runs, and
 --   returnCommand is what it runs (a series row has no command of its own: Return picks a member).
 
@@ -378,7 +378,7 @@ function view.render(model, env)
         U.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",
             size = 13, color = C.muted },
         U.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
-    -- An update, or halves from different versions (updates.luau); its help says what to run.
+    -- Halves from different versions (versionmatch.luau); its help says what to run.
     local updateTag = nil
     if env.tag then
         -- The notice accent: its system color in light mode (C.accents), its dark hex otherwise.

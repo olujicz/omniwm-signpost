@@ -32,7 +32,5 @@
 --   labels         id -> what the sheet calls it, e.g. { ["toggleOverview"] = "Overview" }
 --   componentsOnHover  island components stay hidden until the pointer is on the notch (or the
 --                  top middle of a display without one); they slide back up when it leaves (default false)
---   updateCheck    once a day, ask the checkout Signpost came from whether a newer version is
---                  out (git ls-remote); a notice once for each, and a tag on the cheat sheet (default true)
 
 return require("./core").make(omniwm)

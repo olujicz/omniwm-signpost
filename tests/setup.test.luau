@@ -15,10 +15,9 @@ local timerWaits: { number } -- each timer's first wait, in seconds (timers' ord
 local newest: any -- the timer added last
 local launches: { any } -- Spotlight queries
 local glassReads: { any } -- reads of macOS's glass setting
-local checks: { any } -- signpost-update --check (updatecheck.luau)
 
 local function reset(saved: { [string]: any }?)
-    calls, timers, timerWaits, launches, glassReads, checks = {}, {}, {}, {}, {}, {}
+    calls, timers, timerWaits, launches, glassReads = {}, {}, {}, {}, {}
     stored = saved or {}
 end
 reset()
@@ -49,8 +48,7 @@ local fake = {
         newest = fn
     end,
     launch = function(argv, fn)
-        local list = if argv[1] == "/usr/bin/defaults" then glassReads
-            elseif string.find(argv[3] or "", "--check", 1, true) then checks else launches
+        local list = if argv[1] == "/usr/bin/defaults" then glassReads else launches
         table.insert(list, { argv = argv, fn = fn })
     end,
     log = function(...) table.insert(calls, "log " .. table.concat({ ... }, " ")) end,
@@ -91,7 +89,7 @@ setup({ settings = settings })
 check("both on: notice hook", has("on window.update_state"))
 check("both on: Hyper+I", has("key Control+Option+Command+I"))
 check("both on: Hyper+/", has("key Control+Option+Command+/"))
-check("both on: timers (elsewhere start-up, switches, glass, publish, update check: last answer, first check, hourly)", #timers == 7, #timers)
+check("both on: timers (elsewhere start-up, switches, glass, publish)", #timers == 4, #timers)
 runTimers()
 check("both on: no app rules, no Spotlight", #launches == 0)
 check("both on: publishes", has("shell set signpost.sheet.count 1"))
@@ -211,10 +209,13 @@ local commands = {}
 local commandOpts = {}
 fake.command = function(name: string, fn, opts) table.insert(calls, "command " .. name); commands[name] = fn; commandOpts[name] = opts end
 
--- The update runs in a terminal: no palette command for it.
+-- Updates are OmniWM's: no palette command, no check, and the old switch is logged.
 reset()
-fresh()({ settings = settings })
+fresh()({ settings = settings, updateCheck = false })
+runTimers()
 check("update: no palette command", commands["Signpost: Update"] == nil)
+check("update: no check", #launches == 0 and not has("shell unset signpost.updateAvailable"))
+check("update: old switch logged", has("log signpost: unknown option updateCheck (gone in 0.5.0: to update, pull your checkout and run install.sh)"))
 
 -- Meeting mode is gone: what it left before a reload is cleared, and its options are unknown.
 reset({ ["signpost.meeting"] = { id = "z1", from = "5", chip = "{}" } })
@@ -254,17 +255,11 @@ runTimers()
 check("no style option: widget keeps its own", not has("shell trigger signpost style"))
 check("no tint option: var cleared", has("shell unset signpost.tint"))
 
--- The config half's version, and the update check switch, reach the widget.
+-- The config half's version reaches the widget.
 reset()
 fresh()({ settings = settings })
 runTimers()
 check("version: published", has("shell set signpost.configVersion " .. require("../config/signpost/version")))
-check("update check on: nothing newer yet, var cleared", has("shell unset signpost.updateAvailable"))
-check("update check on: asks signpost-update --check", #checks == 1, #checks)
-reset()
-fresh()({ settings = settings, updateCheck = false })
-runTimers()
-check("update check off: no check, var cleared", #checks == 0 and has("shell unset signpost.updateAvailable"))
 
 -- Column map switch reaches the widget.
 reset()
@@ -322,7 +317,7 @@ reset({ ["signpost.sheetChunks"] = 2 })
 fresh()({ settings = settings, cheatSheet = false })
 check("sheet off: no Hyper+/", not has("key Control+Option+Command+/"))
 check("sheet off: Hyper+I still bound", has("key Control+Option+Command+I"))
-check("sheet off: timers (elsewhere start-up, switches, glass, cleanup, update check: last answer, first check, hourly)", #timers == 7, #timers)
+check("sheet off: timers (elsewhere start-up, switches, glass, cleanup)", #timers == 4, #timers)
 runTimers()
 check("sheet off: chunks unset", has("shell unset signpost.sheet.1") and has("shell unset signpost.sheet.2"))
 check("sheet off: count and version unset", has("shell unset signpost.sheet.count") and has("shell unset signpost.sheet.version"))
