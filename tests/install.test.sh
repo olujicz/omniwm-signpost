@@ -114,10 +114,14 @@ echo 0.3.0 > "$cfg/.signpost-installed"; echo log > "$cfg/.signpost-update.log"
 run "$cfg"
 check "retired widget: removed" '[ ! -e "$cfg/shell/widgets/signpost-update" ]'
 check "retired widget: untouched, no backup" '[ ! -d "$cfg/.backups" ]'
-check "retired widget: says to take it out of the bar" 'grep -q "out of your bar" "$tmp/out"'
+check "retired widget, not in a bar: no note" '! grep -q "out of your bar" "$tmp/out"'
 check "retired files: removed" '[ ! -e "$cfg/.signpost-installed" ] && [ ! -e "$cfg/.signpost-update.log" ] && [ ! -e "$cfg/.signpost-update.lock" ]'
 mkdir -p "$cfg/shell/widgets/signpost-update"; echo "-- mine" > "$cfg/shell/widgets/signpost-update/init.luau"
+cp "$cfg/shell/shell.luau" "$tmp/shell.keep"
+printf -- '-- "signpost-update" in a comment\nreturn { trailing = { "media", "signpost-update" } }\n' > "$cfg/shell/shell.luau"
 run "$cfg"
+check "retired widget, in a bar: says to take it out" 'grep -q "out of your bar" "$tmp/out"'
+cp "$tmp/shell.keep" "$cfg/shell/shell.luau"
 check "retired widget, changed: backed up" 'grep -q mine "$cfg"/.backups/*/shell/widgets/signpost-update/init.luau'
 run "$cfg"
 check "nothing retired: no note" '! grep -q "out of your bar" "$tmp/out"'

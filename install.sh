@@ -170,7 +170,8 @@ echo "signpost $(cat "$here/VERSION") $how into $dir"
 if [ -d "$backup" ]; then
     echo "  your changed copy is in $backup"
 fi
-if [ "$retired" = 1 ]; then
+# Named only while a bar still lists it (comments aside).
+if [ "$retired" = 1 ] && grep -v '^[[:space:]]*--' "$dir/shell/shell.luau" 2>/dev/null | grep -q '"signpost-update"'; then
     echo "  removed the signpost-update bar widget: take \"signpost-update\" out of your bar in shell/shell.luau"
 fi
 case ":$PATH:" in
