@@ -60,6 +60,24 @@ untouched() { # untouched SRC DEST: DEST is SRC, or the copy an install left the
     [ "$(sum "$2")" = "$rec" ] || [ "$(oldsum "$2")" = "$rec" ]
 }
 
+# A Luau file without its comments (-- to the end of a line, and --[[ … ]] blocks), so a line the
+# user commented out doesn't count. Empty when the file is missing.
+code() {
+    awk '{
+        line = $0; out = ""
+        while (line != "") {
+            if (inblock) { i = index(line, "]]"); if (!i) break; line = substr(line, i + 2); inblock = 0; continue }
+            i = index(line, "--"); if (!i) { out = out line; break }
+            out = out substr(line, 1, i - 1); rest = substr(line, i + 2)
+            if (substr(rest, 1, 2) == "[[") { inblock = 1; line = substr(rest, 3); continue }
+            break
+        }
+        print out
+    }' "$1" 2>/dev/null || :
+}
+requires() { code "$dir/init.luau" | grep -q 'signpost/setup'; }
+island_root() { code "$dir/shell/shell.luau" | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; }
+
 # What earlier versions left that this one has no use for. Sets `retired` when the old bar
 # widget was there.
 retire() {
@@ -88,10 +106,15 @@ retire() {
 }
 
 # --uninstall: Signpost's folders and command go; a copy changed since the last install is backed
-# up first. init.luau must stop requiring it first, or OmniWM's next reload fails.
+# up first. init.luau and shell.luau must stop using it first: OmniWM's next reload would fail
+# without the config half, and the island would lose its root widget.
 if [ "$uninstall" = 1 ]; then
-    if grep -v '^[[:space:]]*--' "$dir/init.luau" 2>/dev/null | grep -q 'signpost/setup'; then
+    if requires; then
         echo "signpost: init.luau still requires signpost/setup; remove that line first, then run this again" >&2
+        exit 1
+    fi
+    if island_root; then
+        echo "signpost: shell/shell.luau still uses signpost as the island root; set it back to what it was, then run this again" >&2
         exit 1
     fi
     removed=0
@@ -104,7 +127,9 @@ if [ "$uninstall" = 1 ]; then
         fi
     done
     cli="$bin/signpost-notice"
-    if [ -L "$cli" ]; then rm "$cli"; removed=1
+    if [ -L "$cli" ]; then
+        # Only a link into this checkout: one into another checkout is that one's install.
+        case "$(readlink "$cli")" in "$here"/*) rm "$cli"; removed=1 ;; esac
     elif [ -f "$cli" ]; then
         { [ -f "$dir/.signpost-notice.installed" ] && [ "$(cksum < "$cli")" = "$(cat "$dir/.signpost-notice.installed")" ]; } \
             || { mkdir -p "$backup/bin"; cp "$cli" "$backup/bin/signpost-notice"; }
@@ -115,9 +140,6 @@ if [ "$uninstall" = 1 ]; then
     if [ "$removed" = 1 ]; then echo "signpost removed from $dir"; else echo "signpost: nothing installed in $dir"; fi
     if [ -d "$backup" ]; then
         echo "  your changed copy is in $backup"
-    fi
-    if grep -v '^[[:space:]]*--' "$dir/shell/shell.luau" 2>/dev/null | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; then
-        echo "  set your island root in shell/shell.luau back to what it was"
     fi
     exit 0
 fi
@@ -221,7 +243,7 @@ if [ -d "$backup" ]; then
     echo "  your changed copy is in $backup"
 fi
 # Named only while a bar still lists it (comments aside).
-if [ "$retired" = 1 ] && grep -v '^[[:space:]]*--' "$dir/shell/shell.luau" 2>/dev/null | grep -q '"signpost-update"'; then
+if [ "$retired" = 1 ] && code "$dir/shell/shell.luau" | grep -q '"signpost-update"'; then
     echo "  removed the signpost-update bar widget: take \"signpost-update\" out of your bar in shell/shell.luau"
 fi
 case ":$PATH:" in
@@ -229,7 +251,7 @@ case ":$PATH:" in
     *) echo "  note: $bin is not on your PATH, so signpost-notice won't be found by name" ;;
 esac
 
-grep -q 'signpost/setup' "$dir/init.luau" 2>/dev/null || cat <<'MSG'
+requires || cat <<'MSG'
 
 Add to init.luau (once):
   require("./signpost/setup")()
@@ -249,7 +271,7 @@ Create shell/shell.luau:
 
 On OmniWM 0.9.0, use width = 8192, height = 8192 in place of sizing = "display".
 MSG
-elif ! grep -v '^[[:space:]]*--' "$dir/shell/shell.luau" | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; then
+elif ! island_root; then
     cat <<'MSG'
 
 In shell/shell.luau, set your profile's island (this replaces the island you have now;

@@ -272,6 +272,8 @@ check("idsFrom: nothing found is unknown", cheatsheet.idsFrom("") == nil)
 local argv = cheatsheet.appScanArgv()
 check("appScanArgv: sh over the app folders", argv[1] == "/bin/sh" and string.find(argv[3], '"/System/Applications"/*/*.app', 1, true) ~= nil
     and string.find(argv[3], '"$HOME/Applications"/*.app', 1, true) ~= nil, argv[3])
+local _, plutils = string.gsub(argv[3], "plutil", "")
+check("appScanArgv: one plutil for every app", plutils == 1, argv[3])
 
 if failures > 0 then
     error(failures .. " test(s) failed")

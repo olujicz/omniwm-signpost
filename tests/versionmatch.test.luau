@@ -48,7 +48,7 @@ local function tagIn(c): any
 end
 local function armed(): number
     local n = 0
-    for _, t in omniwm.timers do if not t.cancelled and t.seconds == 1 then n += 1 end end
+    for _, t in omniwm.timers do if not t.cancelled and t.seconds == versionmatch.WAIT then n += 1 end end
     return n
 end
 
@@ -70,8 +70,9 @@ fresh()
 c = context({ ["signpost.configVersion"] = "0.0.1" })
 root.render(c)
 root.render(c)
-check("mismatch: logged once", #omniwm.logs == 1 and string.find(omniwm.logs[1], "0.0.1", 1, true) ~= nil)
+check("mismatch: one timer", armed() == 1, armed())
 omniwm.fire()
+check("mismatch: logged once", #omniwm.logs == 1 and string.find(omniwm.logs[1], "0.0.1", 1, true) ~= nil)
 check("mismatch: notice", c.state.notice ~= nil and string.find(c.state.notice.title, "reinstall", 1, true) ~= nil)
 local reinstall = tagIn(c)
 check("mismatch: tag", reinstall ~= nil and string.find(reinstall.help, "install.sh", 1, true) ~= nil and reinstall.onClick == nil)
@@ -81,6 +82,18 @@ fresh()
 c = context({ ["signpost.configVersion"] = VERSION })
 root.render(c)
 check("match: quiet", #omniwm.logs == 0 and #omniwm.timers == 0)
+
+-- Right after an install the new widget still sees the old config's version, until the config
+-- half republishes its own: no notice and no log.
+fresh()
+c = context({ ["signpost.configVersion"] = "0.0.1" })
+root.render(c)
+omniwm.advance(1)
+c.data.vars["signpost.configVersion"] = VERSION
+root.render(c)
+omniwm.advance(versionmatch.WAIT)
+check("upgrade race: no notice, no log", c.state.notice == nil and #omniwm.logs == 0, #omniwm.logs)
+check("upgrade race: no tag", tagIn(c) == nil)
 
 -- A hidden island (a fullscreen app): the notice waits for a display that can be seen.
 fresh()
@@ -98,16 +111,16 @@ check("visible again: notice shown", c.state.notice ~= nil)
 fresh()
 c = context({ ["signpost.configVersion"] = "0.0.1" })
 root.render(c)
-omniwm.advance(1)
+omniwm.advance(versionmatch.WAIT)
 check("replaced: notice up", c.state.notice ~= nil and string.find(c.state.notice.title, "reinstall", 1, true) ~= nil)
-root.trigger(c, { name = "show", value = '{"title":"Hello","seconds":3}' })
+root.trigger(c, { name = "show", value = '{"title":"Hello","seconds":10}' })
 check("replaced: the new notice shows", c.state.notice.title == "Hello")
 root.render(c)
-omniwm.advance(1)
+omniwm.advance(versionmatch.WAIT)
 check("replaced: waits while the other is up", c.state.notice.title == "Hello")
-omniwm.advance(3)
+omniwm.advance(10)
 root.render(c)
-omniwm.advance(1)
+omniwm.advance(versionmatch.WAIT)
 check("replaced: shown again after", c.state.notice ~= nil and string.find(c.state.notice.title, "reinstall", 1, true) ~= nil)
 -- Closed by a click (or the hide trigger): that counts as seen.
 root.trigger(c, { name = "hide" })

@@ -320,6 +320,8 @@ end
 
 -- A Spotlight query matching apps with these bundle ids, ignoring case (the "c" suffix; mdfind). Ids that aren't plain
 -- bundle ids are skipped, so nothing can break out of the quotes. Nil when none are left.
+-- OmniWM refuses a launch argument over 4096 bytes: core checks the length against QUERY_MAX.
+cheatsheet.QUERY_MAX = 4000
 function cheatsheet.spotlightQuery(ids: { string }): string?
     local parts: { string } = {}
     for _, id in ids do
@@ -357,7 +359,8 @@ function cheatsheet.unlisted(ids: { string }, installed: { [string]: boolean }):
 end
 
 -- The usual app folders, one level of subfolders included (/System/Applications/Utilities, a vendor's
--- folder). A program that prints the bundle id of every app there, one per line.
+-- folder). A program that prints the bundle id of every app there, one per line: one plutil for
+-- all of them (it skips a file it can't read), not one for each app.
 cheatsheet.APP_DIRS = { "/Applications", "/System/Applications", "$HOME/Applications" }
 function cheatsheet.appScanArgv(): { string }
     local globs: { string } = {}
@@ -365,10 +368,9 @@ function cheatsheet.appScanArgv(): { string }
         table.insert(globs, '"' .. dir .. '"/*.app')
         table.insert(globs, '"' .. dir .. '"/*/*.app')
     end
-    return { "/bin/sh", "-c", "for a in " .. table.concat(globs, " ")
-        .. '; do [ -f "$a/Contents/Info.plist" ] || continue; '
-        .. 'id=$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$a/Contents/Info.plist" 2>/dev/null) '
-        .. '&& printf \'%s\\n\' "$id"; done; exit 0' }  -- locale-safe: a shell printf format, not a Lua pattern
+    for i, g in globs do globs[i] = g .. "/Contents/Info.plist" end
+    return { "/bin/sh", "-c", "/usr/bin/plutil -extract CFBundleIdentifier raw -o - "
+        .. table.concat(globs, " ") .. " 2>/dev/null; exit 0" }
 end
 
 -- The bundle ids in appScanArgv's output, lower-cased; nil when it found none (unknown).

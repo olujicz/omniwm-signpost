@@ -314,9 +314,6 @@ function core.make(wm: any): (options: any?) -> ()
             else
                 wm.dispatch("shell", "set", "signpost.theme", "dark")
             end
-            if opts.style then
-                wm.dispatch("shell", "trigger", WIDGET, "style", opts.style)
-            end
             -- This half's version, which the widget compares with its own (a reinstall warning).
             wm.dispatch("shell", "set", "signpost.configVersion", VERSION)
             if opts.tint then
@@ -327,6 +324,11 @@ function core.make(wm: any): (options: any?) -> ()
             -- Left by meeting mode (removed after 0.1.0).
             if wm.store.get(MEETING_KEY) ~= nil then wm.store.set(MEETING_KEY, nil) end
             wm.dispatch("shell", "unset", "signpost.meetingChip")
+            -- Last: a trigger is refused while automation is off or Overview is open, and a
+            -- refusal drops the rest of this callback.
+            if opts.style then
+                wm.dispatch("shell", "trigger", WIDGET, "style", opts.style)
+            end
         end)
 
         -- Without a tint of its own, Signpost follows macOS's Liquid Glass setting: read it at
@@ -390,6 +392,27 @@ function core.make(wm: any): (options: any?) -> ()
                 publish(settings, extra)
                 return
             end
+            -- The second look: apps Spotlight didn't list, in the app folders.
+            local function scan(installed: { [string]: boolean })
+                wm.launch(cheatsheet.appScanArgv(), function(result: any)
+                    local found = if result.status == "exited" and result.code == 0 and not result.stdoutTruncated
+                        then cheatsheet.idsFrom(result.stdout) else nil
+                    if found then
+                        for id in found do (installed :: any)[id] = true end
+                        extra.installed = installed
+                    else
+                        wm.log("signpost: couldn't look in the app folders (" .. tostring(result.status)
+                            .. "); the sheet shows every app")
+                        extra.installed = nil
+                    end
+                    publish(settings, extra)
+                end)
+            end
+            -- Too many apps for one Spotlight query: the app folders alone.
+            if #query > cheatsheet.QUERY_MAX then
+                scan({})
+                return
+            end
             wm.launch({ "/usr/bin/mdfind", "-attr", "kMDItemCFBundleIdentifier", query }, function(result: any)
                 local installed = nil
                 if result.status == "exited" and result.code == 0 and not result.stdoutTruncated then
@@ -397,25 +420,12 @@ function core.make(wm: any): (options: any?) -> ()
                 else
                     wm.log("signpost: couldn't ask Spotlight for installed apps (" .. tostring(result.status) .. ")")
                 end
-                local unlisted = if installed then cheatsheet.unlisted(ids, installed) else {}
-                if not installed or #unlisted == 0 then
+                if not installed or #cheatsheet.unlisted(ids, installed) == 0 then
                     extra.installed = installed
                     publish(settings, extra)
                     return
                 end
-                wm.launch(cheatsheet.appScanArgv(), function(scan: any)
-                    local found = if scan.status == "exited" and scan.code == 0 and not scan.stdoutTruncated
-                        then cheatsheet.idsFrom(scan.stdout) else nil
-                    if found then
-                        for id in found do (installed :: any)[id] = true end
-                        extra.installed = installed
-                    else
-                        wm.log("signpost: couldn't look in the app folders (" .. tostring(scan.status)
-                            .. "); the sheet shows every app")
-                        extra.installed = nil
-                    end
-                    publish(settings, extra)
-                end)
+                scan(installed)
             end)
         end)
     end

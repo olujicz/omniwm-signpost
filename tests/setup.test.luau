@@ -538,6 +538,18 @@ runTimers()
 launches[1].fn({ status = "exited", code = 0, stdout = "kMDItemCFBundleIdentifier = com.a\nkMDItemCFBundleIdentifier = com.b\n"
     .. "kMDItemCFBundleIdentifier = com.c\n" })
 check("spotlight lists all: no second look", #launches == 1 and onSheet("com.c"), #launches)
+-- Too many apps for one launch argument (OmniWM's limit is 4096 bytes): the app folders alone.
+local manyRules = {}
+for i = 1, 150 do
+    table.insert(manyRules, { bundleId = "com.example.application" .. i, assignToWorkspace = "1" })
+end
+reset()
+fresh()({ settings = { workspaces = { { name = "1" } }, appRules = manyRules } })
+runTimers()
+check("many apps: no Spotlight, app folders", #launches == 1 and launches[1].argv[1] == "/bin/sh", #launches)
+launches[1].fn({ status = "exited", code = 0, stdout = "com.example.application7\n" })
+check("many apps: found kept, others dropped", onSheet("com.example.application7")
+    and not onSheet("com.example.application8"), published())
 
 -- window.open fires for every window: it reads only what the opened-elsewhere notice needs;
 -- window.update_state keeps the full set (the notice describes columns, rules, displays).

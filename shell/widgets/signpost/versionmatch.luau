@@ -11,6 +11,7 @@ local VERSION = require("./version")
 local versionmatch = {}
 
 versionmatch.VERSION = VERSION
+versionmatch.WAIT = 3 -- seconds: the config half republishes its version a second after it loads
 
 function versionmatch.mismatchNotice(configVersion: string): message.Notice
     return (message.check({
@@ -42,19 +43,26 @@ function versionmatch.checker(deps, present)
     }
     local checker = {}
 
-    -- Not from inside render: a moment later, on this render's display, if its island can be seen
-    -- (a fullscreen app may hide it) and the notice is for it. Each display arms its own timer
-    -- and touches only its own ctx: OmniShell lets an instance read no other display's data. A
-    -- gone display's timer never comes back, so nothing is kept for it.
+    -- Not from inside render: a few seconds later, on this render's display, if its island can be
+    -- seen (a fullscreen app may hide it), the notice is for it, and the versions still differ.
+    -- An install writes the widget first, so for a moment the new widget sees the old config's
+    -- version: the config half republishes its own a second after it reloads. Each display arms
+    -- its own timer and touches only its own ctx: OmniShell lets an instance read no other
+    -- display's data. A gone display's timer never comes back, so nothing is kept for it.
     local function later(ctx, version: string)
         local island = ctx.data.island
         if not island then return end
         local key = context.displayKey(ctx)
         if s.pending[key] then return end
         s.pending[key] = true
-        local timer = omniwm.after(1, function()
+        local timer = omniwm.after(versionmatch.WAIT, function()
             s.pending[key] = nil
-            if s.mismatch == version then return end
+            local vars = ctx.data and ctx.data.vars
+            if s.mismatch == version or not vars or vars["signpost.configVersion"] ~= version then return end
+            if s.logged ~= version then
+                s.logged = version
+                omniwm.log("signpost: config " .. version .. " and widget " .. VERSION .. " differ; run install.sh again")
+            end
             local now = ctx.data and ctx.data.island
             local shown = now ~= nil and now.visible ~= false
                 and present(ctx, versionmatch.mismatchNotice(version), { polite = true, onReplaced = function()
@@ -65,18 +73,13 @@ function versionmatch.checker(deps, present)
         if not timer then s.pending[key] = nil end
     end
 
-    -- Called on every render: shows a notice once for a version mismatch, and returns the
+    -- Called on every render: logs and shows a notice once for a version mismatch, and returns the
     -- sheet's tag (or nil).
     function checker.render(ctx): any
         local vars = ctx.data.vars or {}
         local configVersion = vars["signpost.configVersion"]
         if type(configVersion) ~= "string" or configVersion == "" then configVersion = nil end
         if configVersion and configVersion ~= VERSION and s.mismatch ~= configVersion then
-            if s.logged ~= configVersion then
-                s.logged = configVersion
-                omniwm.log("signpost: config " .. configVersion .. " and widget " .. VERSION
-                    .. " differ; run install.sh again")
-            end
             later(ctx, configVersion)
         end
         return versionmatch.tag(configVersion)

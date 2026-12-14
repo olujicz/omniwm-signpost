@@ -182,25 +182,31 @@ if "$co3/install.sh" "$cfg" >"$tmp/out" 2>&1; then echo "FAIL unreadable command
 chmod 755 "$co3/bin/signpost-notice"
 check "failed command copy: old command kept" '[ -x "$tmp/bin/signpost-notice" ] && ! grep -q "# next" "$tmp/bin/signpost-notice"'
 
-# --uninstall: refused while init.luau requires Signpost; then everything goes, a changed copy
-# backed up first, and the island root named.
+# --uninstall: refused while init.luau or shell.luau uses Signpost (comments don't count); then
+# everything goes, a changed copy backed up first.
 u="$tmp/uninstall"; mkdir -p "$u/shell"
 run "$u"
-printf 'require("./signpost/setup")()\n' > "$u/init.luau"
+printf -- '--[[\nold\n]] require("./signpost/setup")() -- the rest\n' > "$u/init.luau"
 printf 'return { profiles = { default = { island = { root = "signpost" } } } }\n' > "$u/shell/shell.luau"
 if run --uninstall "$u"; then echo "FAIL uninstall with the require line accepted"; fail=1; fi
 check "uninstall: says to remove the require" 'grep -q "remove that line first" "$tmp/out" && [ -d "$u/signpost" ]'
-printf -- '-- require("./signpost/setup")()\n' > "$u/init.luau"
+printf -- '-- require("./signpost/setup")()\n--[[\nrequire("./signpost/setup")()\n]]\nlocal x = 1 -- signpost/setup was here\n' > "$u/init.luau"
+if run --uninstall "$u"; then echo "FAIL uninstall with the island root accepted"; fail=1; fi
+check "uninstall: says to set the island root back" 'grep -q "island root" "$tmp/out" && [ -d "$u/signpost" ]'
+printf 'return { profiles = { default = { island = { root = "clock" } } } } -- root = "signpost"\n' > "$u/shell/shell.luau"
 echo "-- mine" >> "$u/shell/widgets/signpost/init.luau"
 run --uninstall "$u"
 check "uninstall: folders and command gone" '[ ! -e "$u/signpost" ] && [ ! -e "$u/shell/widgets/signpost" ] && [ ! -e "$tmp/bin/signpost-notice" ] && [ ! -e "$u/.signpost-notice.installed" ]'
 check "uninstall: changed widget backed up, config not" 'grep -q mine "$u"/.backups/*/shell/widgets/signpost/init.luau && ! ls -d "$u"/.backups/*/signpost >/dev/null 2>&1'
-check "uninstall: names the island root" 'grep -q "island root" "$tmp/out"'
 run --uninstall "$u"
 check "uninstall again: nothing there" 'grep -q "nothing installed" "$tmp/out"'
 run "$u" --link
 run --uninstall "$u"
 check "uninstall linked: links gone, checkout kept" '[ ! -L "$u/signpost" ] && [ ! -L "$tmp/bin/signpost-notice" ] && [ -f "$here/config/signpost/setup.luau" ]'
+ln -s "$tmp/elsewhere/bin/signpost-notice" "$tmp/bin/signpost-notice"
+run --uninstall "$u"
+check "uninstall: another checkout's command kept" '[ -L "$tmp/bin/signpost-notice" ]'
+rm "$tmp/bin/signpost-notice"
 if run --link --uninstall "$u"; then echo "FAIL --link with --uninstall accepted"; fail=1; fi
 
 [ "$fail" = 0 ] && echo "ok: install"
