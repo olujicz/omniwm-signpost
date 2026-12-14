@@ -140,7 +140,7 @@ open(opened(true))
 check("elsewhere: visible workspace, none", #shown() == 1)
 reset()
 handlers["window.open"] = nil
-fresh()({ settings = settings, noticeOpenedElsewhere = false, bringHere = false })
+fresh()({ settings = settings, notices = { openedElsewhere = false }, bringHere = false })
 check("elsewhere and bring off: no hook", handlers["window.open"] == nil)
 
 -- Bring: Hyper+G brings the last window that opened elsewhere next to the focused one.
@@ -170,7 +170,7 @@ check("bring: once only, then says so", #calls == before2 + 1 and #shown() == 2
 
 -- elsewhere notices off, bring on: remembered quietly.
 reset()
-fresh()({ settings = settings, noticeOpenedElsewhere = false })
+fresh()({ settings = settings, notices = { openedElsewhere = false } })
 runTimers()
 handlers["window.open"](opened(false))
 check("bring without notices: no notice", #shown() == 0)
@@ -310,7 +310,7 @@ fresh()({ settings = settings, componentsOnHover = true })
 runTimers()
 check("components on hover: var set", has("shell set signpost.components hover"))
 reset()
-fresh()({ settings = settings, noticePosition = "top" })
+fresh()({ settings = settings, positions = { window = "top" } })
 runTimers()
 check("notice position top: var set", has("shell set signpost.noticePosition top"))
 check("positions unset by default", has("shell unset signpost.position.notice")
@@ -321,9 +321,9 @@ runTimers()
 check("positions: notice var", has("shell set signpost.position.notice topTrailing 0 0"))
 check("positions: map var, nudge in whole points", has("shell set signpost.position.columnMap bottomLeading 4 -20"))
 
--- noticeOwnToggles = false: your toggles stay quiet, rules' changes still show.
+-- notices = { ownToggles = false }: your toggles stay quiet, rules' changes still show.
 reset()
-fresh()({ settings = settings, noticeOwnToggles = false })
+fresh()({ settings = settings, notices = { ownToggles = false } })
 update = handlers["window.update_state"]
 update(state("force-float"))
 update(state(nil))
@@ -505,9 +505,9 @@ keyed["Control+Option+Command+G"](here)
 check("bring after no workspace: still brings", has("window summon-right n1"))
 
 -- After a reload, the other windows' overrides are learnt from the first event, so un-toggling
--- one of them is still your own toggle (quiet with noticeOwnToggles = false).
+-- one of them is still your own toggle (quiet with notices = { ownToggles = false }).
 reset()
-fresh()({ settings = settings, noticeOwnToggles = false })
+fresh()({ settings = settings, notices = { ownToggles = false } })
 local upd = handlers["window.update_state"]
 upd({ id = "w2", windows = { { id = "w1", manualOverride = "force-float" }, { id = "w2", app = "Notes" } }, workspaces = {} })
 local afterFirst = #shown()

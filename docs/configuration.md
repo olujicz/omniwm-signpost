@@ -11,7 +11,7 @@ Pass a table to change something:
 ```lua
 require("./signpost/setup")({
     style = "solid",
-    noticeOwnToggles = false,
+    notices = { ownToggles = false },
     positions = { notice = "topRight" },
     hide = { "switchWorkspace" },
 })
@@ -25,11 +25,19 @@ If an option has the wrong type, Signpost logs a message and uses the default, s
 
 | Option | Default | What it does |
 |---|---|---|
-| `notices` | `true` | Window notices and Hyper+I. With `false`, Signpost still answers its own keys: Hyper+G says "Nothing to bring" when there is nothing. |
-| `noticeOwnToggles` | `true` | A notice after your own float or tile toggle. `false` keeps only the ones an app rule caused. |
-| `noticeOpenedElsewhere` | `true` | The "Opened on …" notice for a window that opens on a workspace you can't see. |
-| `noticePosition` | `"bottom"` | Where a notice about a window sits on that window: `"bottom"` or `"top"`. |
+| `notices` | `true` | Window notices and Hyper+I. With `false`, Signpost still answers its own keys: Hyper+G says "Nothing to bring" when there is nothing. A table turns notices on and picks which ones show (below). |
 | `bringHere` | `true` | Hyper+G and "Signpost: Bring Window Here", which bring the last window that opened elsewhere. |
+
+`notices = { … }` takes these switches, both `true` unless you say otherwise:
+
+| Switch | What it does |
+|---|---|
+| `ownToggles` | A notice after your own float or tile toggle. `false` keeps only the ones an app rule caused. |
+| `openedElsewhere` | The "Opened on …" notice for a window that opens on a workspace you can't see. |
+
+```lua
+notices = { ownToggles = false },
+```
 
 ## Look
 
@@ -45,21 +53,24 @@ The palette switches the style too, with "Signpost Style: Glass" and "Signpost S
 
 ## Positions
 
-By default a notice sits at the top, under the menu bar. The HUD sits low in the middle, as on older macOS, and the column map sits at the bottom, above the Dock.
+A notice about a window sits at the bottom of that window. Other notices sit at the top of the display, under the menu bar. The HUD sits low in the middle, as on older macOS, and the column map sits at the bottom, above the Dock.
 
 Move any of them with `positions`. Give a spot name, or a table with the spot and a nudge in points (`x` to the right, `y` down):
 
 ```lua
 positions = {
+    window = "top",
     notice = "topRight",
     hud = "center",
     columnMap = { at = "bottom", y = -20 },
 }
 ```
 
-The pieces are `notice`, `hud` and `columnMap`. The spots are `top`, `bottom`, `center`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft` and `bottomRight`.
+`window` is where a notice about a window sits on that window: `"bottom"` or `"top"`. The other pieces are `notice`, `hud` and `columnMap`, and their spots are `top`, `bottom`, `center`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft` and `bottomRight`.
 
-A piece slides in from its own edge. Notices about a window ignore `positions` and use `noticePosition`: the top or bottom of that window.
+A piece slides in from its own edge.
+
+Up to 0.2.0 these were `noticeOwnToggles`, `noticeOpenedElsewhere` and `noticePosition`. Those names still work for now, and Signpost logs the new spelling for each.
 
 ## Cheat sheet
 

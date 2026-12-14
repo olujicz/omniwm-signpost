@@ -3,7 +3,7 @@
 -- column map. setup{ positions = … } sends one shell var per piece,
 --   signpost.position.<piece> = "<align> <x> <y>"   e.g. "topTrailing 0 0"
 -- with an OmniShell align and a nudge in points (x right, y down); unset, the piece keeps its
--- default spot. Window notices keep noticePosition (top or bottom of the window).
+-- default spot. Window notices go by setup{ positions = { window = … } } (top or bottom of the window).
 -- No ui/omniwm globals: tests/placement.test.luau calls it directly.
 
 local placement = {}

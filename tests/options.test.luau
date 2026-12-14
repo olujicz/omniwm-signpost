@@ -49,10 +49,16 @@ check("tint not a number: dropped", o.tint == nil and #problems == 1, problems[1
 
 o, problems = options.normalize({ style = "solid" })
 check("style kept", o.style == "solid" and #problems == 0)
+o, problems = options.normalize({ positions = { window = "top" } })
+check("positions.window kept", o.noticePosition == "top" and #problems == 0, problems[1])
+o, problems = options.normalize({ positions = { window = "left" } })
+check("unknown positions.window: bottom", o.noticePosition == "bottom" and #problems == 1, problems[1])
+-- 0.2.0's noticePosition still works, with a log line naming the new spelling.
 o, problems = options.normalize({ noticePosition = "top" })
-check("noticePosition kept", o.noticePosition == "top" and #problems == 0)
-o, problems = options.normalize({ noticePosition = "left" })
-check("unknown noticePosition: bottom", o.noticePosition == "bottom" and #problems == 1, problems[1])
+check("noticePosition: still honoured, renamed", o.noticePosition == "top" and #problems == 1
+    and string.find(problems[1], "positions = { window", 1, true) ~= nil, problems[1])
+o, problems = options.normalize({ noticePosition = "top", positions = { window = "bottom" } })
+check("noticePosition: positions.window wins", o.noticePosition == "bottom")
 
 -- positions: a spot name or { at, x, y }; plain names map to OmniShell aligns.
 o, problems = options.normalize({ positions = { notice = "topRight", columnMap = { at = "middle", x = 3, y = -8 },
@@ -101,14 +107,25 @@ check("settings: must be a table", o.settings == nil and #problems == 1)
 o, problems = options.normalize({ fooBar = 1 })
 check("unknown option reported", #problems == 1 and string.find(problems[1], "fooBar", 1, true) ~= nil, problems[1])
 
-o, problems = options.normalize({ sheetFollowsMode = false, noticeOwnToggles = false })
-check("switches off", o.sheetFollowsMode == false and o.noticeOwnToggles == false and #problems == 0)
+o, problems = options.normalize({ sheetFollowsMode = false, notices = { ownToggles = false } })
+check("switches off", o.sheetFollowsMode == false and o.noticeOwnToggles == false and o.notices == true and #problems == 0,
+    problems[1])
 o, problems = options.normalize(nil)
 check("switches default on", o.sheetFollowsMode == true and o.noticeOwnToggles == true)
-o, problems = options.normalize({ noticeOwnToggles = "yes" })
-check("noticeOwnToggles: must be boolean", o.noticeOwnToggles == true and #problems == 1)
-o, problems = options.normalize({ noticeOpenedElsewhere = false, sheetFollowsLayout = false })
+o, problems = options.normalize({ notices = { ownToggles = "yes", sound = true } })
+check("notices table: bad and unknown switches dropped", o.notices == true and o.noticeOwnToggles == true and #problems == 2,
+    table.concat(problems, " | "))
+o, problems = options.normalize({ notices = "on" })
+check("notices: boolean or table", o.notices == true and #problems == 1
+    and string.find(problems[1], "boolean or a table", 1, true) ~= nil, problems[1])
+o, problems = options.normalize({ notices = { openedElsewhere = false }, sheetFollowsLayout = false })
 check("elsewhere/layout switches off", o.noticeOpenedElsewhere == false and o.sheetFollowsLayout == false and #problems == 0)
+-- 0.2.0's spellings still work, each with a log line.
+o, problems = options.normalize({ noticeOwnToggles = false, noticeOpenedElsewhere = false })
+check("old notice switches: honoured, renamed", o.noticeOwnToggles == false and o.noticeOpenedElsewhere == false
+    and #problems == 2, table.concat(problems, " | "))
+o, problems = options.normalize({ noticeOwnToggles = false, notices = { ownToggles = true } })
+check("old notice switch: notices table wins", o.noticeOwnToggles == true)
 o, problems = options.normalize(nil)
 check("elsewhere/layout default on", o.noticeOpenedElsewhere == true and o.sheetFollowsLayout == true)
 o, problems = options.normalize({ sheetRunsActions = false })

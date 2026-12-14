@@ -113,7 +113,7 @@ Pass options to `setup()` in `init.luau`. Every option is optional:
 ```lua
 require("./signpost/setup")({
     style = "solid",                 -- opaque cards instead of Liquid Glass
-    noticeOwnToggles = false,        -- notices only when an app rule moves a window
+    notices = { ownToggles = false }, -- notices only when an app rule moves a window
     keys = { bring = "B" },          -- Hyper+B brings the window here
     hide = { "switchWorkspace" },    -- leave rows off the cheat sheet
 })

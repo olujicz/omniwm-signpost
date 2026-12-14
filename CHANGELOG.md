@@ -4,6 +4,8 @@ Releases are the `vX.Y.Z` tags on GitHub, and `signpost-update` installs only th
 
 ## Unreleased
 
+- Fewer options for notices and where they sit: `notices = { ownToggles = false, openedElsewhere = false }` replaces `noticeOwnToggles` and `noticeOpenedElsewhere`, and `positions = { window = "top" }` replaces `noticePosition`. The old names still work for now; Signpost logs the new spelling for each.
+
 ## 0.2.0 (2026-12-14)
 
 - Meeting mode is gone, with its palette command, its chip and the `meetingMode`, `meetingApps`, `keys.meeting` and `positions.meetingChip` options. Signpost now sticks to notices and the cheat sheet. Remove those options from `setup{}`: Signpost logs them as unknown. Alerts stay, so Mullion's meeting alert with Join still works.

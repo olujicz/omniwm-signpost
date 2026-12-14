@@ -3,10 +3,11 @@
 --   require("./signpost/setup")()
 --
 -- Options (all optional; a wrong type is logged and its default used):
---   notices        window notices: tiled <-> floating, Hyper+I for the focused window (default true)
+--   notices        window notices: tiled <-> floating, Hyper+I for the focused window (default true);
+--                  or a table that turns them on and picks which show, both default true:
+--                  { ownToggles = a notice after your own float/tile toggle too,
+--                    openedElsewhere = "Opened on 3 · Slack" when a new window lands out of sight }
 --   cheatSheet     Hyper+/ cheat sheet built from settings.luau (default true)
---   noticeOwnToggles  a notice after your own float/tile toggle too (default true)
---   noticeOpenedElsewhere  "Opened on 3 · Slack" when a new window lands out of sight (default true)
 --   sheetFollowsLayout  dim keys that only work in the other layout, niri or dwindle (default true)
 --   sheetFollowsMode  in Window mode the sheet opens with that card first (default true)
 --   sheetRunsActions  click a row on the sheet, or type and press Return, to run it (default true)
@@ -15,12 +16,13 @@
 --   style          "glass" (Liquid Glass, default) or "solid" (the earlier solid look); palette: Signpost Style: …
 --   tint           how solid notices, the sheet and chips are over the blur: 0 to 1 (default: follows
 --                  macOS's Liquid Glass setting, Clear to Tinted)
---   noticePosition  where a window notice sits on its window: "bottom" (default) or "top"
---   positions      where the display's pieces sit: { notice = "topRight", hud = "center",
---                  columnMap = { at = "bottom", y = -20 } }; spots top, bottom,
---                  center, left, right, topLeft, topRight, bottomLeft, bottomRight; x and y nudge in points
---                  (x right, y down). Defaults: notice top, hud low in the middle (as on
---                  older macOS), columnMap bottom. Window notices keep noticePosition.
+--   positions      where things sit: { window = "top", notice = "topRight", hud = "center",
+--                  columnMap = { at = "bottom", y = -20 } }. window: a notice about a window on
+--                  that window's "bottom" (default) or "top". The others take spots top, bottom,
+--                  center, left, right, topLeft, topRight, bottomLeft, bottomRight; x and y nudge in
+--                  points (x right, y down). Defaults: notice top, hud low in the middle (as on
+--                  older macOS), columnMap bottom.
+--   (0.2.0's noticeOwnToggles, noticeOpenedElsewhere and noticePosition still work, with a log line.)
 --   columnMap      a column map at the bottom of niri workspaces when the column changes (default true)
 --   keys           { windowState = "I", cheatSheet = "/", bring = "G" }: the keys after Hyper
 --   hyper          modifiers for Hyper (default: settings.general.hyperKeyModifiers)
