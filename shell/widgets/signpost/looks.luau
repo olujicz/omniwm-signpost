@@ -4,7 +4,7 @@
 --         on a window, so it never takes the clicks meant for the window under it;
 --         raw = plain `ui` (native glass bodies are never decorative); C = the colors (colors.luau) }
 -- looks.build returns the constructor and its props; noticelayer.luau places the result.
--- No ui/omniwm globals: tests pass their own constructors (tests/looks.test.luau).
+-- No ui/omniwm globals: tests pass their own constructors (tests/message.test.luau).
 
 local message = require("./message")
 local colors = require("./colors")
@@ -31,6 +31,17 @@ local function icon(t, m, size: number)
     local U = t.ui
     if not m.bundle then return nil end
     return U.icon{ key = "icon", app = m.bundle, w = size, h = size, placeholder = m.symbol }
+end
+
+-- The app's icon (`iconSize`) in a `w`-point square, with the notice's symbol on an accent
+-- badge (`badge` across) at its bottom-right corner, `nudge` points past it.
+local function iconMark(t, m, w: number, iconSize: number, badge: number, symbolSize: number, nudge: number?)
+    local U, C = t.ui, t.C
+    return U.stack{ key = "mark", w = w, h = w,
+        icon(t, m, iconSize),
+        U.stack{ key = "badge", w = badge, h = badge, radius = badge / 2, fill = m.accent, align = "bottomTrailing",
+            dx = nudge, dy = nudge,
+            U.symbol{ name = m.symbol, size = symbolSize, weight = "bold", color = m.onAccent or C.onAccent } } }
 end
 
 local function muted(t, text: string, size: number, maxWidth: number)
@@ -95,7 +106,6 @@ local function textWidth(m, texts, max: number): number
     return math.min(max, math.ceil(w) + 2)
 end
 
-
 -- Each look returns a constructor and its props; render places it under the menu bar.
 local LOOKS = {}
 
@@ -144,11 +154,7 @@ function LOOKS.glass(t, m)
         else nil,
         if third ~= "" then U.text{ key = "detail", text = third, size = 11, color = C.text, lines = 1, maxWidth = textW }
         else nil)
-    local mark = if m.bundle
-        then U.stack{ key = "mark", w = markW, h = markW,
-            icon(t, m, 28),
-            U.stack{ key = "badge", w = 16, h = 16, radius = 8, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
-                U.symbol{ name = m.symbol, size = 8, weight = "bold", color = m.onAccent or C.onAccent } } }
+    local mark = if m.bundle then iconMark(t, m, markW, 28, 16, 8, 3)
         else U.symbol{ key = "mark", name = m.symbol, size = 18, weight = "semibold", color = m.accent, w = markW }
     local props = { key = "glass", gap = 12,
         appear = { opacity = 0, scale = 0.9, dy = -8, animate = MOTION },
@@ -192,11 +198,7 @@ local function glassBanner(t, m, subtitle: string)
             maxWidth = textW },
     }, if subtitle ~= "" then U.text{ key = "subtitle", text = subtitle, size = 13, color = C.text, lines = 1,
         maxWidth = textW } else nil)
-    local mark = if m.bundle
-        then U.stack{ key = "mark", w = markW, h = markW,
-            icon(t, m, BANNER_ICON),
-            U.stack{ key = "badge", w = 16, h = 16, radius = 8, fill = m.accent, align = "bottomTrailing", dx = 3, dy = 3,
-                U.symbol{ name = m.symbol, size = 8, weight = "bold", color = m.onAccent or C.onAccent } } }
+    local mark = if m.bundle then iconMark(t, m, markW, BANNER_ICON, 16, 8, 3)
         -- The symbol on a tile the size of an app icon, with an app icon's corners (6 at 32 pt).
         else U.stack{ key = "mark", w = BANNER_ICON, h = BANNER_ICON, radius = 7,
             -- On dark glass the faint tile turns muddy: give it more of the accent.
@@ -247,13 +249,8 @@ end
 -- The HUD's mark: the app's icon with the symbol as a badge, else the symbol, large.
 -- `ink`: darker symbol color on a light solid card (nil on glass).
 local function hudMark(t, m, ink: string?)
-    local U, C = t.ui, t.C
-    return if m.bundle
-        then U.stack{ key = "mark", w = 52, h = 52,
-            icon(t, m, 46),
-            U.stack{ w = 22, h = 22, radius = 11, fill = m.accent, align = "bottomTrailing",
-                U.symbol{ name = m.symbol, size = 11, weight = "bold", color = m.onAccent or C.onAccent } } }
-        else U.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = ink or m.accent }
+    return if m.bundle then iconMark(t, m, 52, 46, 22, 11)
+        else t.ui.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = ink or m.accent }
 end
 
 -- The solid style's HUD: an opaque card like its banner (even with a tint set by hand: on a card
@@ -310,15 +307,14 @@ end
 -- needs its own line.
 function looks.height(look: string, C, m): number
     look = resolve(look, C)
-    if look == "glass" and m and select(2, glassLines(m)) ~= "" then return NOTICE_TALL_H end
+    if look == "glass" and select(2, glassLines(m)) ~= "" then return NOTICE_TALL_H end
     return looks.HEIGHT[look] or 64
 end
 
--- The card width of `look` in style `C` for notice `m`, as the look draws it (the look's
--- widest without `m`), so a window notice can be kept from running off the display.
+-- The card width of `look` in style `C` for notice `m`, as the look draws it, so a window
+-- notice can be kept from running off the display.
 function looks.width(look: string, C, m): number
     look = resolve(look, C)
-    if not m then return looks.MAX_WIDTH[look] or BANNER_MAX end
     if look == "glass" then return (glassSize(m)) end
     if look == "banner" then
         return if C.style.liquidBlur then (glassBannerSize(m)) else solidBannerWidth(m)

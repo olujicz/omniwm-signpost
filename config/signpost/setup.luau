@@ -16,7 +16,7 @@
 --   bringHere      Hyper+G brings the window that last opened elsewhere (default true)
 --   followAppearance  Signpost uses the shell theme and macOS light/dark; false keeps it always dark (default true)
 --   style          "glass" (Liquid Glass, default) or "solid" (the earlier solid look); palette: Signpost Style: …
---   tint           how solid notices, the sheet and chips are over the blur: 0 to 1 (default: follows
+--   tint           how solid notices, the sheet and the other panels are over the blur: 0 to 1 (default: follows
 --                  macOS's Liquid Glass setting, Clear to Tinted)
 --   positions      where things sit: { window = "top", notice = "topRight", hud = "center",
 --                  columnMap = { at = "bottom", y = -20 } }. window: a notice about a window on

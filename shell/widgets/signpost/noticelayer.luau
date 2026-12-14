@@ -39,12 +39,15 @@ return function(deps)
         end
     end
 
-    function layer.hide(ctx)
-        local state = ctx.state
-        stopTimer(state)
+    local function clear(state)
         state.notice = nil
         state.hovered = nil
         state.onReplaced = nil
+    end
+
+    function layer.hide(ctx)
+        stopTimer(ctx.state)
+        clear(ctx.state)
     end
 
     -- Takes the current notice down in `seconds`. False (and logged) when OmniShell refuses the timer.
@@ -55,9 +58,7 @@ return function(deps)
         local timer, timerErr = omniwm.after(seconds, function()
             if state.armed == armed then
                 state.timer = nil
-                state.notice = nil
-                state.hovered = nil
-                state.onReplaced = nil
+                clear(state)
             end
         end)
         if not timer then
@@ -102,7 +103,7 @@ return function(deps)
     end
 
     -- Shows a checked notice (message.check) if it is for this display; true when it did.
-    -- `opts.polite`: an automatic notice (an update, a component's alert) that waits, false,
+    -- `opts.polite`: an automatic notice (a reinstall notice, a component's alert) that waits, false,
     -- while another notice is up, instead of replacing it. `opts.onReplaced`: called if a later
     -- notice takes this one down before its time is up or anyone closed it, so its caller can
     -- take back "shown" and try again.
@@ -152,7 +153,7 @@ return function(deps)
         -- window on this display, between the menu bar and the Dock; at the top of the display
         -- when the card wouldn't fit there (window mostly off-screen, too short or too narrow).
         local place = notice.window and message.windowPlacement(notice.window, width,
-            message.usableBottom(island.usableRect, height), (island.menuBar or 0) + 8,
+            message.usableBottom(island.usableRect, height), message.noticeTop(island.menuBar),
             looks.height(look, C, m), WINDOW_INSET, looks.width(look, C, m))
         local build, props = looks.build(look, m, { ui = if place then DECORATIVE else ui, raw = ui, C = C })
         -- A new key per notice, so a repeat of the same notice animates in again.

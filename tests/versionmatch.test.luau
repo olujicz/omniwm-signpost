@@ -42,7 +42,7 @@ local function context(vars: any?): any
 end
 local function tagIn(c): any
     c.state.sheet = true
-    local t = fake.find(root.render(c), function(n) return n.key == "update" end)
+    local t = fake.find(root.render(c), function(n) return n.key == "version" end)
     c.state.sheet = false
     return t
 end

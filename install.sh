@@ -53,11 +53,21 @@ sum() {
 }
 # The checksum before 0.1.0 (contents only), so an untouched older install isn't taken for changed.
 oldsum() { find "$1" -type f ! -name .installed | LC_ALL=C sort | while IFS= read -r f; do cat "$f"; done | cksum; }
+recorded() { # recorded DIR: DIR is still the copy an install left there, by its .installed record
+    [ -f "$1/.installed" ] || return 1
+    rec=$(cat "$1/.installed")
+    [ "$(sum "$1")" = "$rec" ] || [ "$(oldsum "$1")" = "$rec" ]
+}
 untouched() { # untouched SRC DEST: DEST is SRC, or the copy an install left there
-    diff -rq -x .installed -x .DS_Store "$1" "$2" >/dev/null 2>&1 && return 0
-    [ -f "$2/.installed" ] || return 1
-    rec=$(cat "$2/.installed")
-    [ "$(sum "$2")" = "$rec" ] || [ "$(oldsum "$2")" = "$rec" ]
+    diff -rq -x .installed -x .DS_Store "$1" "$2" >/dev/null 2>&1 || recorded "$2"
+}
+# The commands' checksums are kept next to the config (a bin folder is no place for extra files).
+cli_recorded() { # cli_recorded FILE REC: FILE is still the command an install left, by the checksum in REC
+    [ -f "$2" ] && [ "$(cksum < "$1")" = "$(cat "$2")" ]
+}
+keep() { # keep SRC REL: back up SRC, a copy the user changed, as $backup/REL
+    mkdir -p "$(dirname "$backup/$2")"
+    cp -R "$1" "$backup/$2"
 }
 
 # A Luau file without its comments (-- to the end of a line, and --[[ … ]] blocks), so a line the
@@ -87,8 +97,7 @@ retire() {
     old="$dir/shell/widgets/signpost-update"
     if [ -L "$old" ]; then rm "$old"; retired=1
     elif [ -d "$old" ]; then
-        { [ -f "$old/.installed" ] && { [ "$(sum "$old")" = "$(cat "$old/.installed")" ] || [ "$(oldsum "$old")" = "$(cat "$old/.installed")" ]; }; } \
-            || { mkdir -p "$backup/shell/widgets"; cp -R "$old" "$backup/shell/widgets/signpost-update"; }
+        recorded "$old" || keep "$old" shell/widgets/signpost-update
         rm -rf "$old"; retired=1
     fi
     rm -rf "$dir/.signpost-installed" "$dir/.signpost-update.log" "$dir/.signpost-update.lock" "$dir/.signpost-update.lock.takeover"
@@ -98,8 +107,7 @@ retire() {
     if [ -L "$cli" ]; then
         case "$(readlink "$cli")" in "$here"/*) rm "$cli" ;; esac
     elif [ -f "$cli" ]; then
-        { [ -f "$dir/.signpost-update.installed" ] && [ "$(cksum < "$cli")" = "$(cat "$dir/.signpost-update.installed")" ]; } \
-            || { mkdir -p "$backup/bin"; cp "$cli" "$backup/bin/signpost-update"; }
+        cli_recorded "$cli" "$dir/.signpost-update.installed" || keep "$cli" bin/signpost-update
         rm "$cli"
     fi
     rm -f "$dir/.signpost-update.installed" "$dir/.signpost-source"
@@ -119,10 +127,10 @@ if [ "$uninstall" = 1 ]; then
     fi
     removed=0
     for pair in config/signpost:signpost shell/widgets/signpost:shell/widgets/signpost; do
-        rel=${pair#*:} dest="$dir/${pair#*:}"
+        rel=${pair#*:} dest="$dir/$rel"
         if [ -L "$dest" ]; then rm "$dest"; removed=1
         elif [ -d "$dest" ]; then
-            untouched "$here/${pair%%:*}" "$dest" || { mkdir -p "$(dirname "$backup/$rel")"; cp -R "$dest" "$backup/$rel"; }
+            untouched "$here/${pair%%:*}" "$dest" || keep "$dest" "$rel"
             rm -rf "$dest"; removed=1
         fi
     done
@@ -131,8 +139,7 @@ if [ "$uninstall" = 1 ]; then
         # Only a link into this checkout: one into another checkout is that one's install.
         case "$(readlink "$cli")" in "$here"/*) rm "$cli"; removed=1 ;; esac
     elif [ -f "$cli" ]; then
-        { [ -f "$dir/.signpost-notice.installed" ] && [ "$(cksum < "$cli")" = "$(cat "$dir/.signpost-notice.installed")" ]; } \
-            || { mkdir -p "$backup/bin"; cp "$cli" "$backup/bin/signpost-notice"; }
+        cli_recorded "$cli" "$dir/.signpost-notice.installed" || keep "$cli" bin/signpost-notice
         rm "$cli"; removed=1
     fi
     rm -f "$dir/.signpost-notice.installed"
@@ -182,7 +189,7 @@ place() { # place SRC REL: install SRC at $dir/REL; a copy the user changed goes
     if [ "$link" = 1 ]; then
         if [ -L "$dest" ]; then rm "$dest"
         elif [ -e "$dest" ]; then
-            untouched "$1" "$dest" || { mkdir -p "$(dirname "$backup/$2")"; cp -R "$dest" "$backup/$2"; }
+            untouched "$1" "$dest" || keep "$dest" "$2"
             rm -rf "$dest"
         fi
         mkdir -p "$(dirname "$dest")"
@@ -196,7 +203,7 @@ place() { # place SRC REL: install SRC at $dir/REL; a copy the user changed goes
         mv "$staging/$2" "$dest"
         return
     fi
-    untouched "$1" "$dest" || { mkdir -p "$(dirname "$backup/$2")"; cp -R "$dest" "$backup/$2"; }
+    untouched "$1" "$dest" || keep "$dest" "$2"
     sync "$staging/$2" "$dest"
 }
 
@@ -210,31 +217,29 @@ last=init.luau
 place "$here/shell/widgets/signpost" "shell/widgets/signpost"
 last=setup.luau
 place "$here/config/signpost" "signpost"
-# The commands get the same care: each one's checksum is kept next to the config (a bin folder
-# is no place for extra files), and a copy changed since is backed up before it is replaced.
+# The command gets the same care: a copy changed since the last install is backed up before it
+# is replaced.
 mkdir -p "$bin"
-for name in signpost-notice; do
-    cli="$bin/$name"
-    cli_sum="$dir/.$name.installed"
-    # An untouched copy or a link stays until the new one replaces it: a copy that fails leaves
-    # a working command.
-    if [ ! -L "$cli" ] && [ -e "$cli" ] && ! cmp -s "$here/bin/$name" "$cli" &&
-        ! { [ -f "$cli_sum" ] && [ "$(cksum < "$cli")" = "$(cat "$cli_sum")" ]; }; then
-        mkdir -p "$backup/bin"
-        mv "$cli" "$backup/bin/$name"
-    fi
-    if [ "$link" = 1 ]; then
-        ln -s "$here/bin/$name" "$cli.new.$$"
-        mv -f "$cli.new.$$" "$cli"
-        rm -f "$cli_sum"
-    else
-        # Copied next to it, then renamed over it: never half a command, and never none.
-        cp "$here/bin/$name" "$cli.new.$$"
-        chmod +x "$cli.new.$$"
-        mv "$cli.new.$$" "$cli"
-        cksum < "$cli" > "$cli_sum"
-    fi
-done
+name=signpost-notice
+cli="$bin/$name"
+cli_sum="$dir/.$name.installed"
+# An untouched copy or a link stays until the new one replaces it: a copy that fails leaves
+# a working command.
+if [ ! -L "$cli" ] && [ -e "$cli" ] && ! cmp -s "$here/bin/$name" "$cli" && ! cli_recorded "$cli" "$cli_sum"; then
+    mkdir -p "$backup/bin"
+    mv "$cli" "$backup/bin/$name"
+fi
+if [ "$link" = 1 ]; then
+    ln -s "$here/bin/$name" "$cli.new.$$"
+    mv -f "$cli.new.$$" "$cli"
+    rm -f "$cli_sum"
+else
+    # Copied next to it, then renamed over it: never half a command, and never none.
+    cp "$here/bin/$name" "$cli.new.$$"
+    chmod +x "$cli.new.$$"
+    mv "$cli.new.$$" "$cli"
+    cksum < "$cli" > "$cli_sum"
+fi
 retire
 
 how=installed; [ "$link" = 1 ] && how="linked from $here"

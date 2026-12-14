@@ -80,7 +80,7 @@ return function(deps)
         local layers = { w = width, h = height, align = "center" }
         local mounts = components.mounts(ctx.data.components, ctx.data.catalog)
         alertsFromComponents.render(ctx, mounts)
-        local strip = overlays.components(ctx, island, C)
+        local strip = overlays.components(ctx, island, C, mounts)
         if strip then layers[#layers + 1] = strip end
         if ctx.state.sheet then
             local top = (island.menuBar or 0)

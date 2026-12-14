@@ -6,6 +6,7 @@ local bring = {}
 
 export type Dispatch = { string }
 
+-- Window `id`'s row in the event's "windows" read, or nil. notice.luau uses it too.
 local function row(e: any, id: string?): any?
     if not id then return nil end
     for _, w in e.windows or {} do

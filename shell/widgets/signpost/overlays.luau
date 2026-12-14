@@ -92,7 +92,7 @@ return function(deps)
         -- Or where shell var signpost.position.columnMap puts it.
         local gap = height - message.usableBottom(island.usableRect, height)
         local pos = placement.read(ctx.data.vars, "columnMap", "bottom")
-        local dx, dy = placement.offset(pos, (island.menuBar or 0) + 8, gap + 18)
+        local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar), gap + 18)
         local appear = { opacity = 0, dy = if placement.flips(pos, "bottom") then -6 else 6, animate = MOTION }
         if C.style.liquidBlur then
             local w = 18 + 5 * (m.count - 1)
@@ -195,10 +195,9 @@ return function(deps)
     end
 
     -- The strip sits on the menu bar, like a notch's island. With a notch it splits into two halves
-    -- that hug it; else one capsule in the middle.
-    function overlays.components(ctx, island, C)
+    -- that hug it; else one capsule in the middle. `list`: the shown components (components.mounts).
+    function overlays.components(ctx, island, C, list)
         local MOTION = C.style.motion
-        local list = components.mounts(ctx.data.components, ctx.data.catalog)
         if #list == 0 then
             ctx.state.component = nil
             return nil

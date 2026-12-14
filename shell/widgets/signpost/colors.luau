@@ -5,8 +5,7 @@
 -- Two styles: "glass" (default) puts every surface on Liquid Glass or a frosted material, with
 -- `tint` (0–1, setup{ tint = … }) for how much of the theme's surface color covers it: 0 shows
 -- the bare blur, 1 is solid. "solid" is Signpost's earlier look: solid panels, accent titles.
--- Notice accents and the call dot stay fixed: they carry meaning. Pure; tested by
--- tests/colors.test.luau.
+-- Notice accents stay fixed: they carry meaning. Pure; tested by tests/colors.test.luau.
 
 local message = require("./message")
 
@@ -187,6 +186,7 @@ local SOLID_THEMED = {
 function colors.make(theme: string?, tint: number?, style: string?, appearance: string?): Colors
     local s = STYLES[style or "glass"] or STYLES.glass
     local dark = theme == "dark"
+    local night = dark or appearance == "dark"
     local surface = if dark then "#121317" else "surface"
     local out: { [string]: any }
     if s.name == "solid" then
@@ -200,18 +200,15 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
     else
         local t = math.clamp(tint or colors.DEFAULT_TINT, 0, 1)
         -- Dark glass needs more of the tint to keep its depth (see NIGHT_TINT).
-        if dark or appearance == "dark" then t *= colors.NIGHT_TINT end
+        if night then t *= colors.NIGHT_TINT end
         out = table.clone(if dark then GLASS_DARK else GLASS_THEMED)
         for _, name in SURFACES do
             out[name] = over(surface, t)
         end
         out.glass = over(surface, t * GLASS_SHARE)
         out.overlay = out.glass
-    end
-    if s.name == "glass" then
         -- Hairlines: a light one inside (fainter in dark mode, where the glass's own rim is lit)
         -- and a dark one outside, which in dark mode sets the piece off the window behind.
-        local night = dark or appearance == "dark"
         out.rim = if night then "#ffffff14" else "#ffffff1f"
         out.edge = if night then "#00000073" else "shadow/0.3"
         out.night = night
@@ -219,7 +216,7 @@ function colors.make(theme: string?, tint: number?, style: string?, appearance: 
         out.sheetBorder = out.rim
     end
     out.accents = if dark then nil else ACCENT_ROLES
-    out.light = not dark and appearance ~= "dark"
+    out.light = not night
     out.style = s
     return (out :: any) :: Colors
 end
@@ -247,11 +244,15 @@ local function linear(byte: number): number
     return if c <= 0.04045 then c / 12.92 else ((c + 0.055) / 1.055) ^ 2.4
 end
 
+-- The red, green and blue bytes of "#rrggbb" (alpha ignored).
+local function rgb(hex: string): (number, number, number)
+    return tonumber(string.sub(hex, 2, 3), 16) or 0, tonumber(string.sub(hex, 4, 5), 16) or 0,
+        tonumber(string.sub(hex, 6, 7), 16) or 0
+end
+
 -- The relative luminance of "#rrggbb" (alpha ignored), 0 to 1.
 function colors.luminance(hex: string): number
-    local r = tonumber(string.sub(hex, 2, 3), 16) or 0
-    local g = tonumber(string.sub(hex, 4, 5), 16) or 0
-    local b = tonumber(string.sub(hex, 6, 7), 16) or 0
+    local r, g, b = rgb(hex)
     return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
 end
 
@@ -264,9 +265,7 @@ end
 
 -- `hex` darkened step by step until white text on it (and it on white) reaches `ratio`.
 function colors.darkenFor(hex: string, ratio: number): string
-    local r = tonumber(string.sub(hex, 2, 3), 16) or 0
-    local g = tonumber(string.sub(hex, 4, 5), 16) or 0
-    local b = tonumber(string.sub(hex, 6, 7), 16) or 0
+    local r, g, b = rgb(hex)
     local out = string.sub(hex, 1, 7)
     local k = 1
     while colors.contrast(out, colors.WHITE) < ratio and k > 0 do

@@ -23,18 +23,10 @@ export type Alert = {
     display: string?, -- nil: every display
 }
 
-local MAX_BYTES = 4096
 local DEFAULT_SYMBOL = "bell.fill"
 local DEFAULT_BUTTON = "Open"
 
 local alert = {}
-
-local function optionalString(t: any, key: string): (string?, string?)
-    local v = t[key]
-    if v == nil or v == "" then return nil, nil end
-    if type(v) ~= "string" then return nil, key .. " must be a string" end
-    return v, nil
-end
 
 local function optionalTime(t: any, key: string): (number?, string?)
     local v = t[key]
@@ -45,12 +37,8 @@ local function optionalTime(t: any, key: string): (number?, string?)
 end
 
 function alert.parse(raw: string, decode: (string) -> (any, string?)): (Alert?, string?)
-    if #raw > MAX_BYTES then return nil, "alert too large" end
-    local ok, t, decodeErr = pcall(decode, raw)
-    if not ok then return nil, tostring(t) end
-    if type(t) ~= "table" or t[1] ~= nil then
-        return nil, decodeErr or "alert must be a JSON object"
-    end
+    local t, err = message.decodeObject(raw, decode, "alert")
+    if not t then return nil, err end
     return alert.check(t)
 end
 
@@ -60,7 +48,7 @@ function alert.check(t: any): (Alert?, string?)
 
     local fields: { [string]: string? } = {}
     for _, key in { "text", "detail", "symbol", "url", "button", "display" } do
-        local v, err = optionalString(t, key)
+        local v, err = message.optionalString(t, key)
         if err then return nil, err end
         fields[key] = v
     end

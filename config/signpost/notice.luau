@@ -4,6 +4,7 @@
 
 local json = require("./json")
 local cheatsheet = require("./cheatsheet")
+local bring = require("./bring")
 
 local notices = {}
 
@@ -56,15 +57,10 @@ function notices.describe(e: any, w: any, own: boolean?): string
     return table.concat(parts, " · ")
 end
 
--- Flat JSON object with sorted keys (kept as an alias; see json.luau).
-notices.encode = json.encode
-
 -- The manual float/tile override on window `id` ("force-float", "force-tile"), if any.
 function notices.manualOverride(e: any, id: string?): string?
-    for _, row in e.windows or {} do
-        if row.id == id then return row.manualOverride end
-    end
-    return nil
+    local w = bring.row(e, id)
+    return if w then w.manualOverride else nil
 end
 
 -- Whether a float/tile change is your own toggle (Hyper+F, palette, CLI): toggling sets a manual
@@ -84,13 +80,7 @@ end
 -- names the key that switches there, if settings.luau has one.
 -- `bringBinding` ("Hyper+G"): the key that brings the window here, also named when set.
 function notices.openedElsewhere(e: any, settings: any, bringBinding: string?): string?
-    local w: any = nil
-    for _, row in e.windows or {} do
-        if row.id == e.id then
-            w = row
-            break
-        end
-    end
+    local w = bring.row(e, e.id)
     if w and w.scratchpad then return nil end
     local ws: any = nil
     for _, row in e.workspaces or {} do
@@ -136,13 +126,7 @@ end
 -- The notice for window `id`, or nil when the event has no such window. `own`: see describe.
 function notices.noticeFor(e: any, id: string?, own: boolean?): string?
     if not id or not e.windows then return nil end
-    local w: any = nil
-    for _, row in e.windows do
-        if row.id == id then
-            w = row
-            break
-        end
-    end
+    local w = bring.row(e, id)
     if not w then return nil end
     local notice: { [string]: string | number } = {
         title = if w.floating then "Floating" else "Tiled",
@@ -168,7 +152,7 @@ function notices.noticeFor(e: any, id: string?, own: boolean?): string?
             break
         end
     end
-    return notices.encode(notice)
+    return json.encode(notice)
 end
 
 return notices

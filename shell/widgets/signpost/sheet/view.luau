@@ -379,19 +379,19 @@ function view.render(model, env)
             size = 13, color = C.muted },
         U.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
     -- Halves from different versions (versionmatch.luau); its help says what to run.
-    local updateTag = nil
+    local versionTag = nil
     if env.tag then
         -- The notice accent: its system color in light mode (C.accents), its dark hex otherwise.
         local accent = message.ACCENTS[env.tag.accent]
         local color = (C.accents and C.accents[env.tag.accent]) or (accent and accent.hex) or C.hyper
         -- As text on the sheet, darker in light mode so it reads.
         if accent then color = colors.accentText(C, env.tag.accent, accent.hex, color) end
-        updateTag = U.row{ key = "update", h = HEADER_H, gap = 6, pad = 12, radius = S.fieldRadius,
+        versionTag = U.row{ key = "version", h = HEADER_H, gap = 6, pad = 12, radius = S.fieldRadius,
             fill = colors.alpha(color, "1f"), help = env.tag.help,
             U.symbol{ key = "symbol", name = env.tag.symbol, size = 13, weight = "medium", color = color },
             U.text{ key = "text", text = env.tag.text, size = 13, weight = "semibold", color = color } }
     end
-    local header = U.row{ key = "header", gap = 10, w = inner, search, updateTag, layoutTag, hyper }
+    local header = U.row{ key = "header", gap = 10, w = inner, search, versionTag, layoutTag, hyper }
 
     local appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = S.sheetBounce } }
     local exit = { opacity = 0, scale = 0.98, animate = 0.15 }

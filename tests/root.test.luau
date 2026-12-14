@@ -530,6 +530,36 @@ do
         and type(wsLabel.maxWidth) == "number" and type(wsDisplay.maxWidth) == "number"
         and wsLabel.maxWidth + wsDisplay.maxWidth < wsCard.w - 2 * wsCard.pad, wsLabel and wsLabel.maxWidth)
 end
+-- In window mode the Window mode card goes first, marked "On now"; not in another mode, nor
+-- when the sheet doesn't follow the mode.
+do
+    local function modeSheet(prefs: any?): any
+        local modePayload = cheatsheet.payload({ general = settings.general, hotkeys = {
+            { id = "toggleWindowMode", binding = "Hyper+Semicolon" },
+            { id = "cycleSizeForward", binding = "Unassigned", modeKey = "R" },
+        } }, { hotkeys = {}, sheetHotkey = "Hyper+Slash", prefs = prefs })
+        local mc = context("1")
+        for i, chunk in cheatsheet.chunks(modePayload, 4000) do
+            mc.data.vars["signpost.sheet." .. i] = chunk
+            mc.data.vars["signpost.sheet.count"] = tostring(i)
+        end
+        mc.data.vars["signpost.sheet.version"] = cheatsheet.version(modePayload)
+        root.trigger(mc, { name = "sheet", value = "open" })
+        return mc
+    end
+    local function onNow(mc: any): string?
+        local first = key(key(root.render(mc), "col1"), "text")
+        return if key(root.render(mc), "on") ~= nil and first then first.text else nil
+    end
+    local mc = modeSheet()
+    root.trigger(mc, { name = "mode", value = "window" })
+    check("mode: window mode card first", onNow(mc) == "Window mode", onNow(mc))
+    root.trigger(mc, { name = "mode", value = "paused" })
+    check("mode: none for another mode", onNow(mc) == nil, onNow(mc))
+    mc = modeSheet({ followMode = false })
+    root.trigger(mc, { name = "mode", value = "window" })
+    check("mode: none when not following", onNow(mc) == nil, onNow(mc))
+end
 c.data.island.size = { w = 1920, h = 1080 }
 local escCap = key(tree, "esc")
 check("sheet: Esc cap is clickable text", escCap ~= nil and escCap.cursor == "pointer" and escCap.onClick ~= nil

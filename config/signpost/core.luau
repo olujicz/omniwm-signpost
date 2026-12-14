@@ -1,6 +1,7 @@
 -- Signpost's setup, built around an `omniwm` API so tests can pass a fake one
 -- (tests/setup.test.luau). setup.luau passes the real one; see it for the options.
 
+local json = require("./json")
 local notices = require("./notice")
 local cheatsheet = require("./cheatsheet")
 local optionsModule = require("./options")
@@ -64,7 +65,7 @@ function core.make(wm: any): (options: any?) -> ()
         if text then t.text = text end
         local display = notices.currentDisplay(e)
         if display then t.display = display end
-        wm.dispatch("shell", "trigger", WIDGET, "show", notices.encode(t))
+        wm.dispatch("shell", "trigger", WIDGET, "show", json.encode(t))
     end
 
     local function show(e: any, id: string?, own: boolean?)
@@ -228,7 +229,6 @@ function core.make(wm: any): (options: any?) -> ()
             end)
         end
 
-
         local actions: { [string]: (ctx: any) -> () } = {}
         if opts.notices then
             actions["signpost.windowState"] = function(ctx: any)
@@ -331,6 +331,7 @@ function core.make(wm: any): (options: any?) -> ()
             -- Left by meeting mode (removed after 0.1.0).
             if wm.store.get(MEETING_KEY) ~= nil then wm.store.set(MEETING_KEY, nil) end
             wm.dispatch("shell", "unset", "signpost.meetingChip")
+            wm.dispatch("shell", "unset", "signpost.chip") -- from 0.3.0's pause chip
             -- Last: a trigger is refused while automation is off or Overview is open, and a
             -- refusal drops the rest of this callback.
             if opts.style then
@@ -371,7 +372,6 @@ function core.make(wm: any): (options: any?) -> ()
 
         if not opts.cheatSheet then
             wm.timer({ afterSeconds = 1 }, function()
-                wm.dispatch("shell", "unset", "signpost.chip") -- from 0.3.0's pause chip
                 forget(0)
             end)
             return
@@ -396,7 +396,6 @@ function core.make(wm: any): (options: any?) -> ()
         -- app it doesn't list gets a second look in the usual app folders; only an app neither
         -- finds leaves the sheet. If either can't tell (no answer, Spotlight off), every app stays.
         wm.timer({ afterSeconds = 1 }, function()
-            wm.dispatch("shell", "unset", "signpost.chip") -- from 0.3.0's pause chip
             local ids = cheatsheet.appIds(settings)
             local query = cheatsheet.spotlightQuery(ids)
             if not query then

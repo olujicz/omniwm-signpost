@@ -53,7 +53,7 @@ while [ $# -gt 0 ]; do
         look)
             case "$value" in
                 glass|banner|hud) ;;
-                chip|pill) ;; # removed (chip in 0.6.0, pill in 0.4.0): the widget shows the default look
+                chip|pill) ;; # removed (chip in 0.1.0, pill in 0.4.0): the widget shows the default look
                 *) echo "signpost-notice: unknown look: $value (glass, banner, hud)" >&2; exit 2 ;;
             esac
             set_field look "$(jstr "$value")" ;;

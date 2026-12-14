@@ -332,20 +332,25 @@ function cheatsheet.spotlightQuery(ids: { string }): string?
     return if #parts > 0 then table.concat(parts, " || ") else nil
 end
 
--- The bundle ids in `mdfind -attr kMDItemCFBundleIdentifier` output, lower-cased (bundle ids
+-- The bundle ids in `stdout`, one per line where `pattern` captures one, lower-cased (bundle ids
 -- don't depend on case; app rules may spell them differently). Nil when it found none,
 -- which means "unknown" (Spotlight off or still indexing), not "nothing installed".
-function cheatsheet.installedFrom(stdout: string): { [string]: boolean }?
+local function idSet(stdout: string, pattern: string): { [string]: boolean }?
     local set: { [string]: boolean } = {}
     local any = false
     for line in string.gmatch(stdout, "[^\n]+") do
-        local id = string.match(line, "kMDItemCFBundleIdentifier = ([A-Za-z0-9._-]+)[ \t\r\n]*$")
+        local id = string.match(line, pattern)
         if id then
             set[lowerAscii(id)] = true
             any = true
         end
     end
     return if any then set else nil
+end
+
+-- The bundle ids in `mdfind -attr kMDItemCFBundleIdentifier` output (see idSet).
+function cheatsheet.installedFrom(stdout: string): { [string]: boolean }?
+    return idSet(stdout, "kMDItemCFBundleIdentifier = ([A-Za-z0-9._-]+)[ \t\r\n]*$")
 end
 
 -- The ids in `ids` that `installed` (from installedFrom) doesn't have. Spotlight's index can be
@@ -373,18 +378,9 @@ function cheatsheet.appScanArgv(): { string }
         .. table.concat(globs, " ") .. " 2>/dev/null; exit 0" }
 end
 
--- The bundle ids in appScanArgv's output, lower-cased; nil when it found none (unknown).
+-- The bundle ids in appScanArgv's output (see idSet).
 function cheatsheet.idsFrom(stdout: string): { [string]: boolean }?
-    local set: { [string]: boolean } = {}
-    local any = false
-    for line in string.gmatch(stdout, "[^\n]+") do
-        local id = string.match(line, "^[ \t]*([A-Za-z0-9._-]+)[ \t\r]*$")
-        if id then
-            set[lowerAscii(id)] = true
-            any = true
-        end
-    end
-    return if any then set else nil
+    return idSet(stdout, "^[ \t]*([A-Za-z0-9._-]+)[ \t\r]*$")
 end
 
 function cheatsheet.payload(settings: any, extra: any?): string

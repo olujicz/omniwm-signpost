@@ -127,13 +127,9 @@ return function(deps)
         local a = ctx.state.alert
         if not a then return nil end
         local now = ctx.data.seconds
-        if alert.expired(a, now) then
-            layer.hide(ctx)
-            return nil
-        end
-        -- Its display went away (or was renumbered) since it came: take it down, or its ticker
-        -- would run and Escape would go to it for good, with nothing drawn.
-        if not here(ctx, a) then
+        -- Its time is up, or its display went away (or was renumbered) since it came: take it
+        -- down, or its ticker would run and Escape would go to it for good, with nothing drawn.
+        if alert.expired(a, now) or not here(ctx, a) then
             layer.hide(ctx)
             return nil
         end
@@ -154,19 +150,16 @@ return function(deps)
             heading[#heading + 1] = ui.text{ key = "detail", text = a.detail, size = 14, color = C.muted,
                 lines = 1, maxWidth = inner - MARK - 16 }
         end
-        local buttons
+        -- Dismiss on the left and the alert's own button on the right; Dismiss alone on the right.
+        local dismiss = button("dismiss", "Dismiss", nil, C.field, C.text, C.hover, function(next) answer(next) end)
+        local space = ui.box{ key = "space", grow = 1, h = 1, decorative = true }
+        local buttons = { key = "buttons", w = inner, gap = 12, space, dismiss }
         if a.url then
             local url = a.url
             local fill, label = colors.accentButton(C, a.accentName, a.accent, accent)
-            buttons = { key = "buttons", w = inner, gap = 12,
-                button("dismiss", "Dismiss", nil, C.field, C.text, C.hover, function(next) answer(next) end),
-                ui.box{ key = "space", grow = 1, h = 1, decorative = true },
-                button("open", a.button, a.symbol, fill, label, nil,
-                    function(next) answer(next, function() omniwm.open(url) end) end) }
-        else
-            buttons = { key = "buttons", w = inner, gap = 12,
-                ui.box{ key = "space", grow = 1, h = 1, decorative = true },
-                button("dismiss", "Dismiss", nil, C.field, C.text, C.hover, function(next) answer(next) end) }
+            buttons[1], buttons[2] = dismiss, space
+            buttons[3] = button("open", a.button, a.symbol, fill, label, nil,
+                function(next) answer(next, function() omniwm.open(url) end) end)
         end
         local content = { key = "body", w = WIDTH, gap = GAP, pad = PAD, center = false, radius = RADIUS,
             ui.row{ key = "top", w = inner, gap = 16,
