@@ -5,15 +5,6 @@ local message = require("./message")
 
 local context = {}
 
--- A key for this display that two monitors of the same model don't share: the bar's monitor
--- id ("display:2") when there is a bar, else the display's name.
-function context.displayKey(ctx): string
-    local bar = ctx.data.bar
-    if bar and bar.monitorId then return tostring(bar.monitorId) end
-    local island = ctx.data.island
-    return tostring(island and island.display)
-end
-
 -- The globally focused workspace's id (its raw name), to find the bar that holds it.
 function context.focusedWorkspace(ctx): string?
     for _, w in ctx.data.workspaces or {} do

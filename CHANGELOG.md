@@ -5,10 +5,11 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 ## Unreleased
 
 - Island components are gone: Signpost no longer shows the strip around the notch or turns components' alerts into notices. The `componentsOnHover` option is now unknown, and the log says so. Components listed under `island.components` in `shell.luau` no longer show while Signpost is the island root.
-- The alert card is gone, with the `alert` trigger and `alert off`: Signpost no longer draws a large card in the middle of the display. Mullion now shows its own meeting card, so nothing sends Signpost an alert anymore. Escape on the cheat sheet just clears the search or closes it.- "Opened on …" no longer shows for a window that an app rule sends to its workspace while OmniWM takes you there: Signpost looks again a second later and tells you only about a window that is still out of sight.
+- The alert card is gone, with the `alert` trigger and `alert off`: Signpost no longer draws a large card in the middle of the display. Mullion now shows its own meeting card, so nothing sends Signpost an alert anymore. Escape on the cheat sheet just clears the search or closes it.
+- "Opened on …" no longer shows for a window that an app rule sends to its workspace while OmniWM takes you there: Signpost looks again a second later and tells you only about a window that is still out of sight.
 - The updater is gone: `signpost-update`, the daily update check, its notice and the cheat sheet's "is out" tag. To update, check out the newest release in your checkout and run `install.sh` (see the README). The installer removes the old `signpost-update` command (backing it up if you changed it) and its `.signpost-source` record. An `updateCheck` option is now unknown, and the log says so.
 - `install.sh --uninstall` removes Signpost from your config folder: both halves and `signpost-notice`, with a copy you changed moved to `.backups/` first. It waits until `init.luau` no longer requires Signpost and `shell.luau` no longer uses it as the island root.
-- An upgrade no longer shows a false "Signpost needs a reinstall" notice while the config half catches up with the new widget.
+- The "Signpost needs a reinstall" notice is gone. When the config half and the widget come from different versions, the cheat sheet's "Reinstall" tag and the log still say so.
 - The cheat sheet works with app rules for many apps: past about 70, the Spotlight query was too long for OmniWM and the sheet never got its data.
 - Looking for installed apps takes a few hundredths of a second at reload instead of most of a second.
 - A `style` option no longer stops the version check from reaching the widget when OmniWM refuses the style switch (automation off, Overview open).

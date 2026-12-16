@@ -53,7 +53,7 @@ Glass shows a blur of whatever is behind it, so a busy wallpaper or window shows
 - Set System Settings › Appearance › Liquid Glass to Tinted. Signpost follows it and covers more of the glass with the theme's color.
 - Switch to the solid style with "Signpost Style: Solid" in the palette, or `style = "solid"` in `setup()`.
 
-## "Signpost needs a reinstall"
+## The cheat sheet says "Reinstall"
 
 The config half (`signpost/`) and the widget (`shell/widgets/signpost/`) come from different versions. That happens when only one of them was copied, or a copy was restored from a backup. Run `install.sh` from your checkout to put both back in step.
 

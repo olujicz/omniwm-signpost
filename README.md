@@ -100,7 +100,7 @@ git fetch --tags && git checkout "$(git tag -l 'v*' --sort=-v:refname | head -n 
 
 A linked install (`--link`) is the checkout itself, so checking out the release is enough.
 
-If the config half and the widget come from different versions, Signpost shows a "needs a reinstall" notice. [CHANGELOG.md](CHANGELOG.md) says what changed in each version.
+If the config half and the widget come from different versions, the cheat sheet shows a "Reinstall" tag. [CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 
 ## Configure
 

@@ -16,7 +16,7 @@ return function(deps)
     local notices = noticelayer(deps)
     local overlays = overlaysModule(deps)
     local sheet = sheetlayer(deps)
-    local checker = versionmatch.checker(deps, notices.present)
+    local checker = versionmatch.checker(omniwm)
     local root = {}
 
     function root.trigger(ctx, event)
@@ -59,7 +59,7 @@ return function(deps)
         local style = context.saved(ctx, omniwm.store, "style")
         local C = colors.pick(ctx.data.vars, if colors.isStyle(style) then style else nil, ctx.data.appearance)
         -- The version match; `tag` goes in the cheat sheet's header.
-        local tag = checker.render(ctx)
+        local tag = checker(ctx)
         local island = ctx.data.island
         if not island then
             return ui.box{ w = 0, h = 0 }
