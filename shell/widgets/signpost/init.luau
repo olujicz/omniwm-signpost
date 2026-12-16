@@ -1,7 +1,7 @@
 --!nonstrict
 --!nolint FunctionUnused
 -- (render and trigger are called by OmniShell, not from this file.)
--- Island root: Signpost's notices, cheat sheet, column map and island components.
+-- Island root: Signpost's notices, cheat sheet and column map.
 -- This file only hands OmniShell's globals to root.luau, which builds everything (so tests can
 -- run it with fakes); the layers are noticelayer, overlays and sheetlayer.
 -- Driven by triggers (any tool, init.luau or the signpost-notice command):
@@ -20,8 +20,6 @@
 -- On niri workspaces a column map shows briefly at the bottom when the focused column changes
 -- (shell var signpost.columnMap = "off" turns it off); with Visible Containers on, the columns
 -- that fit on screen are half lit.
--- Components listed under `island.components` in shell.luau show in a strip at the top of the
--- display, split around the notch; click one to open its expanded view below.
 
 local root = require("@self/root")({ ui = ui, omniwm = omniwm, json = json })
 

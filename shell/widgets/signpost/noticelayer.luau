@@ -103,7 +103,7 @@ return function(deps)
     end
 
     -- Shows a checked notice (message.check) if it is for this display; true when it did.
-    -- `opts.polite`: an automatic notice (a reinstall notice, a component's alert) that waits, false,
+    -- `opts.polite`: an automatic notice (the reinstall notice) that waits, false,
     -- while another notice is up, instead of replacing it. `opts.onReplaced`: called if a later
     -- notice takes this one down before its time is up or anyone closed it, so its caller can
     -- take back "shown" and try again.

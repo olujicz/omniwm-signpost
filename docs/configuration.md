@@ -123,27 +123,3 @@ If `settings.luau` already binds one of Signpost's keys, your binding wins. Sign
 | Option | Default | What it does |
 |---|---|---|
 | `settings` | `settings.luau` | The settings table Signpost reads keys, workspaces and app rules from. You only need it if `settings.luau` isn't next to the `signpost/` folder. |
-
-## Island components
-
-Signpost takes over OmniWM's island, so it also hosts the island's components: small packages such as a clock or a timer. List them under `island.components` in `shell/shell.luau`:
-
-```lua
-island = {
-    root = "signpost",
-    -- ...
-    components = {
-        { id = "tokyo", widget = "world-clock", zone = "Asia/Tokyo", label = "Tokyo" },
-    },
-},
-```
-
-They show in a strip on the menu bar, split around the notch if your display has one. Click one to open its larger view below the strip. The strip stays black so it blends with the notch, and it shows only when `components` lists something.
-
-When a component raises an alert, Signpost shows it as a notice, so a timer that finishes says so even while the strip is hidden.
-
-### Hidden until you hover
-
-With `componentsOnHover = true` in `setup{}` (default `false`), the strip stays hidden and the notch looks untouched. Move the pointer onto the notch and the strip slides down; rest on a component to open its larger view. Move away and both slide back up. On a display without a notch, the spot is the top middle of the menu bar.
-
-OmniWM's Default profile ships no components, so you add those packages to `shell/widgets/` yourself. See OmniWM's [component reference](https://github.com/OmniNull/OmniWM/blob/main/website/src/content/docs/omnishell/reference/components-configuration.mdx).

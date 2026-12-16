@@ -21,7 +21,6 @@ export type Style = {
     name: string,
     defaultLook: string, -- notice look when none was picked
     sheetMaterial: string?, -- the cheat sheet, where it isn't native glass (sheetBlur)
-    overlayMaterial: string?, -- column map, component panel
     sheetPad: number, sheetRadius: number, sheetGap: number, gap: number,
     cardRadius: number, fieldRadius: number, activeBorder: number,
     sheetShadowRadius: number?, sheetShadowY: number, sheetBounce: number,
@@ -52,8 +51,8 @@ export type Colors = {
     -- sheet
     sheet: string, sheetBorder: string, sheetShadow: string, cap: string, card: string, cardBorder: string,
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
-    -- column map, component panel
-    segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
+    -- column map
+    segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string,
     rim: string?, -- light edge on glass surfaces (glass style only)
     night: boolean?, -- glass style in dark mode
     edge: string?, -- dark hairline around native glass pieces (glass style only)
@@ -65,7 +64,6 @@ export type Colors = {
 local STYLES: { [string]: Style } = {
     glass = {
         name = "glass", defaultLook = "glass",
-        overlayMaterial = "glass",
         -- Concentric corners: the sheet's radius is its padding plus the cards' radius. The search
         -- field and the tags beside it (36 high) are capsules, as macOS 27's search fields are.
         sheetPad = 14, sheetRadius = 30, sheetGap = 14, gap = 12, cardRadius = 16, fieldRadius = 18, activeBorder = 1,
@@ -79,7 +77,7 @@ local STYLES: { [string]: Style } = {
     },
     solid = {
         name = "solid", defaultLook = "banner",
-        sheetMaterial = "popover", overlayMaterial = nil,
+        sheetMaterial = "popover",
         sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, cardRadius = 14, fieldRadius = 12, activeBorder = 1.5,
         sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
         accentTitles = true, cardOutline = true, returnFill = false,
@@ -117,7 +115,7 @@ end
 
 -- Surfaces that take the tint; glass (and, in the glass style, the small overlays) take less
 -- of it so they still read as glass.
-local SURFACES = { "banner", "sheet", "overlay", "panel" }
+local SURFACES = { "banner", "sheet", "overlay" }
 local GLASS_SHARE = 0.7
 
 -- The system colors behind the notice accents (message.luau owns the accents).
@@ -145,7 +143,7 @@ local GLASS_THEMED = {
 }
 
 -- Solid style ---------------------------------------------------------------------------
--- The banner, the HUD, the column map and the component panel are opaque: they
+-- The banner, the HUD and the column map are opaque: they
 -- have no blur behind them, so any see-through lets the window's own text and buttons show
 -- between theirs. The sheet keeps a little see-through over its frosted material.
 
@@ -157,7 +155,6 @@ local SOLID_THEMED = {
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface",
-    panel = "surface",
 }
 
 -- A set of colors for `tint` (nil: the style's own), `style` ("glass" or "solid"; anything

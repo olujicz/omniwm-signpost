@@ -39,16 +39,15 @@ local solid = colors.pick(nil, "solid")
 check("solid: the sheet's own opacity", solid.sheet == "surface/0.94", solid.sheet)
 -- Solid pieces have no blur behind them, so they are opaque: any see-through shows the window's
 -- own text and buttons between theirs.
-check("solid: opaque banner, map and panel", solid.banner == "surface" and solid.overlay == "surface"
-    and solid.panel == "surface")
+check("solid: opaque banner and map", solid.banner == "surface" and solid.overlay == "surface")
 check("solid: solid panels, banner notices", solid.style.sheetMaterial == "popover"
-    and solid.style.overlayMaterial == nil and solid.style.defaultLook == "banner")
+    and solid.style.defaultLook == "banner")
 check("solid: same table each render", colors.pick(nil, "solid") == solid)
-check("glass: overlays on glass", colors.themed.style.overlayMaterial == "glass" and colors.themed.overlay == colors.themed.glass)
+check("glass: overlays on glass", colors.themed.overlay == colors.themed.glass)
 check("isStyle", colors.isStyle("solid") and colors.isStyle("glass") and not colors.isStyle("x") and not colors.isStyle(nil))
 local cg, gg = colors.make(nil, "solid").style, colors.themed.style
 for name in gg do
-    check("solid style has " .. name, name == "overlayMaterial" or name == "blur"
+    check("solid style has " .. name, name == "blur"
         or name == "liquidBlur" or name == "sheetBlur" or name == "optics" or (cg :: any)[name] ~= nil)
 end
 

@@ -152,9 +152,6 @@ function fake.omniwm()
     function o.run(command: string) table.insert(o.ran, command) end
     o.invoked = {} -- omniwm.invokeFlexCommand names
     function o.invokeFlexCommand(name: string) table.insert(o.invoked, name) end
-    -- omniwm.components.activity(id): set o.activities[id].
-    o.activities = {}
-    o.components = { activity = function(id: string) return o.activities[id] end }
     o.store = {
         get = function(k: string) return o.stored[k] end,
         set = function(k: string, v: any) o.stored[k] = v end,

@@ -35,9 +35,7 @@ The cheat sheet adapts to what you are doing:
 - Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
 - Apps that aren't installed are left off the Workspaces card.
 
-**Island components.** Signpost takes over OmniWM's island, so it also hosts the island's components: small packages such as a clock or a timer. They show in a strip on the menu bar, split around the notch if your display has one, or stay hidden until you hover the notch. See [Island components](docs/configuration.md#island-components).
-
-**Follows your theme.** Notices, the cheat sheet and the column map use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark. The component strip stays black so it blends with the notch.
+**Follows your theme.** Notices, the cheat sheet and the column map use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark.
 
 **Glass or solid.** Signpost draws on Liquid Glass by default. If you'd rather not have glass, `style = "solid"` puts everything on opaque cards, with an accent bar on notices. The palette switches between them too: "Signpost Style: Glass" and "Signpost Style: Solid".
 
@@ -117,7 +115,7 @@ require("./signpost/setup")({
 })
 ```
 
-[docs/configuration.md](docs/configuration.md) lists every option, the positions you can move things to, and the island components.
+[docs/configuration.md](docs/configuration.md) lists every option and the positions you can move things to.
 
 ## Shortcuts
 
@@ -143,7 +141,7 @@ signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle 
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): every option, positions, keys, island components
+- [Configuration](docs/configuration.md): every option, positions, keys
 - [Your own notices](docs/notices.md): `signpost-notice`, `omniwmctl` triggers, recipes
 - [Troubleshooting](docs/troubleshooting.md): when something doesn't show or a key doesn't work
 - [Contributing](CONTRIBUTING.md): tests, screenshots, how the code is laid out

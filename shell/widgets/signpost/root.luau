@@ -10,8 +10,6 @@ local noticelayer = require("./noticelayer")
 local overlaysModule = require("./overlays")
 local sheetlayer = require("./sheetlayer")
 local versionmatch = require("./versionmatch")
-local components = require("./components")
-local componentAlerts = require("./componentalerts")
 
 return function(deps)
     local ui, omniwm = deps.ui, deps.omniwm
@@ -19,7 +17,6 @@ return function(deps)
     local overlays = overlaysModule(deps)
     local sheet = sheetlayer(deps)
     local checker = versionmatch.checker(deps, notices.present)
-    local alertsFromComponents = componentAlerts(deps, notices.present)
     local root = {}
 
     function root.trigger(ctx, event)
@@ -69,10 +66,6 @@ return function(deps)
         end
         local width, height = island.size.w, island.size.h
         local layers = { w = width, h = height, align = "center" }
-        local mounts = components.mounts(ctx.data.components, ctx.data.catalog)
-        alertsFromComponents.render(ctx, mounts)
-        local strip = overlays.components(ctx, island, C, mounts)
-        if strip then layers[#layers + 1] = strip end
         if ctx.state.sheet then
             local top = (island.menuBar or 0)
             layers[#layers + 1] = ui.stack{ key = "sheetLayer", w = width, h = height - top, dy = top / 2, align = "center",

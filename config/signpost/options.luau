@@ -45,11 +45,10 @@ export type Options = {
     labels: { [string]: string }?,
     showWorkspaces: boolean?,
     showFloating: boolean?,
-    componentsOnHover: boolean,
 }
 
 local KNOWN = {
-    notices = "boolean|table", cheatSheet = "boolean|table", columnMap = "boolean", bringHere = "boolean", componentsOnHover = "boolean",
+    notices = "boolean|table", cheatSheet = "boolean|table", columnMap = "boolean", bringHere = "boolean",
     style = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
 }
 local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true }
@@ -62,6 +61,7 @@ local SWITCHES: { [string]: { { string } } } = {
 }
 -- Options earlier versions had, removed since: unknown now, but the log says what took their place.
 local REMOVED = {
+    componentsOnHover = "gone in 0.5.0: Signpost no longer shows island components",
     updateCheck = "gone in 0.5.0: to update, pull your checkout and run install.sh",
     tint = "gone in 0.5.0: Signpost follows System Settings › Appearance › Liquid Glass",
     followAppearance = "gone in 0.5.0: Signpost follows your shell theme and macOS light and dark mode",
@@ -86,7 +86,7 @@ function options.normalize(raw: any): (Options, { string })
     local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
         noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
         columnMap = true, bringHere = true,
-        componentsOnHover = false, noticePosition = "bottom" }
+        noticePosition = "bottom" }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
         table.insert(problems, "options must be a table, got " .. type(raw))
@@ -141,7 +141,6 @@ function options.normalize(raw: any): (Options, { string })
     end
     if ok("columnMap") then out.columnMap = raw.columnMap end
     if ok("bringHere") then out.bringHere = raw.bringHere end
-    if ok("componentsOnHover") then out.componentsOnHover = raw.componentsOnHover end
     if ok("style") then
         if table.find(options.STYLES, raw.style) then
             out.style = raw.style

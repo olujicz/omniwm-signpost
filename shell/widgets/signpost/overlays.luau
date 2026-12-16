@@ -1,23 +1,18 @@
 --!nonstrict
--- The island's other layers: the column map (niri workspaces, shown briefly when the focused
--- column changes; shell var signpost.columnMap = "off" turns it off), and the
--- strip of island components with the open one's panel.
+-- The column map: niri workspaces, shown briefly when the focused column changes (shell var
+-- signpost.columnMap = "off" turns it off).
 -- `deps` = { ui, omniwm, json }: OmniShell's globals in init.luau, fakes in tests.
 
 local message = require("./message")
 local context = require("./context")
 local colors = require("./colors")
 local columnmap = require("./columnmap")
-local components = require("./components")
-local frost = require("./frost")
 local liquid = require("./liquid")
 local placement = require("./placement")
 
 return function(deps)
     local ui, omniwm = deps.ui, deps.omniwm
     local overlays = {}
-
-    -- Column map ----------------------------------------------------------------------------
 
     local MAP_SECONDS = 1.3
 
@@ -112,162 +107,6 @@ return function(deps)
                 align = pos.align, dx = dx, dy = dy, decorative = true,
                 appear = appear, exit = { opacity = 0, animate = 0.2 },
                 ui.row(row) } }
-    end
-
-    -- Island components ---------------------------------------------------------------------
-
-    local STRIP_FILL = "#000000"
-    local PANEL_W = 360
-
-    local function toggleComponent(ctx, id: string)
-        ctx.state.component = if ctx.state.component == id then nil else id
-    end
-
-    -- A press outside the open panel closes it, unless another element of the island takes the
-    -- press: a strip chip's own click then toggles (closing its panel, or opening another).
-    local function closeComponent(ctx, e)
-        if e and e.claimed then return end
-        ctx.state.component = nil
-    end
-
-    -- Hide until hover (components.onHover): the pointer on the notch reveals the strip; on a
-    -- chip it opens that chip's panel. Off all of them for HOVER_GRACE, everything goes back up.
-    local HOVER_DELAY = 0.1
-    local HOVER_GRACE = 0.35
-    -- Nearly clear, so the zone takes the pointer but shows nothing.
-    local ZONE_FILL = "#00000001"
-
-    local function hide(state)
-        state.revealed, state.component, state.hoverIn = nil, nil, nil
-    end
-
-    -- OmniShell ends the zone's hover as soon as the strip is drawn over it, before the pointer
-    -- moves onto the strip, so off every part Signpost waits HOVER_GRACE itself before hiding.
-    local function hoverPart(key: string)
-        return function(next, event)
-            -- Only "began" and "ended" say where the pointer is.
-            if event.phase ~= "began" and event.phase ~= "ended" then return end
-            local state = next.state
-            local inside = components.track(state, key, event.phase == "began")
-            if state.hideTimer then
-                state.hideTimer:cancel()
-                state.hideTimer = nil
-            end
-            if inside then
-                -- On the notch: the first component with a larger view opens with the strip.
-                if key == "zone" and not state.component then state.component = state.firstPanel end
-                state.revealed = true
-                return
-            end
-            if not state.revealed then return end
-            local timer = omniwm.after(HOVER_GRACE, function()
-                state.hideTimer = nil
-                if not components.inside(state) then hide(state) end
-            end)
-            -- No timer: hide now rather than stay up.
-            if timer then state.hideTimer = timer else hide(state) end
-        end
-    end
-
-    local function stripItems(list, h: number, side: string?, MOTION, hover: boolean)
-        local row = { key = "components" .. (side or ""), h = h, gap = 10, pad = 12, radius = h / 2,
-            fill = STRIP_FILL, align = if side == "left" then "topTrailing" elseif side == "right" then "topLeading" else "top",
-            appear = { opacity = 0, scale = 0.96, animate = MOTION }, exit = { opacity = 0, animate = 0.14 } }
-        if hover then
-            -- Slides down out of the top edge, and back up.
-            row.appear = { opacity = 0, dy = -h, animate = MOTION }
-            row.exit = { opacity = 0, dy = -h, animate = 0.2 }
-            row.hoverGrace, row.onHover = HOVER_GRACE, hoverPart("strip" .. (side or ""))
-        end
-        for _, m in list do
-            local id = m.id
-            -- No tooltip in hover mode: it would show under the zone while the pointer rests there.
-            local chip = { key = id, id = id, view = m.compact, help = if hover then nil else m.title,
-                onClick = if m.expanded then function(next) toggleComponent(next, id) end else nil }
-            if hover and m.expanded then
-                chip.onHover = function(next, event)
-                    if event.phase == "began" then next.state.component = id end
-                end
-            end
-            row[#row + 1] = ui.component(chip)
-        end
-        return ui.row(row)
-    end
-
-    -- The strip sits on the menu bar, like a notch's island. With a notch it splits into two halves
-    -- that hug it; else one capsule in the middle. `list`: the shown components (components.mounts).
-    function overlays.components(ctx, island, C, list)
-        local MOTION = C.style.motion
-        if #list == 0 then
-            ctx.state.component = nil
-            return nil
-        end
-        local width, height = island.size.w, island.size.h
-        local notch = island.notch
-        local h = math.max(island.menuBar or 0, if notch then notch.h else 0, 24)
-        local layer = { key = "components", w = width, h = height, align = "topLeading" }
-        -- Kept mounted across show/hide so the panel's own `exit` animation always runs when removed.
-        local panelLayer = { key = "panel", w = width, h = height, align = "top" }
-        local hover = components.onHover(ctx.data.vars)
-        local zoneLayer = nil
-        if hover then
-            local zone = components.zone(width, h, notch)
-            -- The offset goes on the wrapper: a box moved by its own dx in a wider stack isn't drawn.
-            -- Added last, so neither strip nor notch covers it under a still pointer.
-            zoneLayer = ui.stack{ key = "hoverZone", w = zone.w, h = zone.h, dx = zone.x, align = "topLeading",
-                ui.box{ key = "zone", w = zone.w, h = zone.h, fill = ZONE_FILL,
-                    hoverDelay = HOVER_DELAY, hoverGrace = HOVER_GRACE, onHover = hoverPart("zone") } }
-            ctx.state.firstPanel = nil
-            for _, m in list do
-                if m.expanded then
-                    ctx.state.firstPanel = m.id
-                    break
-                end
-            end
-            if not ctx.state.revealed then
-                ctx.state.component = nil
-                layer[#layer + 1] = ui.stack(panelLayer)
-                layer[#layer + 1] = zoneLayer
-                return ui.stack(layer)
-            end
-        else
-            ctx.state.revealed, ctx.state.hoverIn = nil, nil
-        end
-        local open = ctx.state.component
-        local shown = nil
-        for _, m in list do
-            if m.id == open then shown = m end
-        end
-        if shown and shown.expanded then
-            panelLayer[#panelLayer + 1] = frost(ui.component, { key = "panel-" .. shown.id, id = shown.id, view = shown.expanded, w = PANEL_W,
-                align = "top", dy = h + 8, pad = 14, radius = 20, material = C.style.overlayMaterial, fill = C.panel,
-                border = C.rim or C.bannerBorder, borderWidth = if C.rim then colors.HAIRLINE else 1,
-                shadow = C.shadowStrong, shadowRadius = 24, shadowOffset = { x = 0, y = 8 },
-                appear = { opacity = 0, dy = -12, scale = 0.95, animate = MOTION },
-                exit = { opacity = 0, dy = -8, animate = 0.16 },
-                onOutsidePress = closeComponent,
-                hoverGrace = if hover then HOVER_GRACE else nil,
-                onHover = if hover then hoverPart("panel") else nil }, C.style.blur, ui.stack)
-        else
-            ctx.state.component = nil
-        end
-        -- Panel stays first in `layer` (and mounted even when empty) so strip chips sit above it,
-        -- and the panel's `exit` plays whenever the panel closes.
-        layer[#layer + 1] = ui.stack(panelLayer)
-        local left, right = components.split(list, notch ~= nil)
-        if notch then
-            layer[#layer + 1] = ui.stack{ key = "left", w = notch.x, h = h, align = "topLeading",
-                stripItems(left, h, "left", MOTION, hover) }
-            if #right > 0 then
-                layer[#layer + 1] = ui.stack{ key = "right", w = math.max(0, width - notch.x - notch.w), h = h,
-                    dx = notch.x + notch.w, align = "topLeading", stripItems(right, h, "right", MOTION, hover) }
-            end
-        else
-            layer[#layer + 1] = ui.stack{ key = "middle", w = width, h = h, align = "topLeading", stripItems(left, h, nil, MOTION, hover) }
-        end
-        -- Zone stays on top at y = 0..h so the notch/strip never covers it under a still pointer.
-        if zoneLayer then layer[#layer + 1] = zoneLayer end
-        return ui.stack(layer)
     end
 
     return overlays
