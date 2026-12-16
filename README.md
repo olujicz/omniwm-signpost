@@ -13,9 +13,7 @@ Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](h
 
 ## What it does
 
-**Notices.** When a window switches between tiled and floating, a short notice appears at that window. If an app rule caused the change, the notice says so. After your own toggle (Hyper+F) it only confirms where the window is.
-
-**Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating. The notice also says why: an app rule, your own toggle, or OmniWM's guess.
+**Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating. A short notice at the window also says why: an app rule, your own toggle, or OmniWM's guess.
 
 **Opened elsewhere.** A new window can open on a workspace you can't see. A notice then tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 go there · ✦ G bring here".
 
@@ -108,7 +106,7 @@ Pass options to `setup()` in `init.luau`. Every option is optional:
 ```lua
 require("./signpost/setup")({
     style = "solid",                 -- opaque cards instead of Liquid Glass
-    notices = { ownToggles = false }, -- notices only when an app rule moves a window
+    notices = { openedElsewhere = false }, -- no "Opened on …" notices
     keys = { bring = "B" },          -- Hyper+B brings the window here
     hide = { "switchWorkspace" },    -- leave rows off the cheat sheet
 })

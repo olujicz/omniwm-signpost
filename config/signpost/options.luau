@@ -28,7 +28,6 @@ export type Keys = { windowState: string?, cheatSheet: string?, bring: string? }
 export type Options = {
     notices: boolean,
     cheatSheet: boolean,
-    noticeOwnToggles: boolean,
     noticeOpenedElsewhere: boolean,
     sheetFollowsLayout: boolean,
     sheetFollowsMode: boolean,
@@ -55,12 +54,13 @@ local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true }
 -- notices = { … } and cheatSheet = { … }: their switches, each to its field in Options, in the
 -- order a problem lists them.
 local SWITCHES: { [string]: { { string } } } = {
-    notices = { { "ownToggles", "noticeOwnToggles" }, { "openedElsewhere", "noticeOpenedElsewhere" } },
+    notices = { { "openedElsewhere", "noticeOpenedElsewhere" } },
     cheatSheet = { { "runsActions", "sheetRunsActions" }, { "followsMode", "sheetFollowsMode" },
         { "followsLayout", "sheetFollowsLayout" }, { "workspaces", "showWorkspaces" }, { "floating", "showFloating" } },
 }
 -- Options earlier versions had, removed since: unknown now, but the log says what took their place.
 local REMOVED = {
+    ["notices.ownToggles"] = "gone in 0.5.0: no notice when a window floats or tiles; OmniWM can color floating windows' borders",
     componentsOnHover = "gone in 0.5.0: Signpost no longer shows island components",
     updateCheck = "gone in 0.5.0: to update, pull your checkout and run install.sh",
     tint = "gone in 0.5.0: Signpost follows System Settings › Appearance › Liquid Glass",
@@ -83,7 +83,7 @@ options.finite = finite
 
 function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
-    local out: Options = { notices = true, cheatSheet = true, noticeOwnToggles = true, sheetFollowsMode = true,
+    local out: Options = { notices = true, cheatSheet = true, sheetFollowsMode = true,
         noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
         columnMap = true, bringHere = true,
         noticePosition = "bottom" }
@@ -131,7 +131,8 @@ function options.normalize(raw: any): (Options, { string })
             if not field then
                 local names = {}
                 for _, pair in switches do table.insert(names, pair[1]) end
-                table.insert(problems, "unknown " .. name .. "." .. tostring(k) .. " (" .. table.concat(names, ", ") .. ")")
+                local note = (REMOVED :: any)[name .. "." .. tostring(k)] or table.concat(names, ", ")
+                table.insert(problems, "unknown " .. name .. "." .. tostring(k) .. " (" .. note .. ")")
             elseif type(v) ~= "boolean" then
                 table.insert(problems, name .. "." .. tostring(k) .. " must be a boolean, got " .. type(v))
             else

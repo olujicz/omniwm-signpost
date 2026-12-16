@@ -68,8 +68,8 @@ function core.make(wm: any): (options: any?) -> ()
         wm.dispatch("shell", "trigger", WIDGET, "show", json.encode(t))
     end
 
-    local function show(e: any, id: string?, own: boolean?)
-        local notice = notices.noticeFor(e, id, own)
+    local function show(e: any, id: string?)
+        local notice = notices.noticeFor(e, id)
         if notice then
             wm.dispatch("shell", "trigger", WIDGET, "show", notice)
         end
@@ -159,40 +159,11 @@ function core.make(wm: any): (options: any?) -> ()
         local bringKey = free["signpost.bring"]
         local bringBinding: string? = if opts.bringHere and bringKey then shown(bringKey.binding) else nil
 
-        -- The last override seen per window tells your own float/tile toggle (override set or
-        -- cleared) from a rule's change. After a reload nothing has been seen yet, so every event
-        -- notes the other windows' overrides as they stand (`known`): only the first window to
-        -- change after a reload can't be told apart.
-        local overrides: { [string]: string } = {}
-        local known: { [string]: boolean } = {}
-        local function learn(e: any)
-            for _, row in e.windows or {} do
-                if type(row.id) == "string" and not known[row.id] and row.id ~= e.id then
-                    known[row.id] = true
-                    overrides[row.id] = row.manualOverride
-                end
-            end
-            if e.id then known[e.id] = true end
+        if opts.bringHere then
+            wm.on("window.close", function(e: any)
+                if e.id and wm.store.get(ELSEWHERE_KEY) == e.id then wm.store.set(ELSEWHERE_KEY, nil) end
+            end)
         end
-        if opts.notices then
-            -- Your own toggle gets a notice without "you toggled it" (or none, with
-            -- noticeOwnToggles = false).
-            wm.on("window.update_state", function(e: any)
-                learn(e)
-                local now = notices.manualOverride(e, e.id)
-                local previous = overrides[e.id]
-                overrides[e.id] = now
-                local own = notices.ownToggle(previous, now)
-                if own and not opts.noticeOwnToggles then return end
-                show(e, e.id, own)
-            end, { reads = READS })
-        end
-        wm.on("window.close", function(e: any)
-            if not e.id then return end
-            overrides[e.id] = nil
-            known[e.id] = nil
-            if opts.bringHere and wm.store.get(ELSEWHERE_KEY) == e.id then wm.store.set(ELSEWHERE_KEY, nil) end
-        end)
 
         -- A new window on a workspace no display shows: say where it went, and remember it for
         -- the bring key. Quiet for the first seconds after loading, when OmniWM admits every

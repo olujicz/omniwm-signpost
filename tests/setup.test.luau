@@ -87,7 +87,7 @@ end
 
 local setup = fresh()
 setup({ settings = settings })
-check("both on: notice hook", has("on window.update_state"))
+check("both on: no notice when a window floats or tiles", not has("on window.update_state"))
 check("both on: Hyper+I", has("key Control+Option+Command+I"))
 check("both on: Hyper+/", has("key Control+Option+Command+/"))
 check("both on: timers (elsewhere start-up, switches, glass, publish)", #timers == 4, #timers)
@@ -98,11 +98,6 @@ check("both on: remembers chunk count", stored["signpost.sheetChunks"] == 1, sto
 
 check("both on: mode hook", has("on keybinds.submap"))
 
--- Float/tile notices: your own toggle too, without "you toggled it"; rules' changes as before.
-local function state(override: string?)
-    return { id = "w1", floating = override == "force-float", windows = { { id = "w1", floating = true, app = "Finder",
-        manualOverride = override } }, workspaces = {} }
-end
 local function shown(): { string }
     local out = {}
     for _, c in calls do
@@ -110,15 +105,6 @@ local function shown(): { string }
     end
     return out
 end
-local update = handlers["window.update_state"]
-update(state("force-float"))
-check("own toggle: notice", #shown() == 1)
-check("own toggle: no 'you toggled it'", #shown() == 1 and string.find(shown()[1], "toggled", 1, true) == nil, shown()[1])
-update(state(nil))
-check("own toggle back: notice", #shown() == 2)
-update(state(nil))
-check("rule change: notice with its reason", #shown() == 3 and string.find(shown()[3], "OmniWM's guess", 1, true) ~= nil, shown()[3])
-
 -- Opened elsewhere: only after the start-up window (OmniWM admits every window at launch).
 local function opened(visible: boolean): any
     return { id = "n1", workspaceName = "3", workspaceId = "ws3",
@@ -282,16 +268,6 @@ runTimers()
 check("positions: notice var", has("shell set signpost.position.notice topTrailing 0 0"))
 check("positions: map var, nudge in whole points", has("shell set signpost.position.columnMap bottomLeading 4 -20"))
 
--- notices = { ownToggles = false }: your toggles stay quiet, rules' changes still show.
-reset()
-fresh()({ settings = settings, notices = { ownToggles = false } })
-update = handlers["window.update_state"]
-update(state("force-float"))
-update(state(nil))
-check("own toggles off: no notice", #shown() == 0)
-update(state(nil))
-check("own toggles off: rule change still shows", #shown() == 1)
-
 -- Second call: refused, nothing registered twice.
 local before = #calls
 setup({ settings = settings })
@@ -301,7 +277,6 @@ check("second call: registers nothing", #calls == before + 1, #calls - before)
 -- Notices off: no hook, no Hyper+I, no palette looks; the sheet still works.
 reset()
 fresh()({ settings = settings, notices = false })
-check("notices off: no hook", not has("on window.update_state"))
 check("notices off: no Hyper+I", not has("key Control+Option+Command+I"))
 check("notices off: no looks", not has("command Signpost Look"))
 check("notices off: Hyper+/ still bound", has("key Control+Option+Command+/"))
@@ -466,16 +441,6 @@ keyed["Control+Option+Command+G"](noWorkspace)
 keyed["Control+Option+Command+G"](here)
 check("bring after no workspace: still brings", has("window summon-right n1"))
 
--- After a reload, the other windows' overrides are learnt from the first event, so un-toggling
--- one of them is still your own toggle (quiet with notices = { ownToggles = false }).
-reset()
-fresh()({ settings = settings, notices = { ownToggles = false } })
-local upd = handlers["window.update_state"]
-upd({ id = "w2", windows = { { id = "w1", manualOverride = "force-float" }, { id = "w2", app = "Notes" } }, workspaces = {} })
-local afterFirst = #shown()
-upd({ id = "w1", windows = { { id = "w1", app = "Finder" }, { id = "w2", app = "Notes" } }, workspaces = {} })
-check("reload: un-toggle known as your own", #shown() == afterFirst, #shown())
-
 -- The bring key's window survives a reload (omniwm.store).
 reset()
 fresh()({ settings = settings })
@@ -546,8 +511,7 @@ launches[1].fn({ status = "exited", code = 0, stdout = "com.example.application7
 check("many apps: found kept, others dropped", onSheet("com.example.application7")
     and not onSheet("com.example.application8"), published())
 
--- window.open fires for every window: it reads only what the opened-elsewhere notice needs;
--- window.update_state keeps the full set (the notice describes columns, rules, displays).
+-- window.open fires for every window: it reads only what the opened-elsewhere notice needs.
 local eventReads: { [string]: { string } } = {}
 local plainOn = fake.on
 fake.on = function(event: string, fn, options)
@@ -560,7 +524,6 @@ local openReads = table.concat(eventReads["window.open"] or {}, ",")
 -- A workspace row has `visible` and `displayName` only with "details" (without it every new
 -- window looked out of sight); the display you're on needs the monitors.
 check("open reads: rows, monitors and their details", openReads == "windows,workspaces,monitors,details", openReads)
-check("update_state reads: the full set", #(eventReads["window.update_state"] or {}) == 7)
 fake.on = plainOn
 
 -- Each key reads only what its action needs.

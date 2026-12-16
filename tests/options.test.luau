@@ -103,14 +103,17 @@ check("settings: must be a table", o.settings == nil and #problems == 1)
 o, problems = options.normalize({ fooBar = 1 })
 check("unknown option reported", #problems == 1 and string.find(problems[1], "fooBar", 1, true) ~= nil, problems[1])
 
-o, problems = options.normalize({ cheatSheet = { followsMode = false }, notices = { ownToggles = false } })
-check("switches off", o.sheetFollowsMode == false and o.noticeOwnToggles == false and o.notices == true and #problems == 0,
+o, problems = options.normalize({ cheatSheet = { followsMode = false }, notices = { openedElsewhere = false } })
+check("switches off", o.sheetFollowsMode == false and o.noticeOpenedElsewhere == false and o.notices == true and #problems == 0,
     problems[1])
 o, problems = options.normalize(nil)
-check("switches default on", o.sheetFollowsMode == true and o.noticeOwnToggles == true)
-o, problems = options.normalize({ notices = { ownToggles = "yes", sound = true } })
-check("notices table: bad and unknown switches dropped", o.notices == true and o.noticeOwnToggles == true and #problems == 2,
+check("switches default on", o.sheetFollowsMode == true and o.noticeOpenedElsewhere == true)
+o, problems = options.normalize({ notices = { openedElsewhere = "yes", sound = true } })
+check("notices table: bad and unknown switches dropped", o.notices == true and o.noticeOpenedElsewhere == true and #problems == 2,
     table.concat(problems, " | "))
+o, problems = options.normalize({ notices = { ownToggles = false } })
+check("notices.ownToggles: gone, and the log says so", o.notices == true and #problems == 1
+    and string.find(problems[1], "gone in 0.5.0", 1, true) ~= nil, problems[1])
 o, problems = options.normalize({ notices = "on" })
 check("notices: boolean or table", o.notices == true and #problems == 1
     and string.find(problems[1], "boolean or a table", 1, true) ~= nil, problems[1])

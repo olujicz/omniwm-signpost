@@ -4,6 +4,7 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 
 ## Unreleased
 
+- The notice for a window that switches between tiled and floating is gone, and so is the `notices.ownToggles` option (the log says so if you still set it). OmniWM can give floating windows their own border color instead: `borders.floatingColor` in `settings.luau`. Hyper+I still shows the focused window's state and why.
 - The HUD look is gone, with "Signpost Look: HUD" and `positions.hud`. If you had picked it, notices take your style's default look. A script that sends `--look hud` (or `"look": "hud"`) gets an error and no notice: use `glass` or `banner`.
 - Island components are gone: Signpost no longer shows the strip around the notch or turns components' alerts into notices. The `componentsOnHover` option is now unknown, and the log says so. Components listed under `island.components` in `shell.luau` no longer show while Signpost is the island root.
 - The alert card is gone, with the `alert` trigger and `alert off`: Signpost no longer draws a large card in the middle of the display. Mullion now shows its own meeting card, so nothing sends Signpost an alert anymore. Escape on the cheat sheet just clears the search or closes it.

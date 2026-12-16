@@ -1,5 +1,6 @@
 --!strict
--- Float/tile notices for the Signpost island widget (shell/widgets/signpost).
+-- Window notices for the Signpost island widget (shell/widgets/signpost): the focused window's
+-- state (Hyper+I) and windows that opened out of sight.
 -- Pure helpers used by setup.luau; tested by tests/notice.test.luau.
 
 local json = require("./json")
@@ -22,15 +23,14 @@ function notices.currentDisplay(e: any): string?
     return nil
 end
 
--- Why a window is in its current mode, plus the workspace it is on. `own`: the change was your
--- own toggle, so "you toggled it" is left out (you know); just where the window is.
-function notices.describe(e: any, w: any, own: boolean?): string
+-- Why a window is in its current mode, plus the workspace it is on.
+function notices.describe(e: any, w: any): string
     local parts: { string } = {}
     if w.floating then
         if w.scratchpad then
             table.insert(parts, "scratchpad " .. tostring(w.scratchpadSlot or ""))
         elseif w.manualOverride == "force-float" then
-            if not own then table.insert(parts, "you toggled it") end
+            table.insert(parts, "you toggled it")
         else
             local all, some = cheatsheet.floatRules(e.rules)
             table.insert(parts, if all[w.bundleId] then "app rule"
@@ -53,18 +53,6 @@ function notices.describe(e: any, w: any, own: boolean?): string
         end
     end
     return table.concat(parts, " · ")
-end
-
--- The manual float/tile override on window `id` ("force-float", "force-tile"), if any.
-function notices.manualOverride(e: any, id: string?): string?
-    local w = bring.row(e, id)
-    return if w then w.manualOverride else nil
-end
-
--- Whether a float/tile change is your own toggle (Hyper+F, palette, CLI): toggling sets a manual
--- override, toggling again clears it. `previous` is the override seen before this change.
-function notices.ownToggle(previous: string?, now: string?): boolean
-    return now ~= nil or previous ~= nil
 end
 
 -- "Hyper+3" -> "✦ 3", as the sheet writes Hyper.
@@ -131,15 +119,15 @@ function notices.reopened(ctx: any, opened: any): any?
         windows = ctx.windows, workspaces = ctx.workspaces, monitors = ctx.monitors }
 end
 
--- The notice for window `id`, or nil when the event has no such window. `own`: see describe.
-function notices.noticeFor(e: any, id: string?, own: boolean?): string?
+-- The notice for window `id`, or nil when the context has no such window.
+function notices.noticeFor(e: any, id: string?): string?
     if not id or not e.windows then return nil end
     local w = bring.row(e, id)
     if not w then return nil end
     local notice: { [string]: string | number } = {
         title = if w.floating then "Floating" else "Tiled",
         text = w.app or w.bundleId or "Window",
-        detail = notices.describe(e, w, own),
+        detail = notices.describe(e, w),
         symbol = if w.floating then "macwindow.on.rectangle" else "rectangle.split.3x1",
         accent = if w.floating then "amber" else "blue",
     }

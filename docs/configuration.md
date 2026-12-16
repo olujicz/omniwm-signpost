@@ -11,7 +11,7 @@ Pass a table to change something:
 ```lua
 require("./signpost/setup")({
     style = "solid",
-    notices = { ownToggles = false },
+    notices = { openedElsewhere = false },
     positions = { notice = "topRight" },
     hide = { "switchWorkspace" },
 })
@@ -25,19 +25,20 @@ If an option has the wrong type, Signpost logs a message and uses the default, s
 
 | Option | Default | What it does |
 |---|---|---|
-| `notices` | `true` | Window notices and Hyper+I. With `false`, Signpost still answers its own keys: Hyper+G says "Nothing to bring" when there is nothing. A table turns notices on and picks which ones show (below). |
+| `notices` | `true` | Hyper+I and the "Opened on …" notice. With `false`, Signpost still answers its own keys: Hyper+G says "Nothing to bring" when there is nothing. A table turns notices on and takes the switch below. |
 | `bringHere` | `true` | Hyper+G and "Signpost: Bring Window Here", which bring the last window that opened elsewhere. |
 
-`notices = { … }` takes these switches, both `true` unless you say otherwise:
+`notices = { … }` takes one switch, `true` unless you say otherwise:
 
 | Switch | What it does |
 |---|---|
-| `ownToggles` | A notice after your own float or tile toggle. `false` keeps only the ones an app rule caused. |
 | `openedElsewhere` | The "Opened on …" notice for a window that opens on a workspace you can't see. |
 
 ```lua
-notices = { ownToggles = false },
+notices = { openedElsewhere = false },
 ```
+
+Signpost shows no notice when a window switches between tiled and floating. To tell floating windows apart, set `borders.floatingColor` in OmniWM's `settings.luau`.
 
 ## Look
 
