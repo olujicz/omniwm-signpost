@@ -31,8 +31,6 @@ check("bad glass tint var: default", colors.pick({ ["signpost.glassTint"] = "lot
 check("Return row text reads on the accent", colors.themed.onAccent == "accentForeground")
 
 -- Styles: glass by default, solid keeps the earlier look.
-check("opaque", colors.opaque("#16171bf0") == "#16171bff" and colors.opaque("surface/0.95") == "surface"
-    and colors.opaque("surface") == "surface")
 check("default style: glass", colors.pick(nil).style.name == "glass")
 check("unknown style: glass", colors.pick(nil, "neon") == colors.themed)
 local solid = colors.pick(nil, "solid")

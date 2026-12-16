@@ -1,5 +1,5 @@
 --!strict
--- Where the display's pieces sit: the notice and the HUD (when they aren't on a window), the
+-- Where the display's pieces sit: the notice (when it isn't on a window) and the
 -- column map. setup{ positions = … } sends one shell var per piece,
 --   signpost.position.<piece> = "<align> <x> <y>"   e.g. "topTrailing 0 0"
 -- with an OmniShell align and a nudge in points (x right, y down); unset, the piece keeps its
@@ -10,11 +10,7 @@ local placement = {}
 
 -- The pieces that take a position. The config half (options.luau) keeps its own copy;
 -- tests/placement.test.luau checks they match.
-placement.PIECES = { "notice", "hud", "columnMap" }
-
--- The HUD's default spot, as on older macOS: low in the middle of the display, this far above
--- the Dock (or the bottom edge).
-placement.HUD_LIFT = 120
+placement.PIECES = { "notice", "columnMap" }
 
 -- Gap between a piece and the side of the display, at the left or right: as macOS insets its
 -- own notifications.

@@ -31,9 +31,9 @@ o, problems = options.normalize({ labels = { a = "b", c = 1 } })
 check("labels: bad entry dropped", o.labels ~= nil and o.labels.a == "b" and o.labels.c == nil and #problems == 1)
 
 for _, bad in { math.huge, -math.huge, 0 / 0 } do
-    o, problems = options.normalize({ positions = { notice = { at = "top", x = bad, y = 0 }, hud = { at = "top", x = 0, y = bad } } })
+    o, problems = options.normalize({ positions = { notice = { at = "top", x = bad, y = 0 }, columnMap = { at = "top", x = 0, y = bad } } })
     check("positions: non-finite nudge dropped (" .. tostring(bad) .. ")",
-        o.positions ~= nil and o.positions.notice == nil and o.positions.hud == nil and #problems == 2, #problems)
+        o.positions ~= nil and o.positions.notice == nil and o.positions.columnMap == nil and #problems == 2, #problems)
 end
 check("finite", options.finite(1.5) and not options.finite(math.huge) and not options.finite(0 / 0) and not options.finite("1"))
 
@@ -54,11 +54,9 @@ check("followAppearance: removed, light and dark named", #problems == 1
         ~= nil, problems[1])
 
 -- positions: a spot name or { at, x, y }; plain names map to OmniShell aligns.
-o, problems = options.normalize({ positions = { notice = "topRight", columnMap = { at = "middle", x = 3, y = -8 },
-    hud = "bottomLeading" } })
+o, problems = options.normalize({ positions = { notice = "topRight", columnMap = { at = "middle", x = 3, y = -8 } } })
 check("positions: spots", o.positions ~= nil and o.positions.notice.at == "topTrailing" and o.positions.notice.x == 0
-    and o.positions.columnMap.at == "center" and o.positions.columnMap.y == -8
-    and o.positions.hud.at == "bottomLeading" and #problems == 0, problems[1])
+    and o.positions.columnMap.at == "center" and o.positions.columnMap.y == -8 and #problems == 0, problems[1])
 o, problems = options.normalize({ positions = { sheet = "top", notice = "upperLeft", columnMap = { at = "top", x = "1" } } })
 check("positions: unknown piece, spot and nudge dropped", o.positions ~= nil and next(o.positions) == nil and #problems == 3,
     problems[1])

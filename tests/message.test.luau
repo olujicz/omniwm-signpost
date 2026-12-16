@@ -49,8 +49,8 @@ check("seconds high clamp", n and n.seconds == 30)
 n, err = parse({ title = "a", seconds = "abc" })
 check("seconds not a number", n == nil and err ~= nil)
 
-n = parse({ title = "a", look = "hud" })
-check("look hud", n and n.look == "hud")
+n = parse({ title = "a", look = "banner" })
+check("look banner", n and n.look == "banner")
 n, err = parse({ title = "a", look = "neon" })
 check("look unknown", n == nil and err == "unknown look: neon")
 

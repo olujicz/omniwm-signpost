@@ -52,8 +52,8 @@ while [ $# -gt 0 ]; do
     case "$key" in
         look)
             case "$value" in
-                glass|banner|hud) ;;
-                *) echo "signpost-notice: unknown look: $value (glass, banner, hud)" >&2; exit 2 ;;
+                glass|banner) ;;
+                *) echo "signpost-notice: unknown look: $value (glass, banner)" >&2; exit 2 ;;
             esac
             set_field look "$(jstr "$value")" ;;
         accent)

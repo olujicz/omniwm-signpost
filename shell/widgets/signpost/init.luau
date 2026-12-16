@@ -7,7 +7,7 @@
 -- Driven by triggers (any tool, init.luau or the signpost-notice command):
 --   omniwmctl shell trigger signpost show '<json>'   fields: title (required), text, detail, bundle,
 --                                               symbol, accent, look, seconds, display
---   omniwmctl shell trigger signpost look <glass|banner|hud>   default look, kept across restarts
+--   omniwmctl shell trigger signpost look <glass|banner>   default look, kept across restarts
 --   omniwmctl shell trigger signpost style <glass|solid>   kept across restarts
 --   omniwmctl shell trigger signpost hide
 --   omniwmctl shell trigger signpost sheet <toggle|open|close>   the cheat sheet (Hyper+/, bound by setup.luau);

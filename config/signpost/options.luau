@@ -11,7 +11,7 @@ options.STYLES = { "glass", "solid" }
 
 -- The pieces setup{ positions = … } can move. The widget (placement.luau) keeps its own copy;
 -- tests/placement.test.luau checks they match.
-options.PIECES = { "notice", "hud", "columnMap" }
+options.PIECES = { "notice", "columnMap" }
 
 -- Spot names for positions, to OmniShell aligns. Plain names first; OmniShell's own work too.
 options.SPOTS = {

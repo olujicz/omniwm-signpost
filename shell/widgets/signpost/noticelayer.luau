@@ -168,13 +168,9 @@ return function(deps)
         else
             props.onClick = function(next) layer.hide(next) end
         end
-        -- The HUD has its own spot, low in the middle as on older macOS; the other looks the top.
-        local hud = look == "hud"
-        local pos = placement.read(ctx.data.vars, if hud then "hud" else "notice", if hud then "bottom" else "top")
+        local pos = placement.read(ctx.data.vars, "notice", "top")
         local gap = height - message.usableBottom(island.usableRect, height)
-        -- Only straight below the middle is the HUD lifted; in the bottom corners it sits low.
-        local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar),
-            gap + (if hud and pos.align == "bottom" then placement.HUD_LIFT else 18))
+        local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar), gap + 18)
         props.align, props.dx, props.dy = pos.align, dx, dy
         if placement.flips(pos, "top") then message.mirrorMotion(props) end
         -- The card and its close button in one piece: the pointer on it keeps the notice up.

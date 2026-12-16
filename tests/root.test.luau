@@ -166,17 +166,6 @@ root.trigger(pc, { name = "show", value = '{"title":"Corner"}' })
 local corner = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
 check("positions: notice at the bottom right", corner ~= nil and corner.align == "bottomTrailing" and corner.dx == -16
     and corner.dy == -(1080 - (24 + 990) + 18) and corner.appear.dy > 0, corner and corner.dy)
--- The HUD: low in the middle by default, as on older macOS; it has its own position.
-root.trigger(pc, { name = "show", value = '{"title":"Volume","look":"hud"}' })
-local hudNode = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
-check("hud: low in the middle", hudNode ~= nil and hudNode.align == "bottom" and hudNode.dx == 0
-    and hudNode.dy == -(1080 - (24 + 990) + 120), hudNode and hudNode.dy)
-pc.data.vars["signpost.position.hud"] = "center 0 0"
-hudNode = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
-check("hud: own position", hudNode ~= nil and hudNode.align == "center" and hudNode.dy == 0)
-pc.data.vars["signpost.position.hud"] = "bottomLeading 0 0"
-hudNode = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
-check("hud: low in a bottom corner, not lifted", hudNode ~= nil and hudNode.dy == -(1080 - (24 + 990) + 18), hudNode and hudNode.dy)
 -- A notice at the top sits under the menu bar.
 fresh()
 c = context("1")
@@ -219,8 +208,8 @@ check("map: no timer, not shown", key(root.render(c), "columnMap") == nil)
 -- Look and style triggers: saved, and read from the store only once.
 fresh()
 c = context("1")
-root.trigger(c, { name = "look", value = "hud" })
-check("look: saved", omniwm.stored.look == "hud" and c.state.look == "hud")
+root.trigger(c, { name = "look", value = "banner" })
+check("look: saved", omniwm.stored.look == "banner" and c.state.look == "banner")
 root.trigger(c, { name = "look", value = "nope" })
 check("look: unknown logged", #omniwm.logs == 1)
 omniwm.logs = {}
@@ -425,23 +414,12 @@ check("solid banner: subtitle capped to 1 line", bannerSub ~= nil and bannerSub.
 local bannerTitleRow = lines and lines[1]
 check("solid banner: light-mode symbol uses darkened ink", bannerTitleRow ~= nil and bannerTitleRow[1].color == bannerTitleRow[2].color
     and string.sub(bannerTitleRow[1].color, 1, 1) == "#", bannerTitleRow and bannerTitleRow[1].color)
--- The solid style has only the banner and the HUD: a glass notice is drawn as its banner.
+-- The solid style has only the banner: a glass notice is drawn as its banner.
 root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"glass"}' })
 tree = key(root.render(c), "notice")
-check("solid glass: drawn as the banner", key(tree, "bar") ~= nil and key(tree, "lines") ~= nil)
--- The solid HUD: an opaque card with an accent bar along the top, no glass body.
-root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"hud","accent":"green"}' })
-tree = key(root.render(c), "notice")
-local bar = key(tree, "bar")
-check("solid hud: opaque, accent bar on top", bar ~= nil and bar.align == "top" and bar.w > bar.h
+check("solid glass: drawn as the banner, no glass body", key(tree, "bar") ~= nil and key(tree, "lines") ~= nil
     and fake.find(tree, function(n) return n.kind == "glass" end) == nil)
-check("solid hud: light-mode symbol uses darkened ink", key(tree, "mark").color == key(tree, "label").color
-    and string.sub(key(tree, "mark").color, 1, 1) == "#", key(tree, "mark").color)
-check("solid hud: text allows 2 lines when there is no detail", key(tree, "text").lines == 2, key(tree, "text").lines)
-root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","detail":"extra","look":"hud","accent":"green"}' })
-tree = key(root.render(c), "notice")
-check("solid hud: text and detail capped to 1 line when both show", key(tree, "text").lines == 1 and key(tree, "detail").lines == 1)
--- Glass banner hugs its measured text without extra trailing slack; glass HUD keeps accent symbol.
+-- Glass banner hugs its measured text without extra trailing slack.
 root.trigger(c, { name = "style", value = "glass" })
 c.format = { measure = function(_text: string, _) return 200, 14 end }
 root.trigger(c, { name = "show", value = '{"title":"Opened","text":"Messages","look":"banner"}' })
@@ -450,10 +428,6 @@ local glassBannerNode = fake.find(tree, function(n) return n.w ~= nil and n.h ==
 check("glass banner: no stray +20 trailing slack", glassBannerNode ~= nil and glassBannerNode.w == 274,
     glassBannerNode and glassBannerNode.w)
 c.format = nil
-root.trigger(c, { name = "show", value = '{"title":"T","text":"in glass","look":"hud","accent":"green"}' })
-tree = key(root.render(c), "notice")
-check("glass hud: unbadged symbol keeps accent role", key(tree, "mark").color == "green", key(tree, "mark").color)
-check("glass hud: text allows 2 lines when there is no detail", key(tree, "text").lines == 2, key(tree, "text").lines)
 root.trigger(c, { name = "style", value = "solid" })
 root.trigger(c, { name = "style", value = "glass" })
 root.trigger(c, { name = "show", value = '{"title":"Glass","text":"second line","look":"glass"}' })
@@ -462,26 +436,20 @@ local label, second = key(tree, "label"), key(tree, "second")
 check("glass look: second line in the text color", label ~= nil and second ~= nil and second.color == label.color
     and second.size == 12, second and second.color)
 
--- A saved look that is gone (pill, before 0.5.0): notices take the default look.
+-- A saved look that is gone (the HUD, before 0.5.0): notices take the default look.
 fresh()
-omniwm.stored.look = "pill"
+omniwm.stored.look = "hud"
 c = context("1")
-root.trigger(c, { name = "show", value = '{"title":"Pill"}' })
+root.trigger(c, { name = "show", value = '{"title":"Hud"}' })
 check("unknown saved look: default look", c.state.notice ~= nil and key(root.render(c), "glass") ~= nil)
-root.trigger(c, { name = "look", value = "pill" })
-check("unknown look trigger: logged", omniwm.logs[#omniwm.logs] == "signpost: unknown look: pill", omniwm.logs[#omniwm.logs])
-for _, look in { "glass", "banner", "hud" } do
+root.trigger(c, { name = "look", value = "hud" })
+check("unknown look trigger: logged", omniwm.logs[#omniwm.logs] == "signpost: unknown look: hud", omniwm.logs[#omniwm.logs])
+for _, look in { "glass", "banner" } do
     root.trigger(c, { name = "show", value = '{"title":"T","look":"' .. look .. '","symbol":"bolt","bundle":"com.example.gone"}' })
     local shown = key(key(root.render(c), "notice"), "icon")
     check(look .. ": the symbol when the app has no icon", shown ~= nil and shown.placeholder == "bolt"
         and shown.color == nil, shown and shown.placeholder)
 end
--- The glass HUD: plain title like the other glass looks, the accent on the mark.
-root.trigger(c, { name = "show", value = '{"title":"Hud","look":"hud","accent":"green","symbol":"bolt"}' })
-tree = key(root.render(c), "notice")
-check("glass hud: plain title, accent mark, on glass", (key(tree, "label") or {}).color == "foreground"
-    and (key(tree, "mark") or {}).color == "green" and fake.find(tree, function(n) return n.kind == "glass" end) ~= nil)
-
 -- Light mode: accent text on the card is darker than the system color, and an amber badge's
 -- symbol is dark, so both read.
 local colorsModule = require("../shell/widgets/signpost/colors")

@@ -1,5 +1,5 @@
 --!nonstrict
--- The notice looks (glass, banner, hud). Each builds from `t`, the tree being built:
+-- The notice looks (glass, banner). Each builds from `t`, the tree being built:
 --   t = { ui = the constructors to build with: plain `ui`, or looks.decorative(ui) for a notice
 --         on a window, so it never takes the clicks meant for the window under it;
 --         raw = plain `ui` (native glass bodies are never decorative); C = the colors (colors.luau) }
@@ -44,19 +44,6 @@ local function iconMark(t, m, w: number, iconSize: number, badge: number, symbol
             U.symbol{ name = m.symbol, size = symbolSize, weight = "bold", color = m.onAccent or C.onAccent } } }
 end
 
-local function muted(t, text: string, size: number, maxWidth: number)
-    local U, C = t.ui, t.C
-    if text == "" then return nil end
-    return U.text{ key = "detail", text = text, size = size, color = C.muted, lines = 1, maxWidth = maxWidth }
-end
-
-local function body(t, text: string, size: number, maxWidth: number, lines: number)
-    local U, C = t.ui, t.C
-    if text == "" then return nil end
-    return U.text{ key = "text", text = text, size = size, weight = "regular", color = C.text, lines = lines,
-        maxWidth = maxWidth }
-end
-
 -- Append the non-nil items of `items` to `t` (nil holes would end the child list).
 local function push(t, ...)
     for i = 1, select("#", ...) do
@@ -71,7 +58,7 @@ local PLACING = { "key", "align", "dx", "dy", "appear", "exit", "onClick", "curs
 
 -- A notice look on native Liquid Glass (liquid.luau): `build` and `props` make the content of a
 -- w × h piece; noticeLayer adds the placing props, which go on the outer stack.
-local function onLiquid(t, build, props, w: number, h: number, radius: number, align: string?)
+local function onLiquid(t, build, props, w: number, h: number, radius: number)
     local U = t.ui
     -- Taken now: U is the decorative set only while the look is built.
     local k = { box = U.box, stack = U.stack, glass = t.raw.glass, shape = t.raw.shape }
@@ -81,7 +68,6 @@ local function onLiquid(t, build, props, w: number, h: number, radius: number, a
             outer[name] = p[name]
             p[name] = nil
         end
-        p.align = align
         return liquid(outer, w, h, radius, colors.liquidLook(t.C, t.C.glass, t.C.style.liquidBlur), build, p, k)
     end, props
 end
@@ -125,7 +111,7 @@ local function glassLines(m): (string, string)
 end
 
 -- Liquid Glass capsule, like macOS's own heads-up notices: plain text, accent only on the symbol.
--- With an app, the symbol sits as a badge on its icon, as on the HUD.
+-- With an app, the symbol sits as a badge on its icon.
 -- The glass notice's parts: (width, text width, chrome, second line, third line).
 local function glassSize(m): (number, number, number, string, string)
     local chrome = 2 * NOTICE_PAD + NOTICE_MARK_W + 12
@@ -240,58 +226,13 @@ function LOOKS.banner(t, m)
     }, icon(t, m, 38), U.column(lines))
 end
 
--- The HUD's mark: the app's icon with the symbol as a badge, else the symbol, large.
--- `ink`: darker symbol color on a light solid card (nil on glass).
-local function hudMark(t, m, ink: string?)
-    return if m.bundle then iconMark(t, m, 52, 46, 22, 11)
-        else t.ui.symbol{ key = "mark", name = m.symbol, size = 40, weight = "semibold", color = ink or m.accent }
-end
-
--- The solid style's HUD: an opaque card like its banner (on a card this big any see-through lets
--- text behind it be read), with the accent as a short bar along the top (the banner has it down
--- its side) and the title in the accent.
-local function solidHud(t, m)
-    local U, C = t.ui, t.C
-    return U.stack, {
-        key = "hud", w = 200, h = 150, radius = 16, align = "center",
-        fill = colors.opaque(C.banner), border = C.bannerBorder, borderWidth = 1,
-        shadow = C.shadowStrong, shadowRadius = 22, shadowOffset = { x = 0, y = 8 },
-        appear = { opacity = 0, scale = 0.92, animate = SOFT },
-        exit = { opacity = 0, scale = 0.96, animate = 0.18 },
-        U.box{ key = "bar", w = 36, h = 4, radius = 2, fill = m.accent, align = "top", dy = 12 },
-        U.column(push({
-            key = "body", gap = 5, align = "center",
-            hudMark(t, m, m.ink),
-            U.text{ key = "label", text = m.title, size = 15, weight = "bold", color = m.ink or m.accent, lines = 1, maxWidth = 176 },
-        }, body(t, m.text, 13, 176, if m.detail == "" then 2 else 1), muted(t, m.detail, 11, 176))),
-    }
-end
-
--- Big square HUD, like the macOS volume overlay, on native Liquid Glass (its size is fixed). As on
--- the other glass looks the text is plain; the accent is on the mark.
-function LOOKS.hud(t, m)
-    local U, C, MOTION = t.ui, t.C, t.C.style.motion
-    if C.style.name == "solid" then return solidHud(t, m) end
-    -- A stack around the column, so the content sits in the middle of the square, not at its top.
-    return onLiquid(t, U.stack, {
-        key = "hud",
-        appear = { opacity = 0, scale = 0.8, animate = MOTION },
-        exit = { opacity = 0, scale = 0.9, animate = 0.18 },
-        U.column(push({
-            key = "body", gap = 6, align = "center",
-            hudMark(t, m),
-            U.text{ key = "label", text = m.title, size = 16, weight = "semibold", color = C.text, lines = 1, maxWidth = 166 },
-        }, body(t, m.text, 12, 166, if m.detail == "" then 2 else 1), muted(t, m.detail, 11, 166))),
-    }, 200, 150, 28, "center")
-end
-
 -- Card heights of the looks, to check a window notice fits inside the window, and how wide
 -- they can get at the most (looks.width gives a notice's own width).
-looks.HEIGHT = { glass = NOTICE_H, banner = 64, hud = 150 }
-looks.MAX_WIDTH = { glass = NOTICE_MAX, banner = BANNER_MAX, hud = 200 }
+looks.HEIGHT = { glass = NOTICE_H, banner = 64 }
+looks.MAX_WIDTH = { glass = NOTICE_MAX, banner = BANNER_MAX }
 
--- The look notice `look` is drawn with in style `C`: the solid style has only the banner and
--- the HUD, so it draws the glass look as its banner.
+-- The look notice `look` is drawn with in style `C`: the solid style has only the
+-- banner, so it draws the glass look as that.
 local function resolve(look: string, C): string
     if C.style.name == "solid" and look == "glass" then return "banner" end
     return look

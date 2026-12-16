@@ -42,7 +42,6 @@ The cheat sheet adapts to what you are doing:
 | | Glass | Solid |
 |---|---|---|
 | Banner | <img src="docs/images/dark-glass-banner.png" alt="Glass banner: Opened on Chat, Messages, 3 go there, G bring here" width="337"> | <img src="docs/images/dark-solid-banner.png" alt="Solid banner with a blue accent bar and title" width="328"> |
-| HUD | <img src="docs/images/dark-glass-hud.png" alt="Glass HUD: Tiled, Hyper+F to float" width="248"> | <img src="docs/images/dark-solid-hud.png" alt="Solid HUD with a green bar along the top" width="248"> |
 | Light mode | <img src="docs/images/light-glass-banner.png" alt="Glass banner in light mode" width="351"> | <img src="docs/images/light-solid-banner.png" alt="Solid banner in light mode" width="366"> |
 
 Every feature can be turned off. See [Configuration](docs/configuration.md).

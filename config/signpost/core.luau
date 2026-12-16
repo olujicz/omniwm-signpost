@@ -26,7 +26,7 @@ core.KEY_READS = {
 }
 -- The notice looks, one palette command each. The widget (message.luau) keeps its own copy;
 -- tests/message.test.luau checks they match.
-core.LOOKS = { "glass", "banner", "hud" }
+core.LOOKS = { "glass", "banner" }
 
 -- A position as the widget reads it (placement.luau): "<align> <x> <y>", the nudge in whole
 -- points (an integer prints without a decimal point the locale could turn into a comma).

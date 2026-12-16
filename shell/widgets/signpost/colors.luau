@@ -98,12 +98,6 @@ function colors.alpha(color: string, alpha: string): string
     return color .. "/" .. tostring((tonumber(alpha, 16) or 255) / 255)
 end
 
--- `color` with no transparency: "#rrggbbaa" at ff, a theme color ("surface/0.95") without its opacity.
-function colors.opaque(color: string): string
-    if string.sub(color, 1, 1) == "#" then return string.sub(color, 1, 7) .. "ff" end
-    return (string.gsub(color, "/[0-9.]+$", ""))
-end
-
 -- `color` at opacity `o` (0–1).
 local function over(color: string, o: number): string
     o = math.clamp(o, 0, 1)
@@ -143,9 +137,8 @@ local GLASS_THEMED = {
 }
 
 -- Solid style ---------------------------------------------------------------------------
--- The banner, the HUD and the column map are opaque: they
--- have no blur behind them, so any see-through lets the window's own text and buttons show
--- between theirs. The sheet keeps a little see-through over its frosted material.
+-- The banner and the column map are opaque: they have no blur behind them, so any see-through
+-- lets the window's own text and buttons show between theirs. The sheet keeps a little see-through over its frosted material.
 
 local SOLID_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "#ffffff",

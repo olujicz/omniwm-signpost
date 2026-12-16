@@ -43,17 +43,17 @@ notices = { ownToggles = false },
 
 | Option | Default | What it does |
 |---|---|---|
-| `style` | `"glass"` | `"glass"` puts notices, the sheet and the chips on Liquid Glass. `"solid"` puts them on opaque cards: notices show as a banner with an accent bar, or as a solid HUD. |
+| `style` | `"glass"` | `"glass"` puts notices, the sheet and the chips on Liquid Glass. `"solid"` puts them on opaque cards: notices show as a banner with an accent bar. |
 
 Signpost uses your shell theme's colors and follows macOS light and dark mode. How much of the theme's color covers the glass follows System Settings › Appearance › Liquid Glass (Clear to Tinted) and changes with it.
 
 The palette switches the style too, with "Signpost Style: Glass" and "Signpost Style: Solid". Signpost keeps that choice across restarts, but a `style` option in `init.luau` wins when the config reloads.
 
-"Signpost Look: Glass", "Banner" and "HUD" in the palette set the default look. Every notice takes it unless it names its own, Signpost's window notices included. Each command shows the focused window's notice in the new look, so you can compare them. Signpost keeps the choice across restarts. In the solid style, `glass` shows as the banner.
+"Signpost Look: Glass" and "Signpost Look: Banner" in the palette set the default look. Every notice takes it unless it names its own, Signpost's window notices included. Each command shows the focused window's notice in the new look, so you can compare them. Signpost keeps the choice across restarts. In the solid style, `glass` shows as the banner.
 
 ## Positions
 
-A notice about a window sits at the bottom of that window. Other notices sit at the top of the display, under the menu bar. The HUD sits low in the middle, as on older macOS, and the column map sits at the bottom, above the Dock.
+A notice about a window sits at the bottom of that window. Other notices sit at the top of the display, under the menu bar. The column map sits at the bottom, above the Dock.
 
 Move any of them with `positions`. Give a spot name, or a table with the spot and a nudge in points (`x` to the right, `y` down):
 
@@ -61,12 +61,11 @@ Move any of them with `positions`. Give a spot name, or a table with the spot an
 positions = {
     window = "top",
     notice = "topRight",
-    hud = "center",
     columnMap = { at = "bottom", y = -20 },
 }
 ```
 
-`window` is where a notice about a window sits on that window: `"bottom"` or `"top"`. The other pieces are `notice`, `hud` and `columnMap`, and their spots are `top`, `bottom`, `center`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft` and `bottomRight`.
+`window` is where a notice about a window sits on that window: `"bottom"` or `"top"`. The other pieces are `notice` and `columnMap`, and their spots are `top`, `bottom`, `center`, `left`, `right`, `topLeft`, `topRight`, `bottomLeft` and `bottomRight`.
 
 A piece slides in from its own edge.
 

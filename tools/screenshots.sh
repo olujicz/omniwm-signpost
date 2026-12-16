@@ -146,7 +146,6 @@ take() {
             com.apple.finder
         notice "$mode-$style-banner" banner "Opened on Chat" "Messages · ✦ 3 go there · ✦ G bring here" \
             arrow.up.forward.app blue com.apple.MobileSMS
-        notice "$mode-$style-hud" hud "Tiled" "✦ F to float" rectangle.split.2x1 green
         used "$mode-$style-sheet" || continue
         empty
         trigger sheet open "$display"
