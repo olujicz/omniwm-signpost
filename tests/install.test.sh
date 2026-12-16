@@ -48,7 +48,7 @@ check "untouched older cli: no backup" '[ ! -d "$cfg/.backups" ]'
 check "untouched older cli: replaced" '! grep -q "older version" "$tmp/bin/signpost-notice"'
 
 # An older install the user never touched: replaced without a backup.
-sum() { find "$1" -type f ! -name .installed | LC_ALL=C sort | while IFS= read -r f; do cat "$f"; done | cksum; }
+sum() { (cd "$1" && find . -type f ! -name .installed | LC_ALL=C sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done) | cksum; }
 rm -rf "$cfg/.backups"
 echo "-- older version" >> "$cfg/signpost/setup.luau"
 sum "$cfg/signpost" > "$cfg/signpost/.installed"

@@ -1,6 +1,7 @@
 #!/bin/sh
-# Takes the README's screenshots from the running widget: each look in both styles, and the
-# cheat sheet. Run it on an empty workspace, since glass shows a blur of whatever is behind it.
+# Takes the README's screenshots from the running widget: the notice looks and the cheat sheet,
+# only those the README shows. Run it on an empty workspace, since glass shows a blur of whatever
+# is behind it.
 #
 #   tools/screenshots.sh [--both] [--style glass|solid] [out-dir]
 #
@@ -113,8 +114,12 @@ crop() {
     echo "  $out/$name.png"
 }
 
+# Whether the README shows image `name`; the others aren't taken.
+used() { grep -q "docs/images/$1\.png" "$here/README.md"; }
+
 # Shows a notice in `look` (with the icon of app `bundle`, if given), captures it and crops it.
 notice() {
+    used "$1" || return 0
     name=$1 look=$2 title=$3 text=$4 symbol=$5 accent=$6 bundle=${7:-}
     empty
     trigger show "$(jq -cn --arg t "$title" --arg x "$text" --arg s "$symbol" --arg a "$accent" \
@@ -142,6 +147,7 @@ take() {
         notice "$mode-$style-banner" banner "Opened on Chat" "Messages · ✦ 3 go there · ✦ G bring here" \
             arrow.up.forward.app blue com.apple.MobileSMS
         notice "$mode-$style-hud" hud "Tiled" "✦ F to float" rectangle.split.2x1 green
+        used "$mode-$style-sheet" || continue
         empty
         trigger sheet open "$display"
         sleep 2

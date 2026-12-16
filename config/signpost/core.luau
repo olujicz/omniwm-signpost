@@ -1,5 +1,5 @@
 -- Signpost's setup, built around an `omniwm` API so tests can pass a fake one
--- (tests/setup.test.luau). setup.luau passes the real one; see it for the options.
+-- (tests/setup.test.luau). setup.luau passes the real one.
 
 local json = require("./json")
 local notices = require("./notice")
@@ -16,10 +16,10 @@ local READS = { "windows", "details", "columns", "frames", "monitors", "rules", 
 -- rows, and the monitors for the display you're on. "details" is required: without it a
 -- workspace row has no `visible` or `displayName`, and every new window looked out of sight.
 core.OPEN_READS = { "windows", "workspaces", "monitors", "details" }
--- Each key reads only what its action needs: the sheet only which display is current, bring the
--- rows it moves windows between (as window.open), the window-state notice everything.
 -- Windows that opened out of sight, waiting to be looked at again; the oldest go past this.
 core.WAITING_MAX = 8
+-- Each key reads only what its action needs: the sheet only which display is current, bring the
+-- rows it moves windows between (as window.open), the window-state notice everything.
 core.KEY_READS = {
     ["signpost.cheatSheet"] = { "monitors", "details" },
     ["signpost.bring"] = core.OPEN_READS,

@@ -2,32 +2,7 @@
 -- In init.luau, once:
 --   require("./signpost/setup")()
 --
--- Options (all optional; a wrong type is logged and its default used):
---   notices        window notices: tiled <-> floating, Hyper+I for the focused window (default true);
---                  or a table that turns them on and picks which show, both default true:
---                  { ownToggles = a notice after your own float/tile toggle too,
---                    openedElsewhere = "Opened on 3 · Slack" when a new window lands out of sight }
---   cheatSheet     Hyper+/ cheat sheet built from settings.luau (default true); or a table that
---                  turns it on and picks what it does, all default true:
---                  { runsActions = click a row, or type and press Return, to run it,
---                    followsMode = in Window mode the sheet opens with that card first,
---                    followsLayout = dim keys that only work in the other layout, niri or dwindle,
---                    workspaces = the Workspaces card, floating = the "Always floating" apps }
---   bringHere      Hyper+G brings the window that last opened elsewhere (default true)
---   style          "glass" (Liquid Glass, default) or "solid" (the earlier solid look); palette: Signpost Style: …
---   positions      where things sit: { window = "top", notice = "topRight", hud = "center",
---                  columnMap = { at = "bottom", y = -20 } }. window: a notice about a window on
---                  that window's "bottom" (default) or "top". The others take spots top, bottom,
---                  center, left, right, topLeft, topRight, bottomLeft, bottomRight; x and y nudge in
---                  points (x right, y down). Defaults: notice top, hud low in the middle (as on
---                  older macOS), columnMap bottom.
---   columnMap      a column map at the bottom of niri workspaces when the column changes (default true)
---   keys           { windowState = "I", cheatSheet = "/", bring = "G" }: the keys after Hyper
---   hyper          modifiers for Hyper (default: settings.general.hyperKeyModifiers)
---   settings       the settings table (default: require("../settings"))
---   hide           action ids or bases to leave off the sheet, e.g. { "switchWorkspace" }
---   labels         id -> what the sheet calls it, e.g. { ["toggleOverview"] = "Overview" }
---   componentsOnHover  island components stay hidden until the pointer is on the notch (or the
---                  top middle of a display without one); they slide back up when it leaves (default false)
+-- Options go in the parentheses, all optional; a wrong type is logged and its default used:
+-- https://github.com/olujicz/omniwm-signpost/blob/main/docs/configuration.md
 
 return require("./core").make(omniwm)

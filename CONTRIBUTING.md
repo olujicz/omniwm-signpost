@@ -40,7 +40,7 @@ A few lists live in both halves, such as the looks and the styles. Each copy nam
 The images in `docs/images` come from the running widget:
 
 ```sh
-tools/screenshots.sh --both   # every look in both styles, in dark and light mode
+tools/screenshots.sh --both   # the images the README shows, in dark and light mode
 ```
 
 Run it on an empty workspace, since glass shows a blur of whatever is behind it. It needs `jq`, `luau` and ImageMagick, and `pngquant` if you have it makes the files smaller.

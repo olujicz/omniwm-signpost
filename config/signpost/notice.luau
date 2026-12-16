@@ -14,8 +14,6 @@ local function displayId(id: any): string
     return if string.sub(s, 1, 8) == "display:" then s else "display:" .. s
 end
 
-notices.displayId = displayId
-
 -- The display OmniWM calls current ("display:N"), from a context that read "monitors".
 function notices.currentDisplay(e: any): string?
     for _, m in e.monitors or {} do

@@ -1,6 +1,8 @@
 --!nonstrict
 -- What the widget reads from OmniShell's ctx, shared by its layers. Pure: tests pass a plain ctx.
 
+local message = require("./message")
+
 local context = {}
 
 -- A key for this display that two monitors of the same model don't share: the bar's monitor
@@ -59,7 +61,7 @@ end
 
 -- Whether the island instance on this display is the one a command or notice for `display`
 -- (nil: the focused display) is for. See message.isTarget.
-function context.isTarget(ctx, message, display: string?): boolean
+function context.isTarget(ctx, display: string?): boolean
     local island = ctx.data.island
     if not island then return false end
     local bar = ctx.data.bar

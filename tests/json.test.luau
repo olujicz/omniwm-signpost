@@ -32,11 +32,7 @@ check("integers without .0", j == "42", j)
 check("non-finite numbers become null", json.encode({ a = math.huge, b = 0 / 0, c = -math.huge }) == '{"a":null,"b":null,"c":null}',
     json.encode({ a = math.huge, b = 0 / 0, c = -math.huge }))
 
--- Empty maps, clashing keys, cycles.
-j = json.encode({ labels = json.object({}) })
-check("marked empty table is an object", j == '{"labels":{}}', j)
-j = json.encode(json.object({ a = 1 }))
-check("marked table with keys still an object", j == '{"a":1}', j)
+-- Clashing keys, cycles.
 local mixed = { "x" }
 mixed["1"] = "y"
 local ok, err = pcall(json.encode, mixed)

@@ -20,11 +20,11 @@ colors.HAIRLINE = 0.5
 export type Style = {
     name: string,
     defaultLook: string, -- notice look when none was picked
-    sheetMaterial: string, -- the cheat sheet
+    sheetMaterial: string?, -- the cheat sheet, where it isn't native glass (sheetBlur)
     overlayMaterial: string?, -- column map, component panel
     sheetPad: number, sheetRadius: number, sheetGap: number, gap: number,
     cardRadius: number, fieldRadius: number, activeBorder: number,
-    sheetShadowRadius: number, sheetShadowY: number, sheetBounce: number,
+    sheetShadowRadius: number?, sheetShadowY: number, sheetBounce: number,
     accentTitles: boolean, -- every card title in the accent, not only the active card's
     cardOutline: boolean, -- cards have an outline (else only their faint fill sets them apart)
     returnFill: boolean, -- the row Return runs is filled with the accent (else tinted)
@@ -55,7 +55,6 @@ export type Colors = {
     -- column map, component panel
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string, panel: string,
     rim: string?, -- light edge on glass surfaces (glass style only)
-    edgeWidth: number?, -- width of `edge` (glass style)
     night: boolean?, -- glass style in dark mode
     edge: string?, -- dark hairline around native glass pieces (glass style only)
     accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
@@ -66,11 +65,11 @@ export type Colors = {
 local STYLES: { [string]: Style } = {
     glass = {
         name = "glass", defaultLook = "glass",
-        sheetMaterial = "glass", overlayMaterial = "glass",
+        overlayMaterial = "glass",
         -- Concentric corners: the sheet's radius is its padding plus the cards' radius. The search
         -- field and the tags beside it (36 high) are capsules, as macOS 27's search fields are.
         sheetPad = 14, sheetRadius = 30, sheetGap = 14, gap = 12, cardRadius = 16, fieldRadius = 18, activeBorder = 1,
-        sheetShadowRadius = 24, sheetShadowY = 8, sheetBounce = 0.05,
+        sheetShadowY = 8, sheetBounce = 0.05,
         accentTitles = false, cardOutline = false, returnFill = true,
         motion = { response = 0.32, bounce = 0.08 },
         blur = 30,
@@ -184,7 +183,6 @@ function colors.make(tint: number?, style: string?, appearance: string?): Colors
         out.rim = if night then "#ffffff14" else "#ffffff1f"
         out.edge = if night then "#00000073" else "shadow/0.3"
         out.night = night
-        out.edgeWidth = colors.HAIRLINE
         out.sheetBorder = out.rim
     end
     out.accents = ACCENT_ROLES
@@ -274,7 +272,7 @@ end
 function colors.liquidLook(c: Colors, fill: string, blur: number?)
     local o = if c.night and c.style.optics then colors.NIGHT_OPTICS else c.style.optics
     if c.night and blur then blur *= colors.NIGHT_BLUR end
-    return { fill = "#00000000", cover = fill, edge = c.edge, edgeWidth = c.edgeWidth, sheen = c.rim, shadow = c.shadow, blur = blur,
+    return { fill = "#00000000", cover = fill, edge = c.edge, sheen = c.rim, shadow = c.shadow, blur = blur,
         saturation = o and o.saturation, rim = o and o.rim, light = o and o.light }
 end
 

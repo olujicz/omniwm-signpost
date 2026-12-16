@@ -12,7 +12,7 @@
 --
 -- `outer`: the placing stack's props (key, align, dx, dy, appear, exit, onClick, decorative…);
 -- w, h, radius: the surface; look: { fill, shadow, blur, saturation?, rim?, light?, shadowRadius?,
--- shadowOffset?, cover?, edge?, edgeWidth?, sheen? }; build and props: the content's
+-- shadowOffset?, cover?, edge?, sheen? }; build and props: the content's
 -- constructor and props; `u`: the ui constructors (tests pass their own).
 
 local MARGIN = 24
@@ -34,14 +34,13 @@ return function(outer, w: number, h: number, radius: number, look, build, props,
     -- macOS's tinted glass; `sheen` is a faint light hairline just inside it, all the way round.
     if look.cover then
         props.fill, props.radius = look.cover, radius
-        props.border, props.borderWidth = look.edge, if look.edge then look.edgeWidth or HAIRLINE else nil
+        props.border, props.borderWidth = look.edge, if look.edge then HAIRLINE else nil
     end
     outer[#outer + 1] = build(props)
     if look.sheen then
         -- Even all round, not a gloss on the top edge: macOS's notifications have none.
-        local inset = look.edgeWidth or HAIRLINE
-        outer[#outer + 1] = u.box{ key = "sheen", w = w - 2 * inset, h = h - 2 * inset, dx = inset, dy = inset,
-            radius = math.max(0, radius - inset), align = "topLeading",
+        outer[#outer + 1] = u.box{ key = "sheen", w = w - 2 * HAIRLINE, h = h - 2 * HAIRLINE, dx = HAIRLINE, dy = HAIRLINE,
+            radius = math.max(0, radius - HAIRLINE), align = "topLeading",
             border = look.sheen, borderWidth = HAIRLINE, decorative = true }
     end
     return u.stack(outer)

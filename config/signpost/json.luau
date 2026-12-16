@@ -15,16 +15,7 @@ local function quote(s: string): string
     end) .. '"'
 end
 
--- json.object(t) marks `t` as an object, so it encodes as {} even while empty (a map such as
--- prefs.labels). Returns `t`.
-local objects: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-function json.object<T>(t: T): T
-    objects[t] = true
-    return t
-end
-
 local function isArray(t: { [any]: any }): boolean
-    if objects[t] then return false end
     local n = 0
     for _ in t do
         n += 1
@@ -85,9 +76,8 @@ local function encode(v: any, open: { [any]: boolean }, depth: number): string
     return "null"
 end
 
--- Tables with keys 1..n (and the empty table) become arrays, unless marked with json.object;
--- others objects with sorted keys. Errors on a table that contains itself, on nesting deeper
--- than MAX_DEPTH, and on keys that aren't strings or numbers or that clash once spelled out.
+-- Tables with keys 1..n (and the empty table) become arrays, others objects with sorted keys.
+-- Errors on a table that contains itself, on nesting deeper than MAX_DEPTH, and on keys that aren't strings or numbers or that clash once spelled out.
 function json.encode(v: any): string
     return encode(v, {}, 0)
 end

@@ -83,8 +83,7 @@ check("glass tint picks the sheet", colors.pick({ ["signpost.glassTint"] = "0" }
 -- light mode keeps the rim off.
 local night = colors.pick(nil, nil, "dark")
 check("dark mode: own set", night == colors.themedDark and night ~= colors.themed)
-check("dark mode: fainter inner hairline, same width", night.rim ~= colors.themed.rim
-    and night.edgeWidth == colors.HAIRLINE and colors.themed.edgeWidth == colors.HAIRLINE)
+check("dark mode: fainter inner hairline", night.rim ~= colors.themed.rim)
 check("dark mode with a tint: cached", colors.pick({ ["signpost.glassTint"] = "0.4" }, nil, "dark")
     == colors.pick({ ["signpost.glassTint"] = "0.4" }, nil, "dark"))
 check("dark mode: deeper tint than light", night.sheet == "surface/0.9" and colors.themed.sheet == "surface/0.75"

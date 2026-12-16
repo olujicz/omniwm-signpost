@@ -108,7 +108,7 @@ return function(deps)
     -- notice takes this one down before its time is up or anyone closed it, so its caller can
     -- take back "shown" and try again.
     function layer.present(ctx, notice: message.Notice, opts: any?): boolean
-        if not context.isTarget(ctx, message, notice.display) then return false end
+        if not context.isTarget(ctx, notice.display) then return false end
         local state = ctx.state
         if opts and opts.polite and state.notice ~= nil then return false end
         local replaced = if state.notice ~= nil then state.onReplaced else nil

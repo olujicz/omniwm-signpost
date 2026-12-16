@@ -49,7 +49,7 @@ function message.isLook(name: string): boolean
 end
 
 -- A string field, or nil when it is missing or empty; the error when it isn't a string.
-function message.optionalString(t: any, key: string): (string?, string?)
+local function optionalString(t: any, key: string): (string?, string?)
     local v = t[key]
     if v == nil or v == "" then return nil, nil end
     if type(v) ~= "string" then return nil, key .. " must be a string" end
@@ -81,7 +81,7 @@ function message.check(t: any): (Notice?, string?)
 
     local fields: { [string]: string? } = {}
     for _, key in { "text", "detail", "bundle", "symbol", "display", "command" } do
-        local v, err = message.optionalString(t, key)
+        local v, err = optionalString(t, key)
         if err then return nil, err end
         fields[key] = v
     end

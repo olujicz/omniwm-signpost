@@ -92,7 +92,7 @@ m = cheatsheet.model({ appRules = {
 check("listsEachFloatingAppOnce", same(m.floating, { "a" }))
 
 local p = cheatsheet.payload({ hotkeys = { { binding = "Hyper+S", id = "a" } } })
-check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"},{"binding":"Option+Command+Z","id":"undo"},{"binding":"Option+Shift+Command+Z","id":"redo"}],"hyper":"Control+Option+Command","modeKeys":[],"prefs":{"followLayout":true,"followMode":true,"hide":[],"labels":{},"runActions":true,"showFloating":true,"showWorkspaces":true},"switcher":[],"workspaces":[]}', p)
+check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"},{"binding":"Option+Command+Z","id":"undo"},{"binding":"Option+Shift+Command+Z","id":"redo"}],"hyper":"Control+Option+Command","modeKeys":[],"switcher":[],"workspaces":[]}', p)
 
 -- Float rules (TileCue's floatRules): only a rule that floats every window, and isn't contested by
 -- another layout for the same app, lists the app as always floating.
@@ -115,10 +115,7 @@ check("signpost keys", #cheatsheet.keys == 3 and cheatsheet.keys[1].key == "I" a
     and cheatsheet.keys[3].binding == "Hyper+G")
 check("chord from hyper", cheatsheet.chord("Control+Option", "I") == "Control+Option+I")
 
--- Sheet prefs from setup(): only well-typed values, defaults otherwise.
-local prefs = cheatsheet.prefs({ hide = { "toggleOverview", 3 }, labels = { a = "Alpha", b = 2 }, showFloating = false })
-check("prefs", same(prefs, { hide = { "toggleOverview" }, labels = { a = "Alpha" }, showWorkspaces = true, showFloating = false, followMode = true, followLayout = true, runActions = true }))
-check("prefs default", same(cheatsheet.prefs(nil), { hide = {}, labels = {}, showWorkspaces = true, showFloating = true, followMode = true, followLayout = true, runActions = true }))
+-- Sheet prefs from setup() go along as they are.
 m = cheatsheet.model({}, { prefs = { hide = { "x" } } })
 check("prefs in the model", m.prefs ~= nil and m.prefs.hide[1] == "x")
 
@@ -212,12 +209,6 @@ local upper = { workspaces = { { name = "1" } }, appRules = { { bundleId = "COM.
 local found = cheatsheet.installedFrom("/x.app   kMDItemCFBundleIdentifier = com.a\n")
 m = cheatsheet.model(upper, { installed = found })
 check("installed: case-insensitive", #m.workspaces[1].apps == 1)
-
-check("prefs: followLayout off", cheatsheet.prefs({ followLayout = false }).followLayout == false)
-check("prefs: followLayout default", cheatsheet.prefs(nil).followLayout == true)
-check("prefs: runActions off", cheatsheet.prefs({ runActions = false }).runActions == false)
-check("prefs: runActions default", cheatsheet.prefs(nil).runActions == true)
-check("prefs: followMode off", cheatsheet.prefs({ followMode = false }).followMode == false)
 
 -- Shell vars left over from a bigger payload.
 check("staleVars: tail", table.concat(cheatsheet.staleVars(3, 5), ",") == "signpost.sheet.4,signpost.sheet.5")

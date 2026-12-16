@@ -51,12 +51,9 @@ sum() {
     (cd "$1" && find . -type f ! -name .installed ! -name .DS_Store | LC_ALL=C sort |
         while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done) | cksum
 }
-# The checksum before 0.1.0 (contents only), so an untouched older install isn't taken for changed.
-oldsum() { find "$1" -type f ! -name .installed | LC_ALL=C sort | while IFS= read -r f; do cat "$f"; done | cksum; }
 recorded() { # recorded DIR: DIR is still the copy an install left there, by its .installed record
     [ -f "$1/.installed" ] || return 1
-    rec=$(cat "$1/.installed")
-    [ "$(sum "$1")" = "$rec" ] || [ "$(oldsum "$1")" = "$rec" ]
+    [ "$(sum "$1")" = "$(cat "$1/.installed")" ]
 }
 untouched() { # untouched SRC DEST: DEST is SRC, or the copy an install left there
     diff -rq -x .installed -x .DS_Store "$1" "$2" >/dev/null 2>&1 || recorded "$2"

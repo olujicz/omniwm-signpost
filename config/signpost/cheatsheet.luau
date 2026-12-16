@@ -17,12 +17,7 @@ export type Model = {
     workspaces: { Workspace },
     floating: { string },
     sheetHotkey: string?,
-    prefs: Prefs?,
-}
--- The sheet's own options, set in setup() and carried to the widget in the payload.
-export type Prefs = {
-    hide: { string }, labels: { [string]: string }, showWorkspaces: boolean, showFloating: boolean, followMode: boolean,
-    followLayout: boolean, runActions: boolean,
+    prefs: any?, -- the sheet's own options, checked by options.luau; the widget defaults what is missing
 }
 
 -- OmniWM's Hyper when settings.luau sets none. The widget (sheet/search.luau) keeps its own copy,
@@ -169,25 +164,6 @@ function cheatsheet.floatRules(rules: { any }?): ({ [string]: boolean }, { [stri
     return all, some
 end
 
--- Only well-typed prefs reach the widget: hide = {id}, labels = {id = text}, and booleans.
-function cheatsheet.prefs(raw: any): Prefs
-    local out: Prefs = { hide = {}, labels = json.object({}), showWorkspaces = true, showFloating = true, followMode = true, followLayout = true,
-        runActions = true }
-    if type(raw) ~= "table" then return out end
-    for _, id in (if type(raw.hide) == "table" then raw.hide else {}) do
-        if type(id) == "string" then table.insert(out.hide, id) end
-    end
-    for id, text in (if type(raw.labels) == "table" then raw.labels else {}) do
-        if type(id) == "string" and type(text) == "string" then out.labels[id] = text end
-    end
-    if raw.showWorkspaces == false then out.showWorkspaces = false end
-    if raw.showFloating == false then out.showFloating = false end
-    if raw.followMode == false then out.followMode = false end
-    if raw.followLayout == false then out.followLayout = false end
-    if raw.runActions == false then out.runActions = false end
-    return out
-end
-
 local function present(s: any): boolean
     return type(s) == "string" and s ~= "" and s ~= "Unassigned"
 end
@@ -244,7 +220,7 @@ function cheatsheet.model(settings: any, extra: any?): Model
         workspaces = {},
         floating = {},
         sheetHotkey = extra and extra.sheetHotkey,
-        prefs = cheatsheet.prefs(extra and extra.prefs),
+        prefs = extra and extra.prefs,
     }
 
     for _, h in settings.hotkeys or {} do

@@ -26,7 +26,7 @@ return function(deps)
         local action, display = message.sheetCommand(value)
         local island = ctx.data.island
         -- A hidden island (fullscreen app) doesn't open: the sheet would pop up later, unasked.
-        local here = island ~= nil and island.visible ~= false and context.isTarget(ctx, message, display)
+        local here = island ~= nil and island.visible ~= false and context.isTarget(ctx, display)
         local open = if action == "close" then false
             elseif action == "open" then here
             else here and not ctx.state.sheet

@@ -50,10 +50,10 @@ local function muted(t, text: string, size: number, maxWidth: number)
     return U.text{ key = "detail", text = text, size = size, color = C.muted, lines = 1, maxWidth = maxWidth }
 end
 
-local function body(t, text: string, size: number, weight: string, maxWidth: number, lines: number?)
+local function body(t, text: string, size: number, maxWidth: number, lines: number)
     local U, C = t.ui, t.C
     if text == "" then return nil end
-    return U.text{ key = "text", text = text, size = size, weight = weight, color = C.text, lines = lines or 1,
+    return U.text{ key = "text", text = text, size = size, weight = "regular", color = C.text, lines = lines,
         maxWidth = maxWidth }
 end
 
@@ -66,18 +66,12 @@ local function push(t, ...)
     return t
 end
 
--- The glass for liquid.luau: the style's tint, shadow, blur and optics.
-local function liquidLook(t)
-    local C = t.C
-    return colors.liquidLook(C, C.glass, C.style.liquidBlur)
-end
-
 -- Props that place a piece (they go on liquid.luau's outer stack, not on its content).
 local PLACING = { "key", "align", "dx", "dy", "appear", "exit", "onClick", "cursor", "decorative" }
 
 -- A notice look on native Liquid Glass (liquid.luau): `build` and `props` make the content of a
 -- w × h piece; noticeLayer adds the placing props, which go on the outer stack.
-local function onLiquid(t, build, props, w: number, h: number, radius: number, align: string?, look: any?)
+local function onLiquid(t, build, props, w: number, h: number, radius: number, align: string?)
     local U = t.ui
     -- Taken now: U is the decorative set only while the look is built.
     local k = { box = U.box, stack = U.stack, glass = t.raw.glass, shape = t.raw.shape }
@@ -88,7 +82,7 @@ local function onLiquid(t, build, props, w: number, h: number, radius: number, a
             p[name] = nil
         end
         p.align = align
-        return liquid(outer, w, h, radius, look or liquidLook(t), build, p, k)
+        return liquid(outer, w, h, radius, colors.liquidLook(t.C, t.C.glass, t.C.style.liquidBlur), build, p, k)
     end, props
 end
 
@@ -269,7 +263,7 @@ local function solidHud(t, m)
             key = "body", gap = 5, align = "center",
             hudMark(t, m, m.ink),
             U.text{ key = "label", text = m.title, size = 15, weight = "bold", color = m.ink or m.accent, lines = 1, maxWidth = 176 },
-        }, body(t, m.text, 13, "regular", 176, if m.detail == "" then 2 else 1), muted(t, m.detail, 11, 176))),
+        }, body(t, m.text, 13, 176, if m.detail == "" then 2 else 1), muted(t, m.detail, 11, 176))),
     }
 end
 
@@ -287,7 +281,7 @@ function LOOKS.hud(t, m)
             key = "body", gap = 6, align = "center",
             hudMark(t, m),
             U.text{ key = "label", text = m.title, size = 16, weight = "semibold", color = C.text, lines = 1, maxWidth = 166 },
-        }, body(t, m.text, 12, "regular", 166, if m.detail == "" then 2 else 1), muted(t, m.detail, 11, 166))),
+        }, body(t, m.text, 12, 166, if m.detail == "" then 2 else 1), muted(t, m.detail, 11, 166))),
     }, 200, 150, 28, "center")
 end
 

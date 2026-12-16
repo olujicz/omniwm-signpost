@@ -3,7 +3,7 @@
 
 local catalog = {}
 
--- Anything missing falls back to `humanize`.
+-- Anything missing falls back to `humanize`; names it already gives ("balanceSizes") are left out.
 catalog.names = {
     -- Bound by Signpost (config/signpost/setup.luau), not OmniWM hotkeys.
     ["signpost.windowState"] = "Window state & why",
@@ -11,13 +11,10 @@ catalog.names = {
     ["focus"] = "Focus window", ["move"] = "Move window",
     ["focusPrevious"] = "Previously focused window",
     ["focusColumnFirst"] = "First column", ["focusColumnLast"] = "Last column",
-    ["focusColumn"] = "Focus column", ["focusWindowInColumn"] = "Tab / window in column",
-    ["moveColumnToFirst"] = "Move column to first", ["moveColumnToLast"] = "Move column to last",
+    ["focusWindowInColumn"] = "Tab / window in column",
     ["consumeWindowIntoColumn"] = "Pull window into column", ["expelWindowFromColumn"] = "Push window out of column",
-    ["centerColumn"] = "Center column",
     -- OmniWM after 0.9 replaced centerColumn with alignColumn.left, .center and .right.
-    ["alignColumn.left"] = "Align column left", ["alignColumn.center"] = "Center column",
-    ["alignColumn.right"] = "Align column right",
+    ["alignColumn.center"] = "Center column",
     ["switchWorkspace"] = "Go to workspace", ["moveToWorkspace"] = "Send window to workspace",
     ["workspaceBackAndForth"] = "Last workspace on this screen",
     ["focusMonitorPrevious"] = "Previous monitor", ["focusMonitorNext"] = "Next monitor",
@@ -29,7 +26,7 @@ catalog.names = {
     ["toggleContainerFullPrimarySpan"] = "Maximize column", ["expandContainerToAvailablePrimarySpan"] = "Fill free space",
     ["cycleSizeForward"] = "Cycle column width", ["cycleSizeBackward"] = "Cycle column width back",
     ["setContainerPrimarySpan"] = "Column width", ["setWindowSecondarySpan"] = "Window height",
-    ["balanceSizes"] = "Balance sizes", ["toggleColumnTabbed"] = "Tabbed column",
+    ["toggleColumnTabbed"] = "Tabbed column",
     ["toggleFocusedWindowFloating"] = "Float / tile window", ["toggleFloatingFocus"] = "Focus floating ⇄ tiled",
     ["raiseAllFloatingWindows"] = "Raise floating windows", ["closeFocusedWindow"] = "Close window",
     ["toggleScratchpad"] = "Show scratchpad", ["assignFocusedWindowToScratchpad"] = "Put window in scratchpad",
@@ -48,11 +45,11 @@ catalog.names = {
     ["openCommandPalette.windows"] = "Palette: windows", ["openCommandPalette.menu"] = "Palette: app menu",
     ["openCommandPalette.clipboard"] = "Palette: clipboard", ["openCommandPalette.commands"] = "Palette: commands",
     ["openCommandPalette.applications"] = "Palette: launcher", ["openCommandPalette.files"] = "Palette: files",
-    ["volumeUp"] = "Volume up", ["volumeDown"] = "Volume down", ["volumeMute"] = "Mute",
+    ["volumeMute"] = "Mute",
     ["mediaPlayPause"] = "Play / pause", ["mediaNext"] = "Next track", ["mediaPrevious"] = "Previous track",
     ["toggleShortcutPause"] = "Pause shortcuts", ["beginPrefix"] = "Prefix mode (next key only)",
-    ["toggleWindowMode"] = "Enter / leave window mode", ["exitKeyboardMode"] = "Exit keyboard mode",
-    ["setWindowMark"] = "Mark window", ["removeWindowMark"] = "Remove window mark",
+    ["toggleWindowMode"] = "Enter / leave window mode",
+    ["setWindowMark"] = "Mark window",
     -- Added in the OmniWM 0.8 canaries.
     ["focusDownOrLeft"] = "Focus back through workspace", ["focusUpOrRight"] = "Focus forward through workspace",
     ["focusWindowTop"] = "Top window in column", ["focusWindowBottom"] = "Bottom window in column",
@@ -60,12 +57,11 @@ catalog.names = {
     ["focusWindowUpOrBottom"] = "Previous window in column (wraps)",
     ["focusWindowOrWorkspaceDown"] = "Focus down or next workspace",
     ["focusWindowOrWorkspaceUp"] = "Focus up or previous workspace",
-    ["centerVisibleColumns"] = "Center visible columns",
     ["switchWorkspaceSlot"] = "Go to workspace slot", ["moveToWorkspaceSlot"] = "Send window to workspace slot",
     ["moveWindowToWorkspaceUp"] = "Send window to workspace above",
     ["moveWindowToWorkspaceDown"] = "Send window to workspace below",
     ["moveColumnToWorkspace"] = "Send column to workspace", ["moveWorkspaceToMonitor"] = "Send workspace to monitor",
-    ["moveColumn"] = "Move column", ["moveColumnToIndex"] = "Move column to position",
+    ["moveColumnToIndex"] = "Move column to position",
     ["moveWindowDown"] = "Move window down in column", ["moveWindowUp"] = "Move window up in column",
     ["moveWindowDownOrToWorkspaceDown"] = "Move window down or to next workspace",
     ["moveWindowUpOrToWorkspaceUp"] = "Move window up or to previous workspace",

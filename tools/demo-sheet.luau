@@ -38,7 +38,7 @@ for _, k in cheatsheet.signpostKeys(nil) do
     end
 end
 
-local payload = cheatsheet.payload(settings, { hotkeys = listed, sheetHotkey = sheetHotkey, prefs = {} })
+local payload = cheatsheet.payload(settings, { hotkeys = listed, sheetHotkey = sheetHotkey })
 local chunks = cheatsheet.chunks(payload, 4000)
 for i, chunk in chunks do
     print("signpost.sheet." .. i .. "\t" .. chunk)
