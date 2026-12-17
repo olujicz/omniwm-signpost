@@ -4,26 +4,17 @@
 [![version](https://img.shields.io/github/v/tag/olujicz/omniwm-signpost?label=version)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Signpost adds window notices and a searchable keyboard cheat sheet to [OmniWM](https://github.com/OmniNull/OmniWM), the tiling window manager for macOS. It runs as one widget in OmniWM's shell island, so there is no extra app to install or keep running.
+Signpost adds a searchable keyboard cheat sheet and window notices to [OmniWM](https://github.com/OmniNull/OmniWM), the tiling window manager for macOS. It runs as one widget in OmniWM's shell island, so there is no extra app to install or keep running.
+
+<img src="docs/images/dark-glass-sheet.png" alt="The cheat sheet on glass in dark mode, with cards for navigation, columns, windows, tools, workspaces and Window mode" width="800">
 
 <p align="center">
-  <img src="docs/images/dark-glass-notice.png" alt="A glass notice in dark mode: Floating, App rule: Finder" width="215">
-  <img src="docs/images/light-glass-notice.png" alt="The same notice in light mode" width="232">
+  <img src="docs/images/dark-glass-banner.png" alt="A glass notice in dark mode: Opened on Chat, Messages, 3 go there, G bring here" width="396">
 </p>
 
 ## What it does
 
-**Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating. A short notice at the window also says why: an app rule, your own toggle, or OmniWM's guess.
-
-**Opened elsewhere.** A new window can open on a workspace you can't see. A notice then tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 go there · ✦ G bring here".
-
-**Bring it here.** Press Hyper+G to bring the window that last opened out of sight next to the one you're working in, and focus it. The palette has it too, as "Signpost: Bring Window Here".
-
-**Column map.** On a niri workspace with two or more columns, a small bar shows at the bottom of the screen when the focused column changes. It stays for a moment. The long segment is the column you're in, and an outlined segment is a column with tabs. It never takes clicks.
-
 **Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. Type to filter. Esc clears the search, and a second Esc closes the panel.
-
-<img src="docs/images/dark-glass-sheet.png" alt="The cheat sheet on glass in dark mode, with cards for navigation, columns, windows, tools, workspaces and Window mode" width="800">
 
 The sheet also runs what it lists. Click a row to run that action, or a workspace to switch to it. Type a few letters and press Return to run the first match, which the sheet marks with ↩. A numbered row such as "Go to workspace 1–9" runs by Return when you type its key, as in `hyper 2`. For example, Hyper+/ then `float` and Return toggles the focused window between tiled and floating.
 
@@ -32,6 +23,19 @@ The cheat sheet adapts to what you are doing:
 - In Window mode, the Window mode card comes first, marked "on now".
 - Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
 - Apps that aren't installed are left off the Workspaces card.
+
+**Opened elsewhere.** A new window can open on a workspace you can't see. A notice then tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 go there · ✦ G bring here".
+
+**Bring it here.** Press Hyper+G to bring the window that last opened out of sight next to the one you're working in, and focus it. The palette has it too, as "Signpost: Bring Window Here".
+
+**Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating. A short notice at the window also says why: an app rule, your own toggle, or OmniWM's guess.
+
+<p align="center">
+  <img src="docs/images/dark-glass-notice.png" alt="The window state notice in dark mode: Floating, App rule: Finder" width="215">
+  <img src="docs/images/light-glass-notice.png" alt="The same notice in light mode" width="232">
+</p>
+
+**Column map.** On a niri workspace with two or more columns, a small bar shows at the bottom of the screen when the focused column changes. It stays for a moment. The long segment is the column you're in, and an outlined segment is a column with tabs. It never takes clicks.
 
 **Follows your theme.** Notices, the cheat sheet and the column map use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark.
 
