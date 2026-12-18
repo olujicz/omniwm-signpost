@@ -94,6 +94,23 @@ check("light mode: rim off, blur as given", colors.liquidLook(colors.themed, "x"
     and colors.liquidLook(colors.themed, "x", 14).blur == 14
     and colors.liquidLook(colors.themed, "x", 14).saturation == colors.themed.style.optics.saturation)
 
+-- The sheet's pieces: raised white surfaces with dark hairlines on light glass, faint light
+-- fills on dark glass; key caps have their own hairline.
+local day, dark = colors.themed, colors.themedDark
+check("light glass: white pieces", string.sub(day.card, 1, 7) == "#ffffff" and string.sub(day.cap, 1, 7) == "#ffffff"
+    and string.sub(day.field, 1, 7) == "#ffffff" and string.sub(day.tag, 1, 7) == "#ffffff", day.card)
+check("light glass: dark hairlines", string.sub(day.capBorder, 1, 7) == "#000000"
+    and string.sub(day.cardBorder, 1, 7) == "#000000" and string.sub(day.fieldBorder, 1, 7) == "#000000")
+check("dark glass: light fills, sunk field", dark.card == "foreground/0.06" and dark.cap == "foreground/0.13"
+    and dark.capBorder == "foreground/0.12" and dark.field == "#00000033" and dark.tag == "foreground/0.07")
+check("solid: cap hairline", solid.capBorder == "foreground/0.10")
+-- Concentric: the sheet's radius is its padding plus the cards' and the header capsules' radius.
+local gs = colors.themed.style
+check("glass: concentric sheet", gs.sheetRadius == gs.sheetPad + gs.cardRadius and gs.sheetRadius == gs.sheetPad + gs.fieldRadius,
+    gs.sheetRadius)
+check("glass: hairline card outlines", gs.cardOutline and gs.cardBorderWidth == colors.HAIRLINE and solid.style.cardBorderWidth == 1)
+check("dark mode: calm backdrop saturation", colors.NIGHT_OPTICS.saturation > 1 and colors.NIGHT_OPTICS.saturation <= 1.2)
+
 check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")
 check("hex alpha keeps hex syntax", colors.alpha("#ffb340", "33") == "#ffb34033")
 

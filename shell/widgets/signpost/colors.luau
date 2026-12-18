@@ -23,6 +23,7 @@ export type Style = {
     sheetMaterial: string?, -- the cheat sheet, where it isn't native glass (sheetBlur)
     sheetPad: number, sheetRadius: number, sheetGap: number, gap: number,
     cardRadius: number, fieldRadius: number, activeBorder: number,
+    cardBorderWidth: number, -- the cards' outline (cardOutline): a hairline on glass
     sheetShadowRadius: number?, sheetShadowY: number, sheetBounce: number,
     accentTitles: boolean, -- every card title in the accent, not only the active card's
     cardOutline: boolean, -- cards have an outline (else only their faint fill sets them apart)
@@ -49,7 +50,7 @@ export type Colors = {
     banner: string, bannerBorder: string,
     shadow: string, shadowStrong: string,
     -- sheet
-    sheet: string, sheetBorder: string, sheetShadow: string, cap: string, card: string, cardBorder: string,
+    sheet: string, sheetBorder: string, sheetShadow: string, cap: string, capBorder: string, card: string, cardBorder: string,
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
     -- column map
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string,
@@ -64,11 +65,13 @@ export type Colors = {
 local STYLES: { [string]: Style } = {
     glass = {
         name = "glass", defaultLook = "glass",
-        -- Concentric corners: the sheet's radius is its padding plus the cards' radius. The search
-        -- field and the tags beside it (36 high) are capsules, as macOS 27's search fields are.
-        sheetPad = 14, sheetRadius = 30, sheetGap = 14, gap = 12, cardRadius = 16, fieldRadius = 18, activeBorder = 1,
+        -- Concentric corners: the sheet's radius is its padding plus the radius of what sits in
+        -- it, at the top (the 36-high capsule search field and tags, as macOS 27's search fields
+        -- are) and below (the cards): 14 + 18 = 32 for both.
+        sheetPad = 14, sheetRadius = 32, sheetGap = 14, gap = 12, cardRadius = 18, fieldRadius = 18, activeBorder = 1,
+        cardBorderWidth = colors.HAIRLINE,
         sheetShadowY = 8, sheetBounce = 0.05,
-        accentTitles = false, cardOutline = false, returnFill = true,
+        accentTitles = false, cardOutline = true, returnFill = true,
         motion = { response = 0.32, bounce = 0.08 },
         blur = 30,
         liquidBlur = 14,
@@ -79,6 +82,7 @@ local STYLES: { [string]: Style } = {
         name = "solid", defaultLook = "banner",
         sheetMaterial = "popover",
         sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, cardRadius = 14, fieldRadius = 12, activeBorder = 1.5,
+        cardBorderWidth = 1,
         sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
         accentTitles = true, cardOutline = true, returnFill = false,
         motion = { response = 0.34, bounce = 0.18 },
@@ -122,18 +126,32 @@ end
 
 -- Dark mode, as macOS's own dark notifications and Control Center: a deeper tint than in light
 -- mode (a thin one over dark windows turns flat grey and lets their text through), more blur,
--- the colors behind kept vivid, and the glass's own rim lit from above for an edge.
+-- the colors behind a little livelier (more washes the backdrop into one hue that fights the
+-- accent), and the glass's own rim lit from above for an edge.
 colors.NIGHT_TINT = 1.2
 colors.NIGHT_BLUR = 1.5
-colors.NIGHT_OPTICS = { saturation = 1.6, rim = 0.1, light = { x = 0, y = -1 } }
+colors.NIGHT_OPTICS = { saturation = 1.18, rim = 0.1, light = { x = 0, y = -1 } }
 
 local GLASS_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "accentForeground",
     bannerBorder = "foreground/0.08", shadow = "shadow/0.1", shadowStrong = "shadow/0.32",
-    sheetBorder = "foreground/0.1", sheetShadow = "shadow/0.32", cap = "foreground/0.12",
+    sheetBorder = "foreground/0.1", sheetShadow = "shadow/0.32", cap = "foreground/0.12", capBorder = "foreground/0.12",
     card = "foreground/0.05", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.07",
     fieldBorder = "foreground/0.04", esc = "foreground/0.08", tag = "foreground/0.06",
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55",
+}
+
+local GLASS_NIGHT_PIECES: { [string]: string } = {
+    card = "foreground/0.06", cardBorder = "foreground/0.09",
+    cap = "foreground/0.13", capBorder = "foreground/0.12",
+    field = "#00000033", fieldBorder = "foreground/0.10",
+    tag = "foreground/0.07",
+}
+local GLASS_DAY_PIECES: { [string]: string } = {
+    card = "#ffffff8c", cardBorder = "#00000014",
+    cap = "#ffffffc8", capBorder = "#0000001c",
+    field = "#ffffffcc", fieldBorder = "#0000001f",
+    tag = "#ffffff80",
 }
 
 -- Solid style ---------------------------------------------------------------------------
@@ -145,6 +163,7 @@ local SOLID_THEMED = {
     banner = "surface", bannerBorder = "foreground/0.08",
     shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
     sheet = "surface/0.94", sheetBorder = "foreground/0.08", sheetShadow = "shadow/0.5", cap = "foreground/0.12",
+    capBorder = "foreground/0.10",
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
     fieldBorder = "foreground/0.12", esc = "foreground/0.08", tag = "foreground/0.05",
     segment = "foreground", segmentView = "foreground/0.65", segmentDim = "foreground/0.3", segmentTabs = "foreground/0.55", overlay = "surface",
@@ -174,6 +193,13 @@ function colors.make(tint: number?, style: string?, appearance: string?): Colors
         out.edge = if night then "#00000073" else "shadow/0.3"
         out.night = night
         out.sheetBorder = out.rim
+        -- The sheet's pieces on the glass. Dark mode: faint light fills, the search field sunk
+        -- below the glass. Light mode: raised white surfaces with dark hairlines, as macOS's light
+        -- cards and key caps are (a dark veil on light glass turns them a dirty grey).
+        local pieces = if night then GLASS_NIGHT_PIECES else GLASS_DAY_PIECES
+        for name, value in pieces do
+            out[name] = value
+        end
     end
     out.accents = ACCENT_ROLES
     out.light = not night

@@ -4,6 +4,8 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 
 ## Unreleased
 
+- The cheat sheet looks calmer and lines up: each card's actions start in one column, single-character keys are square, rows span the card with ↩ at its edge, titles sit on a hairline, and dimmed keys are easier to read. In light mode, cards, keys and the search field are white instead of grey, and the ✦ uses a darker blue that reads. The sheet's corners match its cards and search field, its shadow is no longer cut off, and dark mode tints the backdrop less.
+
 ## 0.5.0 (2026-12-17)
 
 - The notice for a window that switches between tiled and floating is gone, and so is the `notices.ownToggles` option (the log says so if you still set it). OmniWM can give floating windows their own border color instead: `borders.floatingColor` in `settings.luau`. Hyper+I still shows the focused window's state and why.

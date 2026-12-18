@@ -46,6 +46,10 @@ check("sheen: a hairline all round, inside the edge", sheen.key == "sheen" and s
     and sheen.dx == 0.5 and sheen.border == "s" and sheen.borderWidth == 0.5)
 check("no sheen without one", out[4] == nil)
 
+local roomy = liquid({ key = "r" }, 100, 50, 20, { fill = "f", margin = 36 }, kind("row"), {}, k)
+check("margin: more room for a big shadow", roomy[2].w == 172 and roomy[2].dx == -36 and roomy[2][1].dx == 36,
+    roomy[2].w)
+
 if failures > 0 then
     error(failures .. " test(s) failed")
 end

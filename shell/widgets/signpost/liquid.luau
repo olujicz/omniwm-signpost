@@ -12,21 +12,23 @@
 --
 -- `outer`: the placing stack's props (key, align, dx, dy, appear, exit, onClick, decorative…);
 -- w, h, radius: the surface; look: { fill, shadow, blur, saturation?, rim?, light?, shadowRadius?,
--- shadowOffset?, cover?, edge?, sheen? }; build and props: the content's
+-- shadowOffset?, cover?, edge?, sheen?, margin? }; margin: the room around the body for its shadow
+-- (MARGIN when not given; a big, soft shadow needs more); build and props: the content's
 -- constructor and props; `u`: the ui constructors (tests pass their own).
 
 local MARGIN = 24
 local HAIRLINE = 0.5 -- colors.HAIRLINE (tests load this file without colors)
 
 return function(outer, w: number, h: number, radius: number, look, build, props, u)
+    local margin = look.margin or MARGIN
     outer.w, outer.h = w, h
     outer[#outer + 1] = u.box{ key = "solidify", w = w, h = h, radius = radius, align = "topLeading",
         material = "regular", blurRadius = 0, saturation = 1, decorative = true }
-    outer[#outer + 1] = u.glass{ key = "glass", w = w + 2 * MARGIN, h = h + 2 * MARGIN, dx = -MARGIN, dy = -MARGIN,
+    outer[#outer + 1] = u.glass{ key = "glass", w = w + 2 * margin, h = h + 2 * margin, dx = -margin, dy = -margin,
         align = "topLeading", fill = look.fill, blurRadius = look.blur, saturation = look.saturation,
         rim = look.rim, light = look.light, blend = 0,
         shadow = look.shadow, shadowRadius = look.shadowRadius or 16, shadowOffset = look.shadowOffset or { x = 0, y = 4 },
-        u.shape{ key = "shape", w = w, h = h, radius = radius, align = "topLeading", dx = MARGIN, dy = MARGIN, hit = false } }
+        u.shape{ key = "shape", w = w, h = h, radius = radius, align = "topLeading", dx = margin, dy = margin, hit = false } }
     -- Same size as the stack, so its own `align` (often its children's alignment) can't move it.
     props.w, props.h = w, h
     props.key = props.key or "content"
