@@ -53,10 +53,10 @@ local function cap(text: string, key: string, selected: boolean?, onClick: any?,
     -- as recessed beside the others.
     -- A square cap is a stack, which centers its glyph in the fixed frame (a box puts it at the start).
     local build = if one then U.stack else U.box
-    return build{ key = key, h = CAP_H, w = if one then CAP_H else nil, pad = if one then 0 else 5, radius = 5, center = true,
+    return build{ key = key, h = CAP_H, w = if one then CAP_H else nil, pad = if one then 0 else 5, radius = 4, center = true,
         align = if one then "center" else nil,
-        fill = if selected then colors.alpha(C.onAccent, "33") elseif hyper then colors.alpha(C.hyper, "22") else C.cap,
-        border = if selected then nil elseif hyper then colors.alpha(C.hyper, "40") else C.capBorder,
+        fill = if selected then colors.alpha(C.onAccent, "33") elseif hyper then colors.alpha(C.hyper, "14") else C.cap,
+        border = if selected then nil elseif hyper then colors.alpha(C.hyper, "2e") else C.capBorder,
         borderWidth = if selected then nil else colors.HAIRLINE,
         onClick = onClick, cursor = if onClick then "pointer" else nil, help = help,
         U.text{ text = label, style = "rounded", size = 11, weight = "semibold", color = color } }
@@ -124,7 +124,7 @@ end
 -- Card geometry. Every row (shortcut, workspace, icons, sub-heading) is LINE_H high: 20 for
 -- the caps and ROW_PAD round them, so a hover or Return fill doesn't touch the caps. The title
 -- sits on a hairline divider; view.cardHeight adds it all up (native glass needs the height).
-local CARD_PAD, ROW_PAD, ROW_GAP, ROW_RADIUS = 12, 3, 2, 7
+local CARD_PAD, ROW_PAD, ROW_GAP, ROW_RADIUS = 12, 2, 2, 6
 local LINE_H, HEAD_H = CAP_H + 2 * ROW_PAD, 22
 local DIV_H = colors.HAIRLINE
 
@@ -219,7 +219,8 @@ end
 -- A card's keys column: as wide as its widest top-level keys, up to RAIL_SHARE of the card's
 -- inner `width` so one long chord doesn't squeeze every action (wider keys push their own
 -- action along).
-local RAIL_SHARE = 0.4
+local RAIL_SHARE = 0.3
+local MEMBER_INDENT = 8
 local function railWidth(list, width: number): number
     local w = 0
     for _, entry in list do
@@ -228,9 +229,24 @@ local function railWidth(list, width: number): number
             if entry.shifted then w = math.max(w, capsWidth(entry.shifted.modifiers, entry.shifted.key)) end
         elseif entry.kind == "pair" then
             w = math.max(w, pairWidth(entry))
+        elseif entry.kind == "family" then
+            -- Members are indented; their slot ends on the rail.
+            local mods = splitKeys(entry.modifiers)
+            for _, m in entry.members do
+                local all = table.move(m.modifiers, 1, #m.modifiers, #mods + 1, table.clone(mods))
+                w = math.max(w, MEMBER_INDENT + LINE_GAP + capsWidth(all, m.key))
+            end
         end
     end
     return math.min(w, math.floor(width * RAIL_SHARE))
+end
+
+-- A family sub-heading's drop from the top of its line.
+local HEADING_DROP = 7
+
+-- "windows" -> "Windows" (ASCII; a member's action after its family's name is lower case).
+local function capitalize(s: string): string
+    return (string.gsub(s, "^[a-z]", function(c) return string.char(string.byte(c) - 32) end))
 end
 
 -- `width`: the card's inner width, for each line's action text; `rail`: its keys column.
@@ -268,23 +284,20 @@ local function entryLines(entry, i: number, out, env, width: number, rail: numbe
             cap(entry.previous, k .. "p", sel, previousRun, previousHelp) }
         table.insert(out, line(k, keysEl, entry.action, nil, entry.inactive, click, width, pairWidth(entry), rail))
     elseif entry.kind == "family" then
-        -- A sub-heading (smaller, muted) over its members: the shared modifiers and its name.
+        -- A plain sub-heading (smaller, muted) over its members, which carry the full chord. It
+        -- sits low in its line, so it reads with the rows below it, not the one above.
         local mods = splitKeys(entry.modifiers)
-        local props = rowProps({ key = k, gap = LINE_GAP, align = "leading",
-            opacity = if entry.inactive then 0.52 else nil }, width)
-        local headW = 0
-        if entry.modifiers ~= "" then
-            props[#props + 1] = U.row{ key = k .. "c", gap = CAP_GAP, caps(mods, nil, k .. "cm"),
-                U.text{ text = "+", size = 11, color = C.muted } }
-            headW = capsWidth(mods, nil) + CAP_GAP + message.estimateWidth("+", 11) + LINE_GAP
-        end
-        props[#props + 1] = U.text{ key = "heading", text = entry.name, size = 11, weight = "semibold", color = C.muted,
-            lines = 1, maxWidth = math.max(40, width - 2 * ROW_PAD - headW) }
-        table.insert(out, U.row(props))
+        table.insert(out, U.column{ key = k, w = width, h = LINE_H, center = false,
+            opacity = if entry.inactive then 0.52 else nil,
+            U.box{ key = "above", w = 1, h = HEADING_DROP },
+            U.row{ key = "label", pad = ROW_PAD, align = "leading",
+                U.text{ key = "heading", text = entry.name, size = 11, weight = "semibold", color = C.muted,
+                    lines = 1, maxWidth = math.max(40, width - 2 * ROW_PAD) } } })
         for j, m in entry.members do
             local click = clickFor(env, m.actionID, m.inactive)
-            table.insert(out, line(k .. "m" .. j, caps(m.modifiers, m.key, k .. "m" .. j .. "c", filled(click)), m.action,
-                14, m.inactive, click, width, capsWidth(m.modifiers, m.key), rail))
+            local all = table.move(m.modifiers, 1, #m.modifiers, #mods + 1, table.clone(mods))
+            table.insert(out, line(k .. "m" .. j, caps(all, m.key, k .. "m" .. j .. "c", filled(click)), capitalize(m.action),
+                MEMBER_INDENT, m.inactive, click, width, capsWidth(all, m.key), rail))
         end
     end
 end
@@ -313,7 +326,7 @@ local function card(title: string, lines, key: string, w: number, active: boolea
 end
 
 local ICON = 18
-local ICON_STEP = 22
+local ICON_STEP = 21
 
 local function icon(app: string, key: string)
     return U.icon{ key = key, app = app, w = ICON, h = ICON, placeholder = "app.dashed", help = app }
@@ -407,6 +420,7 @@ function view.render(model, env)
 
     -- Cards in group order, Workspaces last; layout.columns balances the column heights.
     local cards, sizes = {}, {}
+    local firstCards = 0
     for g, group in model.groups do
         local lines = {}
         local list = entries.make(group.rows)
@@ -414,9 +428,11 @@ function view.render(model, env)
         for i, entry in list do
             entryLines(entry, i, lines, env, colW - 2 * CARD_PAD, rail)
         end
-        -- The active mode's card goes first, so it lands top left.
-        local active = env.focus ~= nil and group.title == env.focus
-        local at = if active then 1 else #cards + 1
+        -- The active mode's cards ("Window mode" and "Window mode: sizing") go first, in order,
+        -- so they land top left.
+        local active = env.focus ~= nil and string.sub(group.title, 1, #env.focus) == env.focus
+        local at = if active then firstCards + 1 else #cards + 1
+        if active then firstCards += 1 end
         table.insert(cards, at, card(group.title, lines, "card" .. g .. group.title, colW, active))
         table.insert(sizes, at, #lines + 2)
     end
@@ -470,16 +486,14 @@ function view.render(model, env)
             cursor = "pointer", help = "Esc clears, then closes", onClick = env.onCancel,
             U.text{ text = "Esc", size = 11, weight = "semibold", color = C.muted } },
     }
-    -- Neutral, as the kit's toolbar items on glass are: the label in the text color, the accent
-    -- only on the ✦ (as on the key caps), so it doesn't read as a selected control.
-    local hyper = U.row{ key = "hyper", h = HEADER_H, gap = 6, pad = 10, radius = S.fieldRadius, fill = C.tag,
-        border = C.fieldBorder, borderWidth = colors.HAIRLINE,
+    -- Plain labels, not capsules: they aren't buttons, so they don't wear a control's chrome. The
+    -- accent only on the ✦ (as on the key caps).
+    local hyper = U.row{ key = "hyper", h = HEADER_H, gap = 6, pad = 6,
         U.text{ text = "✦", size = 13, weight = "semibold", color = ink },
         U.text{ text = "Hyper", size = 13, weight = "medium", color = C.text },
         U.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = C.muted } }
     -- The focused workspace's layout, when the sheet dims keys for the other one.
-    local layoutTag = if env.layout then U.row{ key = "layout", h = HEADER_H, gap = 6, pad = 10, radius = S.fieldRadius, fill = C.tag,
-        border = C.fieldBorder, borderWidth = colors.HAIRLINE,
+    local layoutTag = if env.layout then U.row{ key = "layout", h = HEADER_H, gap = 6, pad = 6,
         U.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",
             size = 13, color = C.muted },
         U.text{ key = "text", text = env.layout, size = 13, weight = "medium", color = C.muted } } else nil
@@ -500,9 +514,11 @@ function view.render(model, env)
 
     local appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = S.sheetBounce } }
     local exit = { opacity = 0, scale = 0.98, animate = 0.15 }
+    -- Native glass needs the sheet's height: the tallest column, or the scroll area's limit.
+    local contentH = if empty then EMPTY_H else math.max(table.unpack(heights))
+    -- When it scrolls, a gutter after the last card, so its bottom edge can scroll into view.
+    local gutter = if contentH > scrollH then U.box{ key = "gutter", w = 1, h = S.sheetPad } else nil
     if S.sheetBlur then
-        -- Native glass needs the sheet's height: the tallest column, or the scroll area's limit.
-        local contentH = if empty then EMPTY_H else math.max(table.unpack(heights))
         local h = 2 * S.sheetPad + HEADER_H + S.sheetGap + math.min(contentH, scrollH)
         local look = colors.liquidLook(C, C.sheet, S.sheetBlur)
         look.shadow, look.shadowRadius, look.shadowOffset = C.sheetShadow, 20, { x = 0, y = S.sheetShadowY }
@@ -512,7 +528,7 @@ function view.render(model, env)
             { gap = S.sheetGap, pad = S.sheetPad, center = false, radius = S.sheetRadius,
                 focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
                 header,
-                U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true, center = false, body } }, U)
+                U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true, center = false, body, gutter } }, U)
     end
     return frost(U.column, { key = "sheet", w = panelW, maxHeight = panelH, gap = S.sheetGap, pad = S.sheetPad,
         radius = S.sheetRadius, material = S.sheetMaterial, fill = C.sheet,
@@ -522,7 +538,7 @@ function view.render(model, env)
         focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
         header,
         U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true,
-            center = false, body },
+            center = false, body, gutter },
     }, S.blur, U.stack)
 end
 

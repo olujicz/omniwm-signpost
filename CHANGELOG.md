@@ -5,6 +5,7 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 ## Unreleased
 
 - The cheat sheet looks calmer and lines up: each card's actions start in one column, single-character keys are square, rows span the card with ↩ at its edge, titles sit on a hairline, and dimmed keys are easier to read. In light mode, cards, keys and the search field are white instead of grey, and the ✦ uses a darker blue that reads. The sheet's corners match its cards and search field, its shadow is no longer cut off, and dark mode tints the backdrop less.
+- The cheat sheet is easier to read over busy windows: the sheet keeps a minimum tint even with Clear glass, and the search field is darker in dark mode. Light-mode keys are light grey, so they stand out from the white cards. `[` and `]` show as keys instead of "Left Bracket" and "Right Bracket". Rows are a little tighter, so more of a long card fits, and the last card can scroll fully into view. Tools sub-headings are plain labels, with the full shortcut on each row below them. The Hyper and layout tags are plain labels rather than buttons, and the ✦ key is quieter. Window mode's sizing keys have their own "Window mode: sizing" card, so the sheet no longer cuts the Window mode card off. In Window mode both cards come first.
 
 ## 0.5.0 (2026-12-17)
 

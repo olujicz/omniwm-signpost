@@ -74,7 +74,10 @@ check("tint follows macOS glass", colors.tint({ ["signpost.glassTint"] = "0.85" 
 check("no tint at all", colors.tint({}) == nil and colors.tint(nil) == nil)
 check("solid ignores macOS glass", colors.pick({ ["signpost.glassTint"] = "0" }, "solid").sheet == "surface/0.94"
     and colors.tint({ ["signpost.glassTint"] = "0" }, "solid") == nil)
-check("glass tint picks the sheet", colors.pick({ ["signpost.glassTint"] = "0" }).sheet == "surface/0.2")
+check("glass tint picks the banner", colors.pick({ ["signpost.glassTint"] = "0" }).banner == "surface/0.2")
+-- The sheet is dense text: Clear glass would let the windows behind read through it.
+check("sheet keeps a floor tint", colors.pick({ ["signpost.glassTint"] = "0" }).sheet == "surface/" .. colors.SHEET_TINT.light
+    and colors.pick({ ["signpost.glassTint"] = "1" }).sheet ~= "surface/" .. colors.SHEET_TINT.light)
 
 -- Dark mode: a deeper tint, more blur, the glass's own lit rim and a fainter inner hairline;
 -- light mode keeps the rim off.
@@ -97,12 +100,14 @@ check("light mode: rim off, blur as given", colors.liquidLook(colors.themed, "x"
 -- The sheet's pieces: raised white surfaces with dark hairlines on light glass, faint light
 -- fills on dark glass; key caps have their own hairline.
 local day, dark = colors.themed, colors.themedDark
-check("light glass: white pieces", string.sub(day.card, 1, 7) == "#ffffff" and string.sub(day.cap, 1, 7) == "#ffffff"
+-- Key caps are a faint grey on the white cards, so they don't vanish into them.
+check("light glass: grey caps on white", string.sub(day.cap, 1, 7) == "#000000")
+check("light glass: white pieces", string.sub(day.card, 1, 7) == "#ffffff"
     and string.sub(day.field, 1, 7) == "#ffffff" and string.sub(day.tag, 1, 7) == "#ffffff", day.card)
 check("light glass: dark hairlines", string.sub(day.capBorder, 1, 7) == "#000000"
     and string.sub(day.cardBorder, 1, 7) == "#000000" and string.sub(day.fieldBorder, 1, 7) == "#000000")
 check("dark glass: light fills, sunk field", dark.card == "foreground/0.06" and dark.cap == "foreground/0.13"
-    and dark.capBorder == "foreground/0.12" and dark.field == "#00000033" and dark.tag == "foreground/0.07")
+    and dark.capBorder == "foreground/0.12" and dark.field == "#00000059" and dark.tag == "foreground/0.07")
 check("solid: cap hairline", solid.capBorder == "foreground/0.10")
 -- Concentric: the sheet's radius is its padding plus the cards' and the header capsules' radius.
 local gs = colors.themed.style

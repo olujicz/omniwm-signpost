@@ -130,6 +130,7 @@ end
 -- accent), and the glass's own rim lit from above for an edge.
 colors.NIGHT_TINT = 1.2
 colors.NIGHT_BLUR = 1.5
+colors.SHEET_TINT = { dark = 0.6, light = 0.5 }
 colors.NIGHT_OPTICS = { saturation = 1.18, rim = 0.1, light = { x = 0, y = -1 } }
 
 local GLASS_THEMED = {
@@ -144,13 +145,13 @@ local GLASS_THEMED = {
 local GLASS_NIGHT_PIECES: { [string]: string } = {
     card = "foreground/0.06", cardBorder = "foreground/0.09",
     cap = "foreground/0.13", capBorder = "foreground/0.12",
-    field = "#00000033", fieldBorder = "foreground/0.10",
+    field = "#00000059", fieldBorder = "foreground/0.10",
     tag = "foreground/0.07",
 }
 local GLASS_DAY_PIECES: { [string]: string } = {
-    card = "#ffffff8c", cardBorder = "#00000014",
-    cap = "#ffffffc8", capBorder = "#0000001c",
-    field = "#ffffffcc", fieldBorder = "#0000001f",
+    card = "#ffffffe6", cardBorder = "#00000024",
+    cap = "#0000000a", capBorder = "#00000029",
+    field = "#ffffffcc", fieldBorder = "#00000029",
     tag = "#ffffff80",
 }
 
@@ -185,6 +186,9 @@ function colors.make(tint: number?, style: string?, appearance: string?): Colors
         for _, name in SURFACES do
             out[name] = over("surface", t)
         end
+        -- The sheet is dense text: at macOS's Clear glass a thin veil lets the windows behind
+        -- read through it, so it keeps at least SHEET_TINT.
+        out.sheet = over("surface", math.max(t, if night then colors.SHEET_TINT.dark else colors.SHEET_TINT.light))
         out.glass = over("surface", t * GLASS_SHARE)
         out.overlay = out.glass
         -- Hairlines: a light one inside (fainter in dark mode, where the glass's own rim is lit)

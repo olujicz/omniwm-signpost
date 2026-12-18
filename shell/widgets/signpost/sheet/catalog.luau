@@ -119,9 +119,12 @@ catalog.Group = {
     tools = "Tools",
     -- The mode actions plus the single keys that work inside Window / Prefix mode.
     windowMode = "Window mode",
+    -- Window mode's keys that size and arrange windows: a card of their own, so neither is too
+    -- long for the sheet.
+    windowModeSizing = "Window mode: sizing",
 }
 
-catalog.groupOrder = { "Navigate", "Workspaces & monitors", "Columns & sizing", "Windows", "Tools", "Window mode" }
+catalog.groupOrder = { "Navigate", "Workspaces & monitors", "Columns & sizing", "Windows", "Tools", "Window mode", "Window mode: sizing" }
 
 -- Series OmniWM numbers from 0 (`switchWorkspace.0` is workspace 1). Others start at 1.
 catalog.zeroBasedSeries = { switchWorkspace = true, moveToWorkspace = true, moveColumnToWorkspace = true, focusColumn = true } :: { [string]: boolean }

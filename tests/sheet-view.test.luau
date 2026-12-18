@@ -53,7 +53,7 @@ local inner = nav.w - 2 * nav.pad
 -- Cards: a title on a hairline, rows close together under it.
 check("card: hairline outline on glass", nav.borderWidth == colors.HAIRLINE and nav.border == colors.themedDark.cardBorder,
     nav.borderWidth)
-check("card: title row across the card", nav[1].key == "title" and nav[1].w == inner and nav[1].pad == 3)
+check("card: title row across the card", nav[1].key == "title" and nav[1].w == inner and nav[1].pad == 2)
 check("card: hairline divider under the title", nav[2].key == "div" and nav[2].h == colors.HAIRLINE and nav[2].w == inner)
 check("card: rows close together", nav.gap == 2, nav.gap)
 -- The glass needs the sheet's height up front: cardHeight adds up the drawn pieces.
@@ -74,7 +74,7 @@ check("cardHeight: workspaces card with its floating list", view.cardHeight(wsLi
 
 -- Rows: across the card, padded round the caps, no stray indent box.
 local first = key(nav, "e1")
-check("row: full card width, padded, rounded", first.w == inner and first.pad == 3 and first.radius == 7 and first.h == 26)
+check("row: full card width, padded, rounded", first.w == inner and first.pad == 2 and first.radius == 6 and first.h == 24)
 check("row: no indent box at the top level", key(first, "indent") == nil)
 -- Action text starts on one rail down the card.
 local slots = {}
@@ -98,7 +98,7 @@ check("cap: one glyph is square", comma ~= nil and comma.w == 20 and comma.h == 
 check("cap: square glyph centered", comma ~= nil and comma.kind == "stack" and comma.align == "center", comma and comma.kind)
 local member = fake.find(key(tree, "card2Tools"), function(n) return n.key == "e2m1" end)
 local memberSlot = member and key(member, "slot")
-check("family member: action on the card's rail", memberSlot ~= nil and memberSlot.w == key(key(key(tree, "card2Tools"), "e1"), "slot").w - 14 - 10,
+check("family member: action on the card's rail", memberSlot ~= nil and memberSlot.w == key(key(key(tree, "card2Tools"), "e1"), "slot").w - 8 - 10,
     memberSlot and memberSlot.w)
 local long = fake.find(nav, function(n) return n.kind == "box" and n[1] and n[1].text == "H/J/K/L" end)
 check("cap: a longer label grows", long ~= nil and long.w == nil and long.pad == 5)
@@ -112,8 +112,12 @@ check("cap: Hyper tinted with the accent", hyperCap ~= nil and hyperCap.fill ~= 
 -- A family heading is a smaller, muted sub-heading; one without modifiers sits on the rail.
 local heading = fake.find(tree, function(n) return n.key == "heading" and n.text == "Window switcher" end)
 check("family: muted sub-heading", heading ~= nil and heading.size == 11 and heading.color == colors.themedDark.muted)
-local switcher = fake.find(tree, function(n) return n.kind == "row" and n[1] == heading end)
-check("family: no modifiers, no caps before its name", switcher ~= nil and switcher.pad == 3)
+local palette = fake.find(key(tree, "card2Tools"), function(n) return n.key == "e2" end)
+check("family: plain heading, no caps", palette ~= nil and palette.kind == "column" and palette.h == 24
+    and fake.find(palette, function(n) return n.text == "✦" end) == nil)
+local memberCaps = member and key(member, "slot")
+check("family member: full chord, capitalized", memberCaps ~= nil and fake.find(memberCaps, function(n) return n.text == "✦" end) ~= nil
+    and key(member, "action").text == "Windows", member and key(member, "action").text)
 
 -- Workspaces: apps pushed to the trailing end; "Always floating" set apart by a hairline.
 local ws = key(wsCard, "w1")
@@ -128,7 +132,7 @@ check("search: padded 8", search.pad == 8 and search.h == 36 and search.radius -
 -- (No version or layout tag: the header's array has holes before the Hyper tag.)
 local function hyperTag(t: any): any return key(t, "header")[4] end
 local hyper = hyperTag(tree)
-check("header tags: hairline border", hyper.border == colors.themedDark.fieldBorder and hyper.borderWidth == colors.HAIRLINE)
+check("header tags: plain labels, no chrome", hyper.fill == nil and hyper.border == nil and hyper.borderWidth == nil)
 
 -- The sheet's glass leaves room for its shadow.
 local glass = fake.find(tree, function(n) return n.kind == "glass" end)
@@ -152,6 +156,17 @@ fake.walk(narrow, function(card)
         end
     end)
 end)
+
+-- In window mode both Window mode cards are marked "On now"; other cards aren't.
+local modeTree = view.render({ hyperGlyphs = "⌃⌥⌘", workspaces = {}, floating = {}, groups = {
+    { title = "Navigate", rows = { row("Hyper H/J/K/L", "Focus window", "focus") } },
+    { title = "Window mode", rows = { row("Hyper ;", "Enter / leave window mode", "toggleWindowMode") } },
+    { title = "Window mode: sizing", rows = { row("R", "Cycle column width", "cycleSizeForward") } },
+} }, { w = 1920, h = 1080, query = "", inputKey = "q", focus = "Window mode", colors = colors.themedDark, ui = fake.ui,
+    onChange = function() end, onCancel = function() end, onKey = function() end, onOutside = function() end })
+local onNow = 0
+fake.walk(modeTree, function(n) if n.text == "On now" then onNow += 1 end end)
+check("window mode: both cards on now", onNow == 2, onNow)
 
 if failures > 0 then
     error(failures .. " test(s) failed")

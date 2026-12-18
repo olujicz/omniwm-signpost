@@ -19,6 +19,7 @@ local GLYPHS: { [string]: string } = {
     ["Left Arrow"] = "←", ["Right Arrow"] = "→", ["Up Arrow"] = "↑", ["Down Arrow"] = "↓",
     Grave = "`", Comma = ",", Period = ".", Minus = "−", Equal = "=", Slash = "/",
     Backslash = "\\", Semicolon = ";", Quote = "'", Return = "↩", Tab = "⇥",
+    ["Left Bracket"] = "[", ["Right Bracket"] = "]",
     ["Page Up"] = "PgUp", ["Page Down"] = "PgDn", Escape = "Esc", Delete = "⌫",
 }
 groups.glyphs = GLYPHS
@@ -277,7 +278,9 @@ function groups.build(hotkeys: { Hotkey }, modeKeys: { Hotkey }, options: Option
     if canEnterMode then
         local any = false
         for _, bucket in buckets(modeKeys, hide) do
-            add(catalog.Group.windowMode, row(bucket, labels))
+            -- Sizing keys get a card of their own; the rest stay on the Window mode card.
+            local sizes = catalog.group(bucket.base) == catalog.Group.columns
+            add(if sizes then catalog.Group.windowModeSizing else catalog.Group.windowMode, row(bucket, labels))
             any = true
         end
         if any then

@@ -52,6 +52,10 @@ end
 -- BindingTests
 local mods, key = groups.split("Hyper+Shift+Left Arrow")
 check("splitsAndMapsGlyphs", same(mods, { "Hyper", "⇧" }) and key == "←")
+-- Brackets show as their glyph, so their cap is a square like "," and ".".
+local _, lb = groups.split("Hyper+Left Bracket")
+local _, rb = groups.split("Hyper+Right Bracket")
+check("split: brackets as glyphs", lb == "[" and rb == "]", lb)
 local _, k = groups.split("Hyper+K")
 check("unknownNamesPassThrough", k == "K")
 check("modifierGlyphsUseMenuOrder", groups.modifierGlyphs("Command+Option+Control") == "⌃⌥⌘"
@@ -110,11 +114,19 @@ gs = build({ { "toggleWindowMode", "Hyper+Semicolon" }, { "resizeContainerPrimar
 r = rows(gs, "Window mode")
 check("windowModeCardListsModeKeysAndEscape", same(r, {
     "Hyper ; | Enter / leave window mode",
+    "Esc | Leave window mode",
+}), show(r))
+-- Its sizing keys get a card of their own, so neither is too long for the sheet.
+check("windowModeSizingCard", same(rows(gs, "Window mode: sizing"), {
     "H | Column narrower",
     "R | Cycle column width",
     "⇧ R | Cycle column width back",
-    "Esc | Leave window mode",
-}) and same(rows(gs, "Columns & sizing"), { "Hyper − | Column narrower" }) and gs[#gs].title == "Window mode", show(r))
+}) and same(rows(gs, "Columns & sizing"), { "Hyper − | Column narrower" }) and gs[#gs].title == "Window mode: sizing",
+    show(rows(gs, "Window mode: sizing")))
+gs = build({ { "toggleWindowMode", "Hyper+Semicolon" } }, nil,
+    { { "focus.left", "H" }, { "toggleWindowFloating", "F" }, { "cycleSizeForward", "R" } })
+check("windowModeKeepsMovingAround", #rows(gs, "Window mode") == 4 and #rows(gs, "Window mode: sizing") == 1,
+    show(rows(gs, "Window mode")))
 
 gs = build({}, nil, { { "balanceSizes", "B" } })
 check("modeKeysHiddenWithoutAWayIntoTheMode", #rows(gs, "Window mode") == 0)

@@ -20,7 +20,7 @@ The sheet also runs what it lists. Click a row to run that action, or a workspac
 
 The cheat sheet adapts to what you are doing:
 
-- In Window mode, the Window mode card comes first, marked "on now".
+- In Window mode, the Window mode cards come first, marked "on now".
 - Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
 - Apps that aren't installed are left off the Workspaces card.
 
