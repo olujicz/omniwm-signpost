@@ -71,14 +71,14 @@ local STYLES: { [string]: Style } = {
         -- Concentric corners: the sheet's radius is its padding plus the radius of what sits in
         -- it, at the top (the 28-high capsule search field, the kit's Large one, and tags): 12 + 14 = 26, near a macOS popover's 20. Cards have no box, as a menu's sections
         -- don't; the active mode's tint is concentric with its rows' highlight (8 + 4 = 12).
-        sheetPad = 12, sheetRadius = 26, sheetGap = 14, gap = 12, colGap = 22, cardRadius = 12, cardPad = 4, fieldRadius = 14, activeBorder = 1,
+        sheetPad = 12, sheetRadius = 26, sheetGap = 16, gap = 8, colGap = 22, cardRadius = 12, cardPad = 4, fieldRadius = 14, activeBorder = 1,
         cardBorderWidth = colors.HAIRLINE,
         sheetShadowY = 8, sheetBounce = 0.05,
         accentTitles = false, cardOutline = false, returnFill = true,
         motion = { response = 0.32, bounce = 0.08 },
         blur = 30,
         liquidBlur = 14,
-        sheetBlur = 32,
+        sheetBlur = 40,
         optics = { saturation = 1.1, rim = 0, light = { x = 0, y = -1 } },
     },
     solid = {
@@ -133,7 +133,7 @@ end
 -- accent), and the glass's own rim lit from above for an edge.
 colors.NIGHT_TINT = 1.2
 colors.NIGHT_BLUR = 1.5
-colors.SHEET_TINT = { dark = 0.92, light = 0.82 }
+colors.SHEET_TINT = { dark = 0.92, light = 0.84 }
 colors.NIGHT_OPTICS = { saturation = 1.18, rim = 0.1, light = { x = 0, y = -1 } }
 
 local GLASS_THEMED = {
@@ -149,8 +149,10 @@ local GLASS_THEMED = {
 local GLASS_NIGHT_PIECES: { [string]: string } = {
     card = "#00000000", cardBorder = "foreground/0.09",
     cap = "foreground/0.13", capBorder = "foreground/0.12",
-    field = "#1e1e1ee6", fieldBorder = "#ffffff1a",
+    field = "#1e1e1ee6", fieldBorder = "#ffffff10",
     tag = "foreground/0.07",
+    -- Deeper than light mode's, so the sheet still lifts off dark windows.
+    sheetShadow = "#0000007a",
 }
 local GLASS_DAY_PIECES: { [string]: string } = {
     card = "#00000000", cardBorder = "#00000018",
@@ -159,6 +161,8 @@ local GLASS_DAY_PIECES: { [string]: string } = {
     tag = "#ffffff80",
     -- Light glass washes out the system's secondary grey (about 3.9:1); this one reads (4.5:1+).
     keys = "#656565",
+    -- Titles and sub-headings a step darker than the keys, so they still lead (5:1+).
+    muted = "#5c5c5c",
 }
 
 -- Solid style ---------------------------------------------------------------------------

@@ -39,6 +39,14 @@ local function capLabel(text: string): string
     return if text == "Hyper" then "✦" else text
 end
 
+-- A lone punctuation key, with no modifier before it, is spelled out (as Home, End and Esc are):
+-- a bare "," or "." at the row's end reads as a speck.
+local SPELLED = { [","] = "Comma", ["."] = "Period", [";"] = "Semicolon", ["'"] = "Quote", ["`"] = "Backtick" }
+local function keyLabel(modifiers, key: string?): string?
+    if key and #modifiers == 0 and SPELLED[key] then return SPELLED[key] end
+    return key
+end
+
 -- `selected`: the key sits on the accent-filled row that Return runs. `onClick`: the key runs
 -- its own action (a pair's next / previous key), so it is a small button.
 local function cap(text: string, key: string, selected: boolean?, onClick: any?, help: string?)
@@ -64,6 +72,7 @@ local function capWidth(text: string): number
     return math.ceil(w) + 4
 end
 local function capsWidth(modifiers, key: string?): number
+    key = keyLabel(modifiers, key)
     local w, n = 0, 0
     for _, m in modifiers do
         w += capWidth(m)
@@ -78,6 +87,7 @@ end
 
 -- The keys for modifiers plus key ("1–9" and "H/J/K/L" stay one).
 local function caps(modifiers, key: string?, prefix: string, selected: boolean?)
+    key = keyLabel(modifiers, key)
     local row = { key = prefix, gap = CAP_GAP }
     for i, m in modifiers do
         row[#row + 1] = cap(m, prefix .. "m" .. i, selected)
@@ -268,9 +278,10 @@ local function entryLines(entry, i: number, out, env, width: number)
     end
 end
 
--- A hairline across the text in a row of width `w` (a menu separator stops at the text).
-local function divider(key: string, w: number)
-    local edge = ROW_PAD + INSET
+-- A hairline across the text in a row of width `w` (a menu separator stops at the text);
+-- `outer`: padding outside that row (a card's, for a separator between cards).
+local function divider(key: string, w: number, outer: number?)
+    local edge = (outer or 0) + ROW_PAD + INSET
     return U.row{ key = key, w = w, h = colors.HAIRLINE, align = "leading",
         U.box{ key = "lead", w = edge, h = 1 },
         U.box{ key = "line", w = w - 2 * edge, h = colors.HAIRLINE, fill = C.cardBorder } }
@@ -307,9 +318,10 @@ local function icon(app: string, key: string)
 end
 
 -- App icons in rows that fit `width`, each row's first icon `indent` from the row's padding;
--- appended to `out`.
+-- appended to `out`. Spread evenly over the rows they need, so none is left with a few strays.
 local function iconRows(apps, width: number, indent: number, key: string, out)
-    local per = math.max(1, math.floor((width - 2 * ROW_PAD - indent - INSET + ICON_GAP) / ICON_STEP))
+    local fit = math.max(1, math.floor((width - 2 * ROW_PAD - indent - INSET + ICON_GAP) / ICON_STEP))
+    local per = math.ceil(#apps / math.ceil(#apps / fit))
     local rows = {}
     for j, app in apps do
         local r = rows[#rows]
@@ -394,14 +406,9 @@ local function workspacesCard(model, w: number, env)
     end
     if #model.floating > 0 then
         -- Without workspace rows the card is just this list, under its own title; with them, a
-        -- separator and a sub-heading set it apart. One line high, like the rows.
+        -- sub-heading like the Tools card's families sets it apart.
         if #model.workspaces > 0 then
-            table.insert(lines, U.column{ key = "floating", w = inner, h = LINE_H, center = false,
-                U.box{ key = "above", w = 1, h = 3 },
-                divider("div", inner),
-                U.box{ key = "below", w = 1, h = 2 },
-                U.row{ key = "label", pad = ROW_PAD, align = "leading", lead(),
-                    U.text{ key = "text", text = "Always floating", size = 11, weight = "bold", color = C.muted } } })
+            table.insert(lines, subheading("floating", "Always floating", inner))
         end
         iconRows(model.floating, inner, INSET, "f", lines)
     end
@@ -453,7 +460,7 @@ function view.render(model, env)
         local col = cols[c]
         -- Without card boxes, a menu's separator between sections (inset to the text).
         if #col > 0 and not S.cardOutline then
-            col[#col + 1] = divider("sep" .. i, colW)
+            col[#col + 1] = divider("sep" .. i, colW, S.cardPad)
             heights[c] += S.gap + colors.HAIRLINE
         end
         col[#col + 1] = cards[i]
@@ -534,9 +541,9 @@ function view.render(model, env)
     if S.sheetBlur then
         local h = 2 * S.sheetPad + HEADER_H + S.sheetGap + math.min(contentH, scrollH)
         local look = colors.liquidLook(C, C.sheet, S.sheetBlur)
-        look.shadow, look.shadowRadius, look.shadowOffset = C.sheetShadow, 20, { x = 0, y = S.sheetShadowY }
+        look.shadow, look.shadowRadius, look.shadowOffset = C.sheetShadow, 28, { x = 0, y = S.sheetShadowY }
         -- Room for that shadow: its radius plus its drop, so the glass body doesn't clip it.
-        look.margin = 36
+        look.margin = 44
         return liquid({ key = "sheet", appear = appear, exit = exit }, panelW, h, S.sheetRadius, look, U.column,
             { gap = S.sheetGap, pad = S.sheetPad, center = false, radius = S.sheetRadius,
                 focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,

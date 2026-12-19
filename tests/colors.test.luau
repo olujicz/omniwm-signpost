@@ -22,7 +22,7 @@ end
 
 -- Tint: how much of the surface color covers the material.
 -- The sheet is dense text, so it keeps at least SHEET_TINT, more than the default.
-check("default tint on themed surfaces", colors.themed.banner == "surface/0.75" and colors.themed.sheet == "surface/0.82",
+check("default tint on themed surfaces", colors.themed.banner == "surface/0.75" and colors.themed.sheet == "surface/0.84",
     colors.themed.sheet)
 check("glass takes less tint", colors.themed.glass == "surface/0.525", colors.themed.glass)
 local tinted = colors.pick({ ["signpost.glassTint"] = "1" })
@@ -88,7 +88,7 @@ check("dark mode: own set", night == colors.themedDark and night ~= colors.theme
 check("dark mode: fainter inner hairline", night.rim ~= colors.themed.rim)
 check("dark mode with a tint: cached", colors.pick({ ["signpost.glassTint"] = "0.4" }, nil, "dark")
     == colors.pick({ ["signpost.glassTint"] = "0.4" }, nil, "dark"))
-check("dark mode: deeper tint than light", night.sheet == "surface/0.92" and colors.themed.sheet == "surface/0.82"
+check("dark mode: deeper tint than light", night.sheet == "surface/0.92" and colors.themed.sheet == "surface/0.84"
     and night.glass == "surface/0.63", night.sheet .. " " .. night.glass)
 check("dark mode: a deeper tint stops at full", colors.pick({ ["signpost.glassTint"] = "1" }, nil, "dark").sheet == "surface/1")
 local nightLook = colors.liquidLook(night, "x", 14)
@@ -108,7 +108,7 @@ check("glass: cards without fill", day.card == "#00000000" and dark.card == "#00
 check("light glass: white pieces", string.sub(day.field, 1, 7) == "#ffffff" and string.sub(day.tag, 1, 7) == "#ffffff", day.field)
 check("light glass: dark hairlines", string.sub(day.capBorder, 1, 7) == "#000000"
     and string.sub(day.cardBorder, 1, 7) == "#000000" and string.sub(day.fieldBorder, 1, 7) == "#000000")
-check("dark glass: kit search field", dark.field == "#1e1e1ee6" and dark.fieldBorder == "#ffffff1a"
+check("dark glass: kit search field", dark.field == "#1e1e1ee6" and dark.fieldBorder == "#ffffff10" and dark.sheetShadow == "#0000007a"
     and dark.tag == "foreground/0.07", dark.field)
 check("solid: cap hairline", solid.capBorder == "foreground/0.10")
 -- Concentric: the sheet's radius is its padding plus the cards' and the header capsules' radius.

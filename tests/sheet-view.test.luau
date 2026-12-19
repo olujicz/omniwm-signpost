@@ -119,9 +119,8 @@ check("family member: full chord, capitalized", memberCaps ~= nil and fake.find(
 local ws = key(wsCard, "w1")
 check("workspace row: full width, apps at the end", ws.w == wsCard.w - 2 * wsCard.pad and key(ws, "wsSpacer") ~= nil)
 local floating = key(wsCard, "floating")
-local sep = floating and key(floating, "div")
-check("workspaces: floating list under a separator inset to the text", sep ~= nil and sep.h == colors.HAIRLINE
-    and key(sep, "lead").w == 10 and key(sep, "line").w == sep.w - 20)
+check("workspaces: floating list under a sub-heading like the families', no hairline",
+    floating ~= nil and key(floating, "div") == nil and key(floating, "heading") ~= nil and key(floating, "heading").size == 11)
 -- Every workspace row's apps start in one column.
 local appsAt = {}
 for _, child in ipairs(wsCard) do
@@ -155,7 +154,7 @@ check("header tags: plain labels, no chrome", hyper.fill == nil and hyper.border
 
 -- The sheet's glass leaves room for its shadow.
 local glass = fake.find(tree, function(n) return n.kind == "glass" end)
-check("sheet glass: room for its shadow", glass ~= nil and glass.dx == -36, glass and glass.dx)
+check("sheet glass: room for its shadow", glass ~= nil and glass.dx == -44, glass and glass.dx)
 
 -- The header's ✦ is grey like the rows' it explains; light mode's keys grey reads on the glass.
 local light = render(colors.themed)
@@ -191,6 +190,43 @@ local modeTree = view.render({ hyperGlyphs = "⌃⌥⌘", workspaces = {}, float
 local onNow = 0
 fake.walk(modeTree, function(n) if n.text == "On now" then onNow += 1 end end)
 check("window mode: both cards on now", onNow == 2, onNow)
+
+-- A separator between cards lines up with the text, past the card's padding too.
+local sepEl = fake.find(render(colors.themedDark, 1000), function(n)
+    return type(n.key) == "string" and string.sub(n.key, 1, 3) == "sep" end)
+check("sections: separator inset to the text", sepEl ~= nil
+    and key(sepEl, "lead").w == colors.themedDark.style.cardPad + 10, sepEl and key(sepEl, "lead").w)
+
+-- A lone punctuation key is spelled out; after a modifier it stays a glyph.
+local punct = view.render({ hyperGlyphs = "⌃⌥⌘", workspaces = {}, floating = {}, groups = {
+    { title = "Window mode", rows = { row(",", "Pull window into column", "pull"), row("Hyper .", "Push", "push") } },
+} }, { w = 1920, h = 1080, query = "", inputKey = "q", colors = colors.themedDark, ui = fake.ui,
+    onChange = function() end, onCancel = function() end, onKey = function() end, onOutside = function() end })
+check("lone comma spelled out", fake.find(punct, function(n) return n.text == "Comma" end) ~= nil)
+check("comma after a modifier stays a glyph", fake.find(punct, function(n) return n.text == "." end) ~= nil
+    and fake.find(punct, function(n) return n.text == "Period" end) == nil)
+
+-- Floating icons that wrap are spread evenly, no row left with a few strays.
+local many = {}
+for i = 1, 19 do many[i] = "com.example.f" .. i end
+local spread = view.render({ hyperGlyphs = "⌃⌥⌘", groups = {}, floating = many,
+    workspaces = { { name = "1", displayName = "Mail", display = "", apps = {} } } },
+    { w = 1920, h = 1080, query = "", inputKey = "q", colors = colors.themedDark, ui = fake.ui,
+    onChange = function() end, onCancel = function() end, onKey = function() end, onOutside = function() end })
+local counts = {}
+fake.walk(spread, function(n)
+    if type(n.key) == "string" and string.match(n.key, "^f%d+$") then
+        local c = 0
+        for _, ch in ipairs(n) do if ch.kind == "icon" then c += 1 end end
+        table.insert(counts, c)
+    end
+end)
+check("floating icons: rows within one of each other", #counts >= 2 and math.abs(counts[1] - counts[#counts]) <= 1,
+    table.concat(counts, ","))
+
+-- Light mode's titles read, a step darker than the keys.
+check("light mode: titles lead the keys", colors.contrast(colors.themed.muted, "#ffffff") >= 5
+    and colors.contrast(colors.themed.muted, "#ffffff") > colors.contrast(colors.themed.keys, "#ffffff"), colors.themed.muted)
 
 if failures > 0 then
     error(failures .. " test(s) failed")
