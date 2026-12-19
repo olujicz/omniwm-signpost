@@ -329,10 +329,7 @@ do
     check("mode: none when not following", onNow(mc) == nil, onNow(mc))
 end
 c.data.island.size = { w = 1920, h = 1080 }
-local escCap = key(tree, "esc")
-check("sheet: Esc cap is clickable text", escCap ~= nil and escCap.cursor == "pointer" and escCap.onClick ~= nil
-    and escCap.hover ~= escCap.fill and escCap[1] ~= nil and escCap[1].text == "Esc",
-    escCap and escCap[1] and escCap[1].text)
+check("sheet: no Esc pill (Escape and the clear button do it)", key(tree, "esc") == nil)
 
 -- The row Return runs is marked and clickable, with Return's command: a pair line too.
 local function marked(t: any): any
@@ -376,10 +373,10 @@ input.onChange(c, { text = "float" })
 row = marked(root.render(c))
 check("solid return row: hover keeps accent tint", row ~= nil and row.hover ~= nil and string.find(row.hover, "accent", 1, true) ~= nil,
     row and row.hover)
--- Clicking the Esc cap clears a query, then closes the sheet.
-escCap = key(root.render(c), "esc")
-escCap.onClick(c)
-check("esc cap click: clears query", c.state.query == "" and c.state.sheet == true)
+-- Clicking the clear button clears the query.
+local clearButton = key(root.render(c), "clear")
+clearButton.onClick(c)
+check("clear click: clears query", c.state.query == "" and c.state.sheet == true)
 -- Empty search keeps a minimum body height in both solid and glass styles.
 input = fake.find(root.render(c), function(n) return n.kind == "input" end)
 input.onChange(c, { text = "zzzzzz" })
@@ -393,12 +390,12 @@ local emptyGlassTree = root.render(c)
 local emptyGlass = key(emptyGlassTree, "emptyBox")
 local glassSheet = key(emptyGlassTree, "sheet")
 check("empty search (glass): keeps minimum height", emptyGlass ~= nil and emptyGlass.h == 160
-    and glassSheet ~= nil and glassSheet.h >= 238, glassSheet and glassSheet.h)
-escCap = key(emptyGlassTree, "esc")
-escCap.onClick(c)
-escCap = key(root.render(c), "esc")
-escCap.onClick(c)
-check("esc cap click twice: closes sheet", c.state.sheet == false)
+    and glassSheet ~= nil and glassSheet.h >= 226, glassSheet and glassSheet.h)
+key(emptyGlassTree, "clear").onClick(c)
+local cleared = root.render(c)
+check("clear click: the button goes with the query", c.state.query == "" and key(cleared, "clear") == nil)
+fake.find(cleared, function(n) return n.kind == "input" end).onCancel(c)
+check("esc after clearing: closes sheet", c.state.sheet == false)
 
 -- Look details: the solid banner's lines start at the left (as the glass banner's do); the
 -- glass look's second line is as legible as its title.

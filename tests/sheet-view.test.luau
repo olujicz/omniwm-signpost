@@ -50,12 +50,15 @@ local tree = render(colors.themedDark)
 local nav = key(tree, "card1Navigate")
 local inner = nav.w - 2 * nav.pad
 
--- Cards: a title on a hairline, rows close together under it.
-check("card: hairline outline on glass", nav.borderWidth == colors.HAIRLINE and nav.border == colors.themedDark.cardBorder,
-    nav.borderWidth)
+-- Cards: menu sections on glass, a title over rows with nothing between them, no box.
+check("card: no outline on glass", nav.border == nil and nav.borderWidth == nil, nav.borderWidth)
+check("card: no fill on glass", nav.fill == colors.themedDark.card and nav.fill == "#00000000", nav.fill)
 check("card: title row across the card", nav[1].key == "title" and nav[1].w == inner and nav[1].pad == 2)
-check("card: hairline divider under the title", nav[2].key == "div" and nav[2].h == colors.HAIRLINE and nav[2].w == inner)
-check("card: rows close together", nav.gap == 2, nav.gap)
+local title = key(nav[1], "text")
+check("card: title in the menu header's style", title ~= nil and title.size == 13 and title.weight == "bold"
+    and title.color == colors.themedDark.muted)
+check("card: no divider under the title", key(nav, "div") == nil)
+check("card: rows touch, as a menu's", nav.gap == 0, nav.gap)
 -- The glass needs the sheet's height up front: cardHeight adds up the drawn pieces.
 local function drawnHeight(card: any): number
     local h = card.pad * 2 - card.gap
@@ -65,49 +68,42 @@ local function drawnHeight(card: any): number
     return h
 end
 local lines = 0
-for _, child in ipairs(nav) do if child.key ~= "title" and child.key ~= "div" then lines += 1 end end
+for _, child in ipairs(nav) do if child.key ~= "title" then lines += 1 end end
 check("cardHeight: matches the drawn card", view.cardHeight(lines) == drawnHeight(nav), view.cardHeight(lines))
 local wsCard = key(tree, "card-workspaces")
-local wsLines = #wsCard - 2
+local wsLines = #wsCard - 1
 check("cardHeight: workspaces card with its floating list", view.cardHeight(wsLines) == drawnHeight(wsCard),
     drawnHeight(wsCard))
 
--- Rows: across the card, padded round the caps, no stray indent box.
+-- Rows: across the card, 24 high with a radius-8 highlight, as a menu's.
 local first = key(nav, "e1")
-check("row: full card width, padded, rounded", first.w == inner and first.pad == 2 and first.radius == 6 and first.h == 24)
-check("row: no indent box at the top level", key(first, "indent") == nil)
--- Action text starts on one rail down the card.
-local slots = {}
-fake.walk(nav, function(n) if n.key == "slot" then table.insert(slots, n.w) end end)
-check("row: keys in one slot width", #slots >= 3 and slots[1] == slots[2] and slots[2] == slots[3], #slots)
--- The row Return runs ends in the return mark at the card's trailing edge.
-local spacerAt, returnAt
+check("row: full card width, padded, rounded", first.w == inner and first.pad == 2 and first.radius == 8 and first.h == 24)
+-- Menu order: the action at the leading inset, a spacer, the keys, the trailing inset.
+local order = {}
+for _, child in ipairs(first) do table.insert(order, child.key or "") end
+local seq = table.concat(order, ",")
+check("row: action leads, keys trail", string.find(seq, "^lead,action,spacer,e1c,") ~= nil
+    and string.find(seq, ",trail$") ~= nil, seq)
+check("row: label medium 13", key(first, "action").size == 13 and key(first, "action").weight == "medium")
+-- The row Return runs ends in the return mark after its keys.
+local keysAt, returnAt
 for i, child in ipairs(first) do
-    if child.key == "spacer" then spacerAt = i end
+    if child.key == "e1c" then keysAt = i end
     if child.key == "return" then returnAt = i end
 end
-check("return row: spacer before the return mark", spacerAt ~= nil and returnAt == spacerAt + 1 and first[spacerAt].grow == 1)
+check("return row: return mark after the keys", keysAt ~= nil and returnAt == keysAt + 2, seq)
 -- A dimmed row stays legible.
 local dim = fake.find(nav, function(n) return n.opacity ~= nil end)
 check("dimmed row: 0.52 opacity", dim ~= nil and dim.opacity == 0.52, dim and dim.opacity)
 
--- Caps: one glyph is a square, longer labels grow; all have a hairline edge.
-local comma = fake.find(nav, function(n) return n[1] and n[1].text == "," end)
-check("cap: one glyph is square", comma ~= nil and comma.w == 20 and comma.h == 20 and comma.pad == 0)
--- A box puts its child at the start of a fixed frame; a stack centers it.
-check("cap: square glyph centered", comma ~= nil and comma.kind == "stack" and comma.align == "center", comma and comma.kind)
+-- Keys: glyphs as a menu's shortcuts, no caps; Hyper's ✦ grey like the others.
+local comma = fake.find(nav, function(n) return n.kind == "text" and n.text == "," end)
+check("key: plain glyph text", comma ~= nil and comma.size == 13 and comma.weight == "medium"
+    and comma.color == colors.themedDark.muted and comma.fill == nil and comma.border == nil)
 local member = fake.find(key(tree, "card2Tools"), function(n) return n.key == "e2m1" end)
-local memberSlot = member and key(member, "slot")
-check("family member: action on the card's rail", memberSlot ~= nil and memberSlot.w == key(key(key(tree, "card2Tools"), "e1"), "slot").w - 8 - 10,
-    memberSlot and memberSlot.w)
-local long = fake.find(nav, function(n) return n.kind == "box" and n[1] and n[1].text == "H/J/K/L" end)
-check("cap: a longer label grows", long ~= nil and long.w == nil and long.pad == 5)
-local plainCap = fake.find(key(tree, "card2Tools"), function(n) return n[1] and n[1].text == "W" end)
-check("cap: hairline edge", plainCap ~= nil and plainCap.border == colors.themedDark.capBorder
-    and plainCap.borderWidth == colors.HAIRLINE and plainCap[1].style == "rounded")
-local hyperCap = fake.find(key(tree, "card2Tools"), function(n) return n[1] and n[1].text == "✦" end)
-check("cap: Hyper tinted with the accent", hyperCap ~= nil and hyperCap.fill ~= colors.themedDark.cap
-    and string.find(hyperCap.fill, "accent", 1, true) ~= nil, hyperCap and hyperCap.fill)
+local hyperKey = fake.find(key(tree, "card2Tools"), function(n) return n.kind == "text" and n.text == "✦" end)
+check("key: Hyper grey like the others", hyperKey ~= nil and hyperKey.color == colors.themedDark.muted,
+    hyperKey and hyperKey.color)
 
 -- A family heading is a smaller, muted sub-heading; one without modifiers sits on the rail.
 local heading = fake.find(tree, function(n) return n.key == "heading" and n.text == "Window switcher" end)
@@ -115,7 +111,7 @@ check("family: muted sub-heading", heading ~= nil and heading.size == 11 and hea
 local palette = fake.find(key(tree, "card2Tools"), function(n) return n.key == "e2" end)
 check("family: plain heading, no caps", palette ~= nil and palette.kind == "column" and palette.h == 24
     and fake.find(palette, function(n) return n.text == "✦" end) == nil)
-local memberCaps = member and key(member, "slot")
+local memberCaps = member and key(member, "e2m1c")
 check("family member: full chord, capitalized", memberCaps ~= nil and fake.find(memberCaps, function(n) return n.text == "✦" end) ~= nil
     and key(member, "action").text == "Windows", member and key(member, "action").text)
 
@@ -123,12 +119,35 @@ check("family member: full chord, capitalized", memberCaps ~= nil and fake.find(
 local ws = key(wsCard, "w1")
 check("workspace row: full width, apps at the end", ws.w == wsCard.w - 2 * wsCard.pad and key(ws, "wsSpacer") ~= nil)
 local floating = key(wsCard, "floating")
-check("workspaces: floating list under a hairline", floating ~= nil and floating[1].key == "div"
-    and floating[1].h == colors.HAIRLINE)
+local sep = floating and key(floating, "div")
+check("workspaces: floating list under a separator inset to the text", sep ~= nil and sep.h == colors.HAIRLINE
+    and key(sep, "lead").w == 10 and key(sep, "line").w == sep.w - 20)
+-- Every workspace row's apps start in one column.
+local appsAt = {}
+for _, child in ipairs(wsCard) do
+    if type(child.key) == "string" and string.match(child.key, "^w%d+$") then
+        local x = 0
+        for _, part in ipairs(child) do
+            if part.key == "apps" then table.insert(appsAt, x) break end
+            x += part.w or 0
+        end
+    end
+end
+check("workspaces: apps in one column", #appsAt >= 1, #appsAt)
 
--- Header: the search field's Esc capsule is concentric with its round end; tags have hairlines.
+-- Header: the kit's Large search field, a 1 pt edge, the magnifier 10 in, no Esc pill; a clear
+-- button only while there is a query, concentric with the field's round end.
 local search = key(tree, "search")
-check("search: padded 8", search.pad == 8 and search.h == 36 and search.radius - search.pad == key(search, "esc").radius)
+check("search: Large field", search.pad == 2 and search.h == 28 and search.borderWidth == 1
+    and search.pad + key(search, "lead").w == 10)
+check("sheet: concentric with the search field", colors.themedDark.style.sheetRadius
+    == colors.themedDark.style.sheetPad + search.radius)
+check("search: no clear button when empty", key(search, "clear") == nil and key(search, "esc") == nil)
+local typed = view.render(model, { w = 1920, h = 1080, query = "win", inputKey = "q", colors = colors.themedDark, ui = fake.ui,
+    onChange = function() end, onCancel = function() end, onKey = function() end, onOutside = function() end })
+local clear = key(key(typed, "search"), "clear")
+check("search: clear button while typing", clear ~= nil and clear.onClick ~= nil and clear[1].name == "xmark.circle.fill"
+    and search.radius - clear.radius == search.pad + key(key(typed, "search"), "trail").w)
 -- (No version or layout tag: the header's array has holes before the Hyper tag.)
 local function hyperTag(t: any): any return key(t, "header")[4] end
 local hyper = hyperTag(tree)
@@ -138,12 +157,17 @@ check("header tags: plain labels, no chrome", hyper.fill == nil and hyper.border
 local glass = fake.find(tree, function(n) return n.kind == "glass" end)
 check("sheet glass: room for its shadow", glass ~= nil and glass.dx == -36, glass and glass.dx)
 
--- Light mode: the ✦ and accent titles take a darker ink that reads on light glass.
+-- The header's ✦ is grey like the rows' it explains; light mode's keys grey reads on the glass.
 local light = render(colors.themed)
 local lightHyper = fake.find(hyperTag(light), function(n) return n.text == "✦" end)
-check("light mode: ✦ in a darker ink", lightHyper ~= nil and string.sub(lightHyper.color, 1, 1) == "#"
-    and colors.contrast(lightHyper.color, "#ffffff") >= colors.TEXT_CONTRAST, lightHyper and lightHyper.color)
-check("dark mode: ✦ in the accent", fake.find(hyperTag(tree), function(n) return n.text == "✦" end).color == "accent")
+check("light mode: keys grey reads", lightHyper ~= nil and lightHyper.color == "#656565"
+    and colors.contrast(lightHyper.color, "#ffffff") >= 4.5, lightHyper and lightHyper.color)
+check("dark mode: ✦ grey", fake.find(hyperTag(tree), function(n) return n.text == "✦" end).color == colors.themedDark.keys)
+-- Sections are set apart by separators inset to the text.
+check("sections: separator between cards", fake.find(render(colors.themedDark, 1000), function(n)
+    return type(n.key) == "string" and string.sub(n.key, 1, 3) == "sep" end) ~= nil)
+-- A family's members are indented under its sub-heading.
+check("family member: indented", member ~= nil and member[1].w == 8 + 12, member and member[1].w)
 
 -- Narrow display: the action text still fits each card.
 local narrow = render(colors.themed, 1512)

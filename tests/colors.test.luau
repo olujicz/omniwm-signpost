@@ -21,7 +21,9 @@ for name in colors.themed do
 end
 
 -- Tint: how much of the surface color covers the material.
-check("default tint on themed surfaces", colors.themed.sheet == "surface/0.75", colors.themed.sheet)
+-- The sheet is dense text, so it keeps at least SHEET_TINT, more than the default.
+check("default tint on themed surfaces", colors.themed.banner == "surface/0.75" and colors.themed.sheet == "surface/0.82",
+    colors.themed.sheet)
 check("glass takes less tint", colors.themed.glass == "surface/0.525", colors.themed.glass)
 local tinted = colors.pick({ ["signpost.glassTint"] = "1" })
 check("glass tint var: Tinted surfaces", tinted.banner == "surface/0.85" and tinted.text == "foreground", tinted.banner)
@@ -86,7 +88,7 @@ check("dark mode: own set", night == colors.themedDark and night ~= colors.theme
 check("dark mode: fainter inner hairline", night.rim ~= colors.themed.rim)
 check("dark mode with a tint: cached", colors.pick({ ["signpost.glassTint"] = "0.4" }, nil, "dark")
     == colors.pick({ ["signpost.glassTint"] = "0.4" }, nil, "dark"))
-check("dark mode: deeper tint than light", night.sheet == "surface/0.9" and colors.themed.sheet == "surface/0.75"
+check("dark mode: deeper tint than light", night.sheet == "surface/0.92" and colors.themed.sheet == "surface/0.82"
     and night.glass == "surface/0.63", night.sheet .. " " .. night.glass)
 check("dark mode: a deeper tint stops at full", colors.pick({ ["signpost.glassTint"] = "1" }, nil, "dark").sheet == "surface/1")
 local nightLook = colors.liquidLook(night, "x", 14)
@@ -97,23 +99,23 @@ check("light mode: rim off, blur as given", colors.liquidLook(colors.themed, "x"
     and colors.liquidLook(colors.themed, "x", 14).blur == 14
     and colors.liquidLook(colors.themed, "x", 14).saturation == colors.themed.style.optics.saturation)
 
--- The sheet's pieces: raised white surfaces with dark hairlines on light glass, faint light
--- fills on dark glass; key caps have their own hairline.
+-- The sheet's pieces: cards with no fill of their own on glass (menu sections), a white-ish
+-- field with a faint dark edge on light glass, the kit's #1E1E1E field on dark glass.
 local day, dark = colors.themed, colors.themedDark
 -- Key caps are a faint grey on the white cards, so they don't vanish into them.
 check("light glass: grey caps on white", string.sub(day.cap, 1, 7) == "#000000")
-check("light glass: white pieces", string.sub(day.card, 1, 7) == "#ffffff"
-    and string.sub(day.field, 1, 7) == "#ffffff" and string.sub(day.tag, 1, 7) == "#ffffff", day.card)
+check("glass: cards without fill", day.card == "#00000000" and dark.card == "#00000000", day.card)
+check("light glass: white pieces", string.sub(day.field, 1, 7) == "#ffffff" and string.sub(day.tag, 1, 7) == "#ffffff", day.field)
 check("light glass: dark hairlines", string.sub(day.capBorder, 1, 7) == "#000000"
     and string.sub(day.cardBorder, 1, 7) == "#000000" and string.sub(day.fieldBorder, 1, 7) == "#000000")
-check("dark glass: light fills, sunk field", dark.card == "foreground/0.06" and dark.cap == "foreground/0.13"
-    and dark.capBorder == "foreground/0.12" and dark.field == "#00000059" and dark.tag == "foreground/0.07")
+check("dark glass: kit search field", dark.field == "#1e1e1ee6" and dark.fieldBorder == "#ffffff1a"
+    and dark.tag == "foreground/0.07", dark.field)
 check("solid: cap hairline", solid.capBorder == "foreground/0.10")
 -- Concentric: the sheet's radius is its padding plus the cards' and the header capsules' radius.
 local gs = colors.themed.style
-check("glass: concentric sheet", gs.sheetRadius == gs.sheetPad + gs.cardRadius and gs.sheetRadius == gs.sheetPad + gs.fieldRadius,
-    gs.sheetRadius)
-check("glass: hairline card outlines", gs.cardOutline and gs.cardBorderWidth == colors.HAIRLINE and solid.style.cardBorderWidth == 1)
+check("glass: concentric sheet", gs.sheetRadius == gs.sheetPad + gs.fieldRadius, gs.sheetRadius)
+check("glass: no card outlines, solid keeps them", not gs.cardOutline and solid.style.cardOutline
+    and solid.style.cardBorderWidth == 1)
 check("dark mode: calm backdrop saturation", colors.NIGHT_OPTICS.saturation > 1 and colors.NIGHT_OPTICS.saturation <= 1.2)
 
 check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")

@@ -20,7 +20,8 @@ local message = require("../message")
 local view = {}
 
 -- The header row's height: the search field and the tags beside it.
-local HEADER_H = 36
+local HEADER_H = 28
+local PANEL_MAX = 1320
 
 local colors = require("../colors")
 -- Set by view.render from env.colors and env.ui (OmniShell's `ui`, or a test's constructors) for
@@ -32,48 +33,35 @@ local U: any = nil
 -- darker ink of it, so it reads on the light glass. Set by view.render.
 local ink = C.hyper
 
--- A key cap is a square (20 × 20) for one glyph, so ",", "." and "I" don't shrink to slivers;
--- longer labels ("Space", "H/J/K/L") grow from it.
-local CAP_H = 20
+-- Shortcuts are glyphs, as in a macOS menu: SF Pro Medium 13 in the secondary color, no key
+-- caps (the macOS 27 kit's menu shortcuts). Hyper is its ✦, grey like ⌃⌥⇧⌘.
 local function capLabel(text: string): string
     return if text == "Hyper" then "✦" else text
 end
-local function square(label: string): boolean
-    return (utf8.len(label) or #label) <= 1
-end
 
--- `selected`: the cap sits on the accent-filled row that Return runs. `onClick`: the cap runs
--- its own action (a pair's next / previous key).
+-- `selected`: the key sits on the accent-filled row that Return runs. `onClick`: the key runs
+-- its own action (a pair's next / previous key), so it is a small button.
 local function cap(text: string, key: string, selected: boolean?, onClick: any?, help: string?)
-    local label = capLabel(text)
-    local hyper = text == "Hyper"
-    local color = if selected then C.onAccent elseif hyper then ink else C.text
-    local one = square(label)
-    -- A hairline edge, as a real key's; Hyper's cap is tinted with the accent so it doesn't read
-    -- as recessed beside the others.
-    -- A square cap is a stack, which centers its glyph in the fixed frame (a box puts it at the start).
-    local build = if one then U.stack else U.box
-    return build{ key = key, h = CAP_H, w = if one then CAP_H else nil, pad = if one then 0 else 5, radius = 4, center = true,
-        align = if one then "center" else nil,
-        fill = if selected then colors.alpha(C.onAccent, "33") elseif hyper then colors.alpha(C.hyper, "14") else C.cap,
-        border = if selected then nil elseif hyper then colors.alpha(C.hyper, "2e") else C.capBorder,
-        borderWidth = if selected then nil else colors.HAIRLINE,
-        onClick = onClick, cursor = if onClick then "pointer" else nil, help = help,
-        U.text{ text = label, style = "rounded", size = 11, weight = "semibold", color = color } }
+    local color = if selected then C.onAccent else C.keys
+    if not onClick then
+        return U.text{ key = key, text = capLabel(text), size = 13, weight = "medium", color = color }
+    end
+    -- No padding, so the pair's last key lines up with the other rows' keys.
+    return U.box{ key = key, pad = 0, radius = 4, center = true, hover = C.hover, onClick = onClick,
+        cursor = "pointer", help = help,
+        U.text{ text = capLabel(text), size = 13, weight = "medium", color = color } }
 end
 
--- Estimated widths of the key caps (message.estimateWidth errs wide), so a line's action text
--- can be capped to the room left in its card: text never shrinks to fit on its own.
-local CAP_GAP = 3
+-- Estimated widths of the keys (they err wide), so a line's action text can be capped to the
+-- room left in its row: text never shrinks to fit on its own.
+local CAP_GAP = 2
 local function capWidth(text: string): number
-    local label = capLabel(text)
-    if square(label) then return CAP_H end
-    -- Symbols such as arrows are about a full em wide, more than message.estimateWidth allows.
     local w = 0
-    for _, c in utf8.codes(label) do
-        w += if c < 128 then 11 * 0.62 else 11
+    for _, c in utf8.codes(capLabel(text)) do
+        -- Symbols such as ⌘ and arrows are about a full em wide.
+        w += if c < 128 then 13 * 0.62 else 14
     end
-    return math.max(CAP_H, math.ceil(w) + 10)
+    return math.ceil(w) + 4
 end
 local function capsWidth(modifiers, key: string?): number
     local w, n = 0, 0
@@ -88,7 +76,7 @@ local function capsWidth(modifiers, key: string?): number
     return w + math.max(0, n - 1) * CAP_GAP
 end
 
--- Key caps for modifiers plus key ("1–9" and "H/J/K/L" stay one cap).
+-- The keys for modifiers plus key ("1–9" and "H/J/K/L" stay one).
 local function caps(modifiers, key: string?, prefix: string, selected: boolean?)
     local row = { key = prefix, gap = CAP_GAP }
     for i, m in modifiers do
@@ -121,15 +109,14 @@ local function filled(click: Click?): boolean
     return selected(click) and C.style.returnFill
 end
 
--- Card geometry. Every row (shortcut, workspace, icons, sub-heading) is LINE_H high: 20 for
--- the caps and ROW_PAD round them, so a hover or Return fill doesn't touch the caps. The title
--- sits on a hairline divider; view.cardHeight adds it all up (native glass needs the height).
-local CARD_PAD, ROW_PAD, ROW_GAP, ROW_RADIUS = 12, 2, 2, 6
-local LINE_H, HEAD_H = CAP_H + 2 * ROW_PAD, 22
-local DIV_H = colors.HAIRLINE
+-- Section geometry, as a macOS menu's: rows 24 high with a radius-8 highlight and nothing
+-- between them, the label INSET in from the highlight's edge and the keys as far from the other
+-- one. Titles in the menu header's style. view.cardHeight adds it up (native glass needs it).
+local ROW_PAD, ROW_GAP, ROW_RADIUS, INSET = 2, 0, 8, 8
+local LINE_H, HEAD_H = 24, 26
 
 function view.cardHeight(lines: number): number
-    return 2 * CARD_PAD + HEAD_H + ROW_GAP + DIV_H + lines * (ROW_GAP + LINE_H)
+    return 2 * C.style.cardPad + HEAD_H + ROW_GAP + lines * (ROW_GAP + LINE_H)
 end
 
 -- A row across the card's inner width `w`, padded and rounded for its hover fill.
@@ -138,13 +125,21 @@ local function rowProps(props: any, w: number): any
     return props
 end
 
--- The return mark's width and the gaps of a line's parts.
+-- The return mark's width and the room between a line's parts.
 local LINE_GAP, RETURN_W = 10, 21
 
+-- The insets at a row's two ends.
+local function lead(w: number?): any
+    return U.box{ key = "lead", w = w or INSET, h = 1 }
+end
+local function finish(props: any): any
+    props[#props + 1] = U.box{ key = "trail", w = INSET, h = 1 }
+    return props
+end
+
 -- A clickable line gets a hover fill; the one Return runs is filled with the accent, like
--- Spotlight's top hit, and ends in a return symbol at the card's trailing edge. `spaced`: the
--- line already has a spacer that pushes its trailing parts to the edge.
-local function decorate(props, click: Click?, spaced: boolean?)
+-- Spotlight's top hit, and ends in a return symbol after its keys.
+local function decorate(props, click: Click?)
     if not click then return props end
     local env = click.env
     local command = click.command
@@ -153,9 +148,7 @@ local function decorate(props, click: Click?, spaced: boolean?)
     props.help = command
     props.onClick = function(ctx) env.onRun(ctx, command) end
     if not selected(click) then return props end
-    if not spaced then
-        props[#props + 1] = U.box{ key = "spacer", grow = 1, h = 1 }
-    end
+    props[#props + 1] = U.box{ key = "returnGap", w = LINE_GAP, h = 1 }
     if not C.style.returnFill then
         props.fill = colors.alpha(C.hyper, "1f")
         -- A step up from the fill, short of the return mark's own 33, so the mark stays apart.
@@ -172,35 +165,26 @@ local function decorate(props, click: Click?, spaced: boolean?)
     return props
 end
 
--- The room a line's action text has: the card's inner `width` less the row's padding, the
--- indent and the keys' slot (each with the gap after it), and the spacer and return mark (with
--- their gaps) on the row Return runs.
-local function actionWidth(width: number, indent: number?, slotW: number?, click: Click?): number
-    local used = 2 * ROW_PAD
-        + (if indent and indent > 0 then indent + LINE_GAP else 0)
-        + (if slotW then slotW + LINE_GAP else 0)
-        + (if selected(click) then 2 * LINE_GAP + RETURN_W else 0)
+-- The room a line's action text has: the row's `width` less its padding and insets, the keys
+-- with the gap before them, and the return mark (with its gap) on the row Return runs.
+local function actionWidth(width: number, keysW: number, click: Click?, indent: number): number
+    local used = 2 * ROW_PAD + 2 * INSET + indent + LINE_GAP + keysW + (if selected(click) then LINE_GAP + RETURN_W else 0)
     return math.max(40, width - used)
 end
 
--- `dim`: the key only works in the other layout; the whole line fades. `width`: the card's
--- inner width; `keysW`: the keys' estimated width; `rail`: the width of the card's keys column,
--- so action text starts on one line down the card (nil: right after the keys).
-local function line(key: string, keysEl, action: string, indent: number?, dim: boolean?, click: Click?,
-    width: number, keysW: number, rail: number?)
+-- A menu-style line: the action at the leading edge, its keys at the trailing one. `dim`: the
+-- key only works in the other layout; the whole line fades. `width`: the card's inner width;
+-- `keysW`: the keys' estimated width; `indent`: a family member's indent past the inset.
+local function line(key: string, keysEl, action: string, dim: boolean?, click: Click?, width: number, keysW: number,
+    indent: number?)
     local color = if filled(click) then C.onAccent else C.text
-    -- The estimates err wide, so the keys fit their slot; keys wider than the rail widen theirs.
-    -- An indented line's slot ends where the rail does, so its action lines up with the rest.
-    local inset = if indent and indent > 0 then indent + LINE_GAP else 0
-    local slotW = if rail then math.max(rail - inset, keysW) else keysW
-    local props = rowProps({ key = key, gap = LINE_GAP, align = "leading", opacity = if dim then 0.52 else nil }, width)
-    if indent and indent > 0 then
-        props[#props + 1] = U.box{ key = "indent", w = indent, h = 1 }
-    end
-    props[#props + 1] = if rail then U.row{ key = "slot", w = slotW, align = "leading", keysEl } else keysEl
-    props[#props + 1] = U.text{ key = "action", text = action, size = 13, color = color, lines = 1,
-        maxWidth = actionWidth(width, indent, slotW, click) }
-    return U.row(decorate(props, click))
+    local props = rowProps({ key = key, align = "leading", opacity = if dim then 0.52 else nil }, width)
+    props[#props + 1] = lead(INSET + (indent or 0))
+    props[#props + 1] = U.text{ key = "action", text = action, size = 13, weight = "medium", color = color, lines = 1,
+        maxWidth = actionWidth(width, keysW, click, indent or 0) }
+    props[#props + 1] = U.box{ key = "spacer", grow = 1, h = 1 }
+    props[#props + 1] = keysEl
+    return U.row(finish(decorate(props, click)))
 end
 
 local function splitKeys(s: string)
@@ -213,35 +197,13 @@ end
 
 local function pairWidth(entry): number
     return capsWidth(splitKeys(entry.modifiers), nil) + capWidth(entry.next) + capWidth(entry.previous)
-        + message.estimateWidth("/", 11) + 3 * CAP_GAP
+        + message.estimateWidth("/", 13) + 3 * CAP_GAP
 end
 
--- A card's keys column: as wide as its widest top-level keys, up to RAIL_SHARE of the card's
--- inner `width` so one long chord doesn't squeeze every action (wider keys push their own
--- action along).
-local RAIL_SHARE = 0.3
-local MEMBER_INDENT = 8
-local function railWidth(list, width: number): number
-    local w = 0
-    for _, entry in list do
-        if entry.kind == "shortcut" then
-            w = math.max(w, capsWidth(entry.row.modifiers, entry.row.key))
-            if entry.shifted then w = math.max(w, capsWidth(entry.shifted.modifiers, entry.shifted.key)) end
-        elseif entry.kind == "pair" then
-            w = math.max(w, pairWidth(entry))
-        elseif entry.kind == "family" then
-            -- Members are indented; their slot ends on the rail.
-            local mods = splitKeys(entry.modifiers)
-            for _, m in entry.members do
-                local all = table.move(m.modifiers, 1, #m.modifiers, #mods + 1, table.clone(mods))
-                w = math.max(w, MEMBER_INDENT + LINE_GAP + capsWidth(all, m.key))
-            end
-        end
-    end
-    return math.min(w, math.floor(width * RAIL_SHARE))
-end
+-- A family member's indent under its sub-heading.
+local MEMBER_INDENT = 12
 
--- A family sub-heading's drop from the top of its line.
+-- A family sub-heading's drop from the top of its line, so it reads with the rows below it.
 local HEADING_DROP = 7
 
 -- "windows" -> "Windows" (ASCII; a member's action after its family's name is lower case).
@@ -249,23 +211,32 @@ local function capitalize(s: string): string
     return (string.gsub(s, "^[a-z]", function(c) return string.char(string.byte(c) - 32) end))
 end
 
--- `width`: the card's inner width, for each line's action text; `rail`: its keys column.
-local function entryLines(entry, i: number, out, env, width: number, rail: number)
+-- A sub-heading in the sidebar section header's style (Bold 11, secondary), one line high.
+local function subheading(key: string, text: string, width: number, dim: boolean?)
+    return U.column{ key = key, w = width, h = LINE_H, center = false, opacity = if dim then 0.52 else nil,
+        U.box{ key = "above", w = 1, h = HEADING_DROP },
+        U.row{ key = "label", pad = ROW_PAD, align = "leading", lead(),
+            U.text{ key = "heading", text = text, size = 11, weight = "bold", color = C.muted,
+                lines = 1, maxWidth = math.max(40, width - 2 * (ROW_PAD + INSET)) } } }
+end
+
+-- `width`: the card's inner width, for each line's action text.
+local function entryLines(entry, i: number, out, env, width: number)
     local k = "e" .. i
     if entry.kind == "shortcut" then
         local r = entry.row
         local click = clickFor(env, r.actionID, r.inactive)
-        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c", filled(click)), r.action, nil, r.inactive, click,
-            width, capsWidth(r.modifiers, r.key), rail))
+        table.insert(out, line(k, caps(r.modifiers, r.key, k .. "c", filled(click)), r.action, r.inactive, click,
+            width, capsWidth(r.modifiers, r.key)))
         if entry.shifted then
             local s = entry.shifted
             local shiftClick = clickFor(env, s.actionID, s.inactive)
-            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc", filled(shiftClick)), s.action, nil,
-                s.inactive, shiftClick, width, capsWidth(s.modifiers, s.key), rail))
+            table.insert(out, line(k .. "s", caps(s.modifiers, s.key, k .. "sc", filled(shiftClick)), s.action,
+                s.inactive, shiftClick, width, capsWidth(s.modifiers, s.key)))
         end
     elseif entry.kind == "pair" then
         -- The line runs the next action (or the previous one when Return picked it); each key
-        -- cap runs its own.
+        -- runs its own.
         local nextClick = clickFor(env, entry.nextID, entry.nextInactive)
         local previousClick = clickFor(env, entry.previousID, entry.previousInactive)
         local click = if selected(previousClick) then previousClick else nextClick or previousClick
@@ -280,45 +251,47 @@ local function entryLines(entry, i: number, out, env, width: number, rail: numbe
         local keysEl = U.row{ key = k .. "c", gap = CAP_GAP,
             caps(splitKeys(entry.modifiers), nil, k .. "cm", sel),
             cap(entry.next, k .. "n", sel, nextRun, nextHelp),
-            U.text{ text = "/", size = 11, color = if sel then C.onAccent else C.muted },
+            U.text{ text = "/", size = 13, weight = "medium", color = if sel then C.onAccent else C.keys },
             cap(entry.previous, k .. "p", sel, previousRun, previousHelp) }
-        table.insert(out, line(k, keysEl, entry.action, nil, entry.inactive, click, width, pairWidth(entry), rail))
+        table.insert(out, line(k, keysEl, entry.action, entry.inactive, click, width, pairWidth(entry)))
     elseif entry.kind == "family" then
-        -- A plain sub-heading (smaller, muted) over its members, which carry the full chord. It
-        -- sits low in its line, so it reads with the rows below it, not the one above.
+        -- A sub-heading over its members, which carry the full chord and are indented under it, so
+        -- the rows after the family don't read as part of it.
         local mods = splitKeys(entry.modifiers)
-        table.insert(out, U.column{ key = k, w = width, h = LINE_H, center = false,
-            opacity = if entry.inactive then 0.52 else nil,
-            U.box{ key = "above", w = 1, h = HEADING_DROP },
-            U.row{ key = "label", pad = ROW_PAD, align = "leading",
-                U.text{ key = "heading", text = entry.name, size = 11, weight = "semibold", color = C.muted,
-                    lines = 1, maxWidth = math.max(40, width - 2 * ROW_PAD) } } })
+        table.insert(out, subheading(k, entry.name, width, entry.inactive))
         for j, m in entry.members do
             local click = clickFor(env, m.actionID, m.inactive)
             local all = table.move(m.modifiers, 1, #m.modifiers, #mods + 1, table.clone(mods))
             table.insert(out, line(k .. "m" .. j, caps(all, m.key, k .. "m" .. j .. "c", filled(click)), capitalize(m.action),
-                MEMBER_INDENT, m.inactive, click, width, capsWidth(all, m.key), rail))
+                m.inactive, click, width, capsWidth(all, m.key), MEMBER_INDENT))
         end
     end
 end
 
--- A hairline across the card's inner width `w`.
+-- A hairline across the text in a row of width `w` (a menu separator stops at the text).
 local function divider(key: string, w: number)
-    return U.box{ key = key, w = w, h = DIV_H, fill = C.cardBorder }
+    local edge = ROW_PAD + INSET
+    return U.row{ key = key, w = w, h = colors.HAIRLINE, align = "leading",
+        U.box{ key = "lead", w = edge, h = 1 },
+        U.box{ key = "line", w = w - 2 * edge, h = colors.HAIRLINE, fill = C.cardBorder } }
 end
 
--- `active`: the card for the keyboard mode that is on (accent border, "on now" beside the title).
+-- A section: its title in the menu header's style (Bold 13, secondary) over its rows. On glass it
+-- has no box of its own (whitespace sets it apart); the solid style outlines it. `active`: the
+-- card for the keyboard mode that is on (accent title and tint, "On now" beside the title).
 local function card(title: string, lines, key: string, w: number, active: boolean?)
     local S = C.style
-    local inner = w - 2 * CARD_PAD
-    local head = U.row{ key = "title", w = inner, h = HEAD_H, pad = ROW_PAD, gap = 8, align = "leading",
-        U.text{ key = "text", text = title, size = 13, weight = "bold", color = if active or S.accentTitles then ink else C.text },
+    local inner = w - 2 * S.cardPad
+    local head = U.row{ key = "title", w = inner, h = HEAD_H, pad = ROW_PAD, align = "leading", lead(),
+        U.text{ key = "text", text = title, size = 13, weight = "bold",
+            color = if active or S.accentTitles then ink else C.muted },
+        if active then U.box{ key = "onGap", w = 8, h = 1 } else nil,
         if active then U.text{ key = "on", text = "On now", size = 11, weight = "semibold", color = colors.alpha(ink, "cc") } else nil }
-    local col = { key = key, w = w, gap = ROW_GAP, pad = CARD_PAD, radius = S.cardRadius, center = false,
+    local col = { key = key, w = w, gap = ROW_GAP, pad = S.cardPad, radius = S.cardRadius, center = false,
         fill = if active then colors.alpha(C.hyper, "14") else C.card,
-        border = if active then colors.alpha(C.hyper, "99") elseif S.cardOutline then C.cardBorder else nil,
-        borderWidth = if active then S.activeBorder elseif S.cardOutline then S.cardBorderWidth else nil,
-        head, divider("div", inner) }
+        border = if not S.cardOutline then nil elseif active then colors.alpha(C.hyper, "99") else C.cardBorder,
+        borderWidth = if not S.cardOutline then nil elseif active then S.activeBorder else S.cardBorderWidth,
+        head }
     for _, l in lines do
         col[#col + 1] = l
     end
@@ -326,21 +299,23 @@ local function card(title: string, lines, key: string, w: number, active: boolea
 end
 
 local ICON = 18
-local ICON_STEP = 21
+local ICON_GAP = 4
+local ICON_STEP = ICON + ICON_GAP
 
 local function icon(app: string, key: string)
     return U.icon{ key = key, app = app, w = ICON, h = ICON, placeholder = "app.dashed", help = app }
 end
 
--- App icons in rows that fit `width`, each row indented by `indent`; appended to `out`.
+-- App icons in rows that fit `width`, each row's first icon `indent` from the row's padding;
+-- appended to `out`.
 local function iconRows(apps, width: number, indent: number, key: string, out)
-    local per = math.max(1, math.floor((width - 2 * ROW_PAD - indent) / ICON_STEP))
+    local per = math.max(1, math.floor((width - 2 * ROW_PAD - indent - INSET + ICON_GAP) / ICON_STEP))
     local rows = {}
     for j, app in apps do
         local r = rows[#rows]
         if (j - 1) % per == 0 then
-            r = rowProps({ key = key .. j, gap = ICON_STEP - ICON, align = "leading" }, width)
-            if indent > 0 then r[#r + 1] = U.box{ key = "indent", w = indent - (ICON_STEP - ICON), h = 1 } end
+            r = rowProps({ key = key .. j, gap = ICON_GAP, align = "leading" }, width)
+            r[#r + 1] = U.box{ key = "indent", w = indent - ICON_GAP, h = 1 }
             rows[#rows + 1] = r
         end
         r[#r + 1] = icon(app, "a" .. j)
@@ -350,57 +325,85 @@ local function iconRows(apps, width: number, indent: number, key: string, out)
     end
 end
 
--- A workspace row's display tag is at most this wide; its label takes the rest.
-local DISPLAY_MAX = 90
-local WS_GAP = 8
+-- A workspace row: its number, label and display tag in slots as wide as the card's widest,
+-- so every row's apps start at one column after them (APPS_GAP on); apps that don't fit go on
+-- rows below, from that same column.
+local LABEL_MAX, DISPLAY_MAX = 120, 90
+local WS_GAP, APPS_GAP = 8, 12
+local NUM_W = 14
 
 local function workspacesCard(model, w: number, env)
-    local inner = w - 2 * CARD_PAD
+    local inner = w - 2 * C.style.cardPad
     local lines = {}
+    local function labelOf(ws): string
+        return if ws.displayName ~= "" then ws.displayName else "Workspace " .. ws.name
+    end
+    -- An emoji is about 20 wide at 13 pt (with room to spare, so it isn't cut to "…"), more than message.estimateWidth allows; variation
+    -- selectors and joiners draw nothing.
+    local function labelWidth(s: string): number
+        local ascii, wide = "", 0
+        for _, c in utf8.codes(s) do
+            if c < 128 then ascii ..= utf8.char(c)
+            elseif c ~= 0xFE0F and c ~= 0x200D then wide += 22 end
+        end
+        return math.ceil(message.estimateWidth(ascii, 13) + wide)
+    end
+    local labelW, displayW = 0, 0
+    for _, ws in model.workspaces do
+        labelW = math.max(labelW, math.min(LABEL_MAX, labelWidth(labelOf(ws))))
+        if ws.display ~= "" then
+            displayW = math.max(displayW, math.min(DISPLAY_MAX, message.estimateWidth(ws.display, 11)))
+        end
+    end
+    -- Where the apps start, from the row's padding.
+    local appsAt = INSET + NUM_W + WS_GAP + labelW + (if displayW > 0 then WS_GAP + displayW else 0) + APPS_GAP
     for i, ws in model.workspaces do
         local command = if env.runs then run.workspace(ws.name) else nil
         local click = if command then { command = command, id = "workspace:" .. ws.name, env = env } else nil
         local sel = filled(click)
-        local label = if ws.displayName ~= "" then ws.displayName else "Workspace " .. ws.name
-        -- The room for the label and display tag (estimated, as for the shortcut lines): the
-        -- row's width less its padding, the name cap, the gaps and the return mark (with its
-        -- spacer) on the row Return runs.
-        local displayW = if ws.display ~= "" then math.min(DISPLAY_MAX, message.estimateWidth(ws.display, 11)) else 0
-        local fixed = 2 * ROW_PAD + capWidth(ws.name) + (if selected(click) then 2 * WS_GAP + RETURN_W else 0)
-            + (if ws.display ~= "" then WS_GAP + displayW else 0)
-        local labelW = math.max(40, inner - fixed - WS_GAP)
-        local head = rowProps({ key = "w" .. i, gap = WS_GAP, align = "leading",
-            cap(ws.name, "name", sel),
-            U.text{ key = "label", text = label, size = 13, color = if sel then C.onAccent else C.text, lines = 1,
-                maxWidth = labelW } }, inner)
-        if ws.display ~= "" then
-            head[#head + 1] = U.text{ key = "display", text = ws.display, size = 11,
-                color = if sel then C.onAccent else C.muted, lines = 1, maxWidth = displayW }
+        local head = rowProps({ key = "w" .. i, align = "leading", lead(),
+            U.row{ key = "num", w = NUM_W, align = "leading",
+                U.text{ key = "name", text = ws.name, size = 13, weight = "medium", color = if sel then C.onAccent else C.keys } },
+            U.box{ key = "numGap", w = WS_GAP, h = 1 },
+            U.row{ key = "labelSlot", w = labelW, align = "leading",
+                U.text{ key = "label", text = labelOf(ws), size = 13, weight = "medium", color = if sel then C.onAccent else C.text,
+                    lines = 1, maxWidth = labelW } } }, inner)
+        if displayW > 0 then
+            head[#head + 1] = U.box{ key = "displayGap", w = WS_GAP, h = 1 }
+            head[#head + 1] = U.row{ key = "displaySlot", w = displayW, align = "leading",
+                U.text{ key = "display", text = ws.display, size = 11,
+                    color = if sel then C.onAccent else C.keys, lines = 1, maxWidth = displayW } }
         end
-        -- The apps go on the row when they fit beside the label as drawn, at its trailing end;
-        -- else on rows below.
-        local used = fixed + WS_GAP + math.min(labelW, message.estimateWidth(label, 13))
-        if used + WS_GAP + #ws.apps * (ICON + WS_GAP) <= inner then
-            if #ws.apps > 0 then head[#head + 1] = U.box{ key = "wsSpacer", grow = 1, h = 1 } end
+        -- The apps go on the row when they fit before its trailing inset (and the return mark on
+        -- the row Return runs); else on rows below.
+        local room = inner - 2 * ROW_PAD - appsAt - INSET - (if selected(click) then LINE_GAP + RETURN_W else 0)
+        local fits = #ws.apps * ICON_STEP - ICON_GAP <= room
+        if fits and #ws.apps > 0 then
+            head[#head + 1] = U.box{ key = "appsGap", w = APPS_GAP, h = 1 }
+            local apps = { key = "apps", gap = ICON_GAP }
             for j, app in ws.apps do
-                head[#head + 1] = icon(app, "a" .. j)
+                apps[#apps + 1] = icon(app, "a" .. j)
             end
-            table.insert(lines, U.row(decorate(head, click, #ws.apps > 0)))
-        else
-            table.insert(lines, U.row(decorate(head, click)))
-            iconRows(ws.apps, inner, 30, "w" .. i .. "i", lines)
+            head[#head + 1] = U.row(apps)
+        end
+        head[#head + 1] = U.box{ key = "wsSpacer", grow = 1, h = 1 }
+        table.insert(lines, U.row(finish(decorate(head, click))))
+        if not fits then
+            iconRows(ws.apps, inner, appsAt, "w" .. i .. "i", lines)
         end
     end
     if #model.floating > 0 then
         -- Without workspace rows the card is just this list, under its own title; with them, a
-        -- hairline and a sub-heading set it apart. One line high, like the rows.
+        -- separator and a sub-heading set it apart. One line high, like the rows.
         if #model.workspaces > 0 then
-            table.insert(lines, U.column{ key = "floating", w = inner, h = LINE_H, gap = 6, center = false,
+            table.insert(lines, U.column{ key = "floating", w = inner, h = LINE_H, center = false,
+                U.box{ key = "above", w = 1, h = 3 },
                 divider("div", inner),
-                U.row{ key = "label", pad = ROW_PAD, align = "leading",
-                    U.text{ key = "text", text = "Always floating", size = 11, weight = "semibold", color = C.muted } } })
+                U.box{ key = "below", w = 1, h = 2 },
+                U.row{ key = "label", pad = ROW_PAD, align = "leading", lead(),
+                    U.text{ key = "text", text = "Always floating", size = 11, weight = "bold", color = C.muted } } })
         end
-        iconRows(model.floating, inner, 0, "f", lines)
+        iconRows(model.floating, inner, INSET, "f", lines)
     end
     local title = if #model.workspaces > 0 then "Workspaces" else "Always floating"
     return card(title, lines, "card-workspaces", w), #lines
@@ -411,12 +414,13 @@ function view.render(model, env)
     U = env.ui or ui
     ink = colors.accentText(C, "blue", message.ACCENTS.blue.hex, C.hyper)
     local narrow = env.w < 1440
-    local panelW = math.floor(env.w * (if narrow then 0.95 else 0.75))
+    -- At most PANEL_MAX wide, so a short action isn't far from its keys.
+    local panelW = math.min(PANEL_MAX, math.floor(env.w * (if narrow then 0.95 else 0.75)))
     local panelH = math.floor(env.h * 0.94)
     local columns = if narrow then 2 else 3
     local S = C.style
     local inner = panelW - 2 * S.sheetPad
-    local colW = math.floor((inner - (columns - 1) * S.gap) / columns)
+    local colW = math.floor((inner - (columns - 1) * S.colGap) / columns)
 
     -- Cards in group order, Workspaces last; layout.columns balances the column heights.
     local cards, sizes = {}, {}
@@ -424,9 +428,8 @@ function view.render(model, env)
     for g, group in model.groups do
         local lines = {}
         local list = entries.make(group.rows)
-        local rail = railWidth(list, colW - 2 * CARD_PAD)
         for i, entry in list do
-            entryLines(entry, i, lines, env, colW - 2 * CARD_PAD, rail)
+            entryLines(entry, i, lines, env, colW - 2 * S.cardPad)
         end
         -- The active mode's cards ("Window mode" and "Window mode: sizing") go first, in order,
         -- so they land top left.
@@ -448,6 +451,11 @@ function view.render(model, env)
     end
     for i, c in layout.columns(sizes, columns) do
         local col = cols[c]
+        -- Without card boxes, a menu's separator between sections (inset to the text).
+        if #col > 0 and not S.cardOutline then
+            col[#col + 1] = divider("sep" .. i, colW)
+            heights[c] += S.gap + colors.HAIRLINE
+        end
         col[#col + 1] = cards[i]
         heights[c] += S.gap + view.cardHeight(sizes[i] - 2)
     end
@@ -461,37 +469,42 @@ function view.render(model, env)
             U.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
                 else "No cheat-sheet data yet", size = 15, color = C.muted, lines = 1, maxWidth = inner - 40 } }
     else
-        local row = { key = "cols", gap = S.gap, center = false }
+        local row = { key = "cols", gap = S.colGap, center = false }
         for c = 1, columns do
             row[#row + 1] = U.column(cols[c])
         end
         body = U.row(row)
     end
 
-    -- Search: one field with the glass inside, no system focus ring; Hyper as a badge. Sized as
-    -- the macOS 27 UI Kit's XL search field: 36 high, SF Pro 13. Padded 8, so the Esc capsule (20
-    -- high, radius 10) sits 8 in from the field's round end (radius 18): concentric.
-    local search = U.row{ key = "search", h = HEADER_H, gap = 8, pad = 8, radius = S.fieldRadius, grow = 1,
-        fill = C.field, border = C.fieldBorder, borderWidth = colors.HAIRLINE,
+    -- Search: one field with the glass inside, no system focus ring. Sized as the macOS 27 UI
+    -- Kit's Large search field: 28 high, SF Pro 13, the magnifying glass 10 in, a 1 pt edge, and
+    -- a clear button only while there is text (Escape clears it too, then closes the sheet),
+    -- 4 in from the field's round end: concentric (14 = 10 + 4).
+    local search = U.row{ key = "search", h = HEADER_H, pad = 2, radius = S.fieldRadius, grow = 1,
+        fill = C.field, border = C.fieldBorder, borderWidth = 1,
+        U.box{ key = "lead", w = 8, h = 1 },
         U.symbol{ key = "glass", name = "magnifyingglass", size = 13, weight = "medium", color = C.muted, w = 16 },
-        U.input{ key = env.inputKey, placeholder = if env.runs then "Search shortcuts, keys or apps · click or ↩ to run" else "Search shortcuts, keys or apps",
+        U.box{ key = "mid", w = 6, h = 1 },
+        U.input{ key = env.inputKey, placeholder = "Search shortcuts, keys or apps",
             -- multiline: the editor behind it draws no system focus ring (the one-line field
             -- does, and the shell can't turn it off). A typed Return is removed by sheetlayer.luau,
             -- which remounts the field with `text` (the shell applies it only when not editing).
             text = env.query, multiline = true, wrap = false, focus = true, focusRing = false,
             size = 13, color = C.text, grow = 1, h = 24, -- shorter shows the editor's scroller
             onChange = env.onChange, onCancel = env.onCancel },
-        -- A capsule, like the field's own clear button, so it nests in the field's round end.
-        U.box{ key = "esc", h = 20, pad = 7, radius = 10, fill = C.esc, hover = C.cap, center = true,
-            cursor = "pointer", help = "Esc clears, then closes", onClick = env.onCancel,
-            U.text{ text = "Esc", size = 11, weight = "semibold", color = C.muted } },
+        if env.query ~= "" then U.box{ key = "clearGap", w = 4, h = 1 } else nil,
+        if env.query ~= "" then U.box{ key = "clear", h = 20, w = 20, radius = 10, center = true,
+            cursor = "pointer", help = "Clear (Esc)", onClick = env.onCancel,
+            U.symbol{ name = "xmark.circle.fill", size = 13, color = C.muted } } else nil,
+        U.box{ key = "trail", w = 2, h = 1 },
     }
     -- Plain labels, not capsules: they aren't buttons, so they don't wear a control's chrome. The
-    -- accent only on the ✦ (as on the key caps).
+    -- ✦ grey, as in the rows it explains; it ends where the last column's keys do.
     local hyper = U.row{ key = "hyper", h = HEADER_H, gap = 6, pad = 6,
-        U.text{ text = "✦", size = 13, weight = "semibold", color = ink },
+        U.text{ text = "✦", size = 13, weight = "medium", color = C.keys },
         U.text{ text = "Hyper", size = 13, weight = "medium", color = C.text },
-        U.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = C.muted } }
+        U.text{ text = model.hyperGlyphs, size = 13, weight = "medium", color = C.keys },
+        U.box{ key = "trail", w = S.cardPad + ROW_PAD + INSET - 6 - 6, h = 1 } }
     -- The focused workspace's layout, when the sheet dims keys for the other one.
     local layoutTag = if env.layout then U.row{ key = "layout", h = HEADER_H, gap = 6, pad = 6,
         U.symbol{ key = "symbol", name = if env.layout == "dwindle" then "square.split.2x2" else "rectangle.split.3x1",

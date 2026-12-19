@@ -23,6 +23,8 @@ export type Style = {
     sheetMaterial: string?, -- the cheat sheet, where it isn't native glass (sheetBlur)
     sheetPad: number, sheetRadius: number, sheetGap: number, gap: number,
     cardRadius: number, fieldRadius: number, activeBorder: number,
+    colGap: number, -- room between the sheet's columns
+    cardPad: number, -- a card's padding: small on glass, where cards have no box (whitespace sets them apart)
     cardBorderWidth: number, -- the cards' outline (cardOutline): a hairline on glass
     sheetShadowRadius: number?, sheetShadowY: number, sheetBounce: number,
     accentTitles: boolean, -- every card title in the accent, not only the active card's
@@ -52,6 +54,7 @@ export type Colors = {
     -- sheet
     sheet: string, sheetBorder: string, sheetShadow: string, cap: string, capBorder: string, card: string, cardBorder: string,
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
+    keys: string, -- the sheet's shortcut glyphs and workspace numbers: secondary text that still reads
     -- column map
     segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string,
     rim: string?, -- light edge on glass surfaces (glass style only)
@@ -66,12 +69,12 @@ local STYLES: { [string]: Style } = {
     glass = {
         name = "glass", defaultLook = "glass",
         -- Concentric corners: the sheet's radius is its padding plus the radius of what sits in
-        -- it, at the top (the 36-high capsule search field and tags, as macOS 27's search fields
-        -- are) and below (the cards): 14 + 18 = 32 for both.
-        sheetPad = 14, sheetRadius = 32, sheetGap = 14, gap = 12, cardRadius = 18, fieldRadius = 18, activeBorder = 1,
+        -- it, at the top (the 28-high capsule search field, the kit's Large one, and tags): 12 + 14 = 26, near a macOS popover's 20. Cards have no box, as a menu's sections
+        -- don't; the active mode's tint is concentric with its rows' highlight (8 + 4 = 12).
+        sheetPad = 12, sheetRadius = 26, sheetGap = 14, gap = 12, colGap = 22, cardRadius = 12, cardPad = 4, fieldRadius = 14, activeBorder = 1,
         cardBorderWidth = colors.HAIRLINE,
         sheetShadowY = 8, sheetBounce = 0.05,
-        accentTitles = false, cardOutline = true, returnFill = true,
+        accentTitles = false, cardOutline = false, returnFill = true,
         motion = { response = 0.32, bounce = 0.08 },
         blur = 30,
         liquidBlur = 14,
@@ -81,7 +84,7 @@ local STYLES: { [string]: Style } = {
     solid = {
         name = "solid", defaultLook = "banner",
         sheetMaterial = "popover",
-        sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, cardRadius = 14, fieldRadius = 12, activeBorder = 1.5,
+        sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, colGap = 14, cardRadius = 14, cardPad = 12, fieldRadius = 12, activeBorder = 1.5,
         cardBorderWidth = 1,
         sheetShadowRadius = 30, sheetShadowY = 10, sheetBounce = 0.1,
         accentTitles = true, cardOutline = true, returnFill = false,
@@ -130,11 +133,12 @@ end
 -- accent), and the glass's own rim lit from above for an edge.
 colors.NIGHT_TINT = 1.2
 colors.NIGHT_BLUR = 1.5
-colors.SHEET_TINT = { dark = 0.6, light = 0.5 }
+colors.SHEET_TINT = { dark = 0.92, light = 0.82 }
 colors.NIGHT_OPTICS = { saturation = 1.18, rim = 0.1, light = { x = 0, y = -1 } }
 
 local GLASS_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "accentForeground",
+    keys = "secondaryForeground",
     bannerBorder = "foreground/0.08", shadow = "shadow/0.1", shadowStrong = "shadow/0.32",
     sheetBorder = "foreground/0.1", sheetShadow = "shadow/0.32", cap = "foreground/0.12", capBorder = "foreground/0.12",
     card = "foreground/0.05", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.07",
@@ -143,16 +147,18 @@ local GLASS_THEMED = {
 }
 
 local GLASS_NIGHT_PIECES: { [string]: string } = {
-    card = "foreground/0.06", cardBorder = "foreground/0.09",
+    card = "#00000000", cardBorder = "foreground/0.09",
     cap = "foreground/0.13", capBorder = "foreground/0.12",
-    field = "#00000059", fieldBorder = "foreground/0.10",
+    field = "#1e1e1ee6", fieldBorder = "#ffffff1a",
     tag = "foreground/0.07",
 }
 local GLASS_DAY_PIECES: { [string]: string } = {
-    card = "#ffffffe6", cardBorder = "#00000024",
+    card = "#00000000", cardBorder = "#00000018",
     cap = "#0000000a", capBorder = "#00000029",
-    field = "#ffffffcc", fieldBorder = "#00000029",
+    field = "#ffffffcc", fieldBorder = "#0000001f",
     tag = "#ffffff80",
+    -- Light glass washes out the system's secondary grey (about 3.9:1); this one reads (4.5:1+).
+    keys = "#656565",
 }
 
 -- Solid style ---------------------------------------------------------------------------
@@ -161,6 +167,7 @@ local GLASS_DAY_PIECES: { [string]: string } = {
 
 local SOLID_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "#ffffff",
+    keys = "secondaryForeground",
     banner = "surface", bannerBorder = "foreground/0.08",
     shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
     sheet = "surface/0.94", sheetBorder = "foreground/0.08", sheetShadow = "shadow/0.5", cap = "foreground/0.12",
