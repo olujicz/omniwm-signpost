@@ -25,6 +25,8 @@ check("group: columns on screen", catalog.group("setVisibleContainers") == G.col
 check("group: dwindle resizes", catalog.group("resizeInDirection") == G.columns and catalog.group("resizeGrow") == G.columns)
 check("group: settings", catalog.group("openSettings") == G.tools)
 check("group: alignColumn", catalog.group("alignColumn") == G.columns)
+check("group: setCenterFocusedColumn", catalog.group("setCenterFocusedColumn") == G.columns)
+check("layoutOf: setCenterFocusedColumn shared", catalog.layoutOf("setCenterFocusedColumn.always") == nil)
 check("names: 0.9", catalog.names["undo"] ~= nil and catalog.names["setVisibleContainers"] ~= nil
     and catalog.names["resizeInDirection.left"] ~= nil and catalog.names["openSettings"] ~= nil)
 check("layoutOf: shared", catalog.layoutOf("focus.left") == nil)

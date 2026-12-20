@@ -87,6 +87,8 @@ local WORDED: { [string]: { command: string, words: { [string]: string | boolean
     move = { command = "move", words = DIRECTIONS },
     moveColumn = { command = "move-column", words = DIRECTIONS },
     alignColumn = { command = "align-column", words = { left = true, center = true, right = true } },
+    setCenterFocusedColumn = { command = "set-center-focused-column", words = {
+        never = true, always = true, onOverflow = "on-overflow" } },
     moveWindowToMonitor = { command = "move-to-monitor", words = DIRECTIONS },
     preselect = { command = "preselect", words = DIRECTIONS },
     resizeInDirection = { command = "resize-direction", words = DIRECTIONS },

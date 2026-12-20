@@ -15,6 +15,9 @@ catalog.names = {
     ["consumeWindowIntoColumn"] = "Pull window into column", ["expelWindowFromColumn"] = "Push window out of column",
     -- OmniWM after 0.9 replaced centerColumn with alignColumn.left, .center and .right.
     ["alignColumn.center"] = "Center column",
+    -- Added after OmniWM 0.9.5: switch the saved Center Focused Column setting.
+    ["setCenterFocusedColumn.never"] = "Centering: never", ["setCenterFocusedColumn.always"] = "Centering: always",
+    ["setCenterFocusedColumn.onOverflow"] = "Centering: on overflow",
     ["switchWorkspace"] = "Go to workspace", ["moveToWorkspace"] = "Send window to workspace",
     ["workspaceBackAndForth"] = "Last workspace on this screen",
     ["focusMonitorPrevious"] = "Previous monitor", ["focusMonitorNext"] = "Next monitor",
@@ -153,7 +156,7 @@ function catalog.group(base: string): string
     if base == "toggleWorkspaceLayout" then return catalog.Group.tools end
     if has((string.gsub(base, "[A-Z]", string.lower)), "workspace") or has(base, "Monitor") then return catalog.Group.workspaces end
     if has(base, "Span") or has(base, "Size") or has(base, "Fullscreen") or has(base, "resize")
-        or base == "setVisibleContainers" or base == "centerColumn" or base == "alignColumn" or base == "centerVisibleColumns" or base == "toggleColumnTabbed" then
+        or base == "setVisibleContainers" or base == "centerColumn" or base == "alignColumn" or base == "setCenterFocusedColumn" or base == "centerVisibleColumns" or base == "toggleColumnTabbed" then
         return catalog.Group.columns
     end
     if has(base, "Float") or has(base, "Scratchpad") or base == "closeFocusedWindow" or base == "undo"
