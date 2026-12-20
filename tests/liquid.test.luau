@@ -45,6 +45,9 @@ check("cover tints the content and draws the hairline", body.fill == "surface/0.
 check("sheen: a hairline all round, inside the edge", sheen.key == "sheen" and sheen.w == 99 and sheen.h == 49
     and sheen.dx == 0.5 and sheen.border == "s" and sheen.borderWidth == 0.5)
 check("no sheen without one", out[4] == nil)
+local inner = covered[2][1]
+check("covered: the glass shape sits a hairline in, concentric, so its circular corners stay under the cover",
+    inner.w == 99 and inner.h == 49 and inner.dx == 24.5 and inner.dy == 24.5 and inner.radius == 19.5, inner.w)
 
 local roomy = liquid({ key = "r" }, 100, 50, 20, { fill = "f", margin = 36 }, kind("row"), {}, k)
 check("margin: more room for a big shadow", roomy[2].w == 172 and roomy[2].dx == -36 and roomy[2][1].dx == 36,

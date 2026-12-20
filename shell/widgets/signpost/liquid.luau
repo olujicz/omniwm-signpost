@@ -21,6 +21,12 @@ local HAIRLINE = 0.5 -- colors.HAIRLINE (tests load this file without colors)
 
 return function(outer, w: number, h: number, radius: number, look, build, props, u)
     local margin = look.margin or MARGIN
+    -- Under a cover the glass shape sits a hairline in, with a concentric radius. The glass's
+    -- corners are circular arcs and the cover's are continuous (squircle) ones, which run inside
+    -- a circle of the same radius near where the edges straighten: at full size the glass and its
+    -- bright rim peek out past the cover there, a second edge on every corner. A hairline in, the
+    -- circle stays inside the cover (checked for radii 8–30) and the cover's edge hides the seam.
+    local inset = if look.cover then HAIRLINE else 0
     outer.w, outer.h = w, h
     outer[#outer + 1] = u.box{ key = "solidify", w = w, h = h, radius = radius, align = "topLeading",
         material = "regular", blurRadius = 0, saturation = 1, decorative = true }
@@ -28,7 +34,8 @@ return function(outer, w: number, h: number, radius: number, look, build, props,
         align = "topLeading", fill = look.fill, blurRadius = look.blur, saturation = look.saturation,
         rim = look.rim, light = look.light, blend = 0,
         shadow = look.shadow, shadowRadius = look.shadowRadius or 16, shadowOffset = look.shadowOffset or { x = 0, y = 4 },
-        u.shape{ key = "shape", w = w, h = h, radius = radius, align = "topLeading", dx = margin, dy = margin, hit = false } }
+        u.shape{ key = "shape", w = w - 2 * inset, h = h - 2 * inset, radius = math.max(0, radius - inset),
+            align = "topLeading", dx = margin + inset, dy = margin + inset, hit = false } }
     -- Same size as the stack, so its own `align` (often its children's alignment) can't move it.
     props.w, props.h = w, h
     props.key = props.key or "content"

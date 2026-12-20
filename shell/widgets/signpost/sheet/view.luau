@@ -283,7 +283,7 @@ end
 local function divider(key: string, w: number, outer: number?)
     local edge = (outer or 0) + ROW_PAD + INSET
     return U.row{ key = key, w = w, h = colors.HAIRLINE, align = "leading",
-        U.box{ key = "lead", w = edge, h = 1 },
+        U.box{ key = "lead", w = edge, h = colors.HAIRLINE },
         U.box{ key = "line", w = w - 2 * edge, h = colors.HAIRLINE, fill = C.cardBorder } }
 end
 
