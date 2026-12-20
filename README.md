@@ -14,7 +14,7 @@ Signpost adds a searchable keyboard cheat sheet and window notices to [OmniWM](h
 
 ## What it does
 
-**Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. Type to filter. Esc clears the search, and a second Esc closes the panel.
+**Cheat sheet.** Press Hyper+/ for a panel with every shortcut in your `settings.luau`, plus your workspaces and the apps assigned to them. It lists your mouse shortcuts too: the modifier + scroll that moves between columns, and modifier + drag to move or resize a tiled window when you turn those on in `gestures`. Type to filter. When nothing matches what you typed, the sheet lets you skip letters and words, so `cntr` finds "Center column". Esc clears the search, and a second Esc closes the panel.
 
 The sheet also runs what it lists. Click a row to run that action, or a workspace to switch to it. Type a few letters and press Return to run the first match, which the sheet marks with ↩. A numbered row such as "Go to workspace 1–9" runs by Return when you type its key, as in `hyper 2`. For example, Hyper+/ then `float` and Return toggles the focused window between tiled and floating.
 

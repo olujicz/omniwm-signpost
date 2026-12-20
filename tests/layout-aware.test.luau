@@ -26,6 +26,11 @@ check("group: dwindle resizes", catalog.group("resizeInDirection") == G.columns 
 check("group: settings", catalog.group("openSettings") == G.tools)
 check("group: alignColumn", catalog.group("alignColumn") == G.columns)
 check("group: setCenterFocusedColumn", catalog.group("setCenterFocusedColumn") == G.columns)
+check("groupOf: mouse rows", catalog.groupOf("signpost.mouseMove") == G.windows
+    and catalog.groupOf("signpost.mouseScroll") == G.navigate and catalog.groupOf("signpost.bring") == G.tools
+    and catalog.groupOf("alignColumn.left") == G.columns)
+check("layoutOf: wheel scrolls niri only", catalog.layoutOf("signpost.mouseScroll") == "niri"
+    and catalog.layoutOf("signpost.mouseMove") == nil)
 check("layoutOf: setCenterFocusedColumn shared", catalog.layoutOf("setCenterFocusedColumn.always") == nil)
 check("names: 0.9", catalog.names["undo"] ~= nil and catalog.names["setVisibleContainers"] ~= nil
     and catalog.names["resizeInDirection.left"] ~= nil and catalog.names["openSettings"] ~= nil)

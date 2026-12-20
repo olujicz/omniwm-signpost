@@ -92,7 +92,18 @@ m = cheatsheet.model({ appRules = {
 check("listsEachFloatingAppOnce", same(m.floating, { "a" }))
 
 local p = cheatsheet.payload({ hotkeys = { { binding = "Hyper+S", id = "a" } } })
-check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"},{"binding":"Option+Command+Z","id":"undo"},{"binding":"Option+Shift+Command+Z","id":"redo"}],"hyper":"Control+Option+Command","modeKeys":[],"switcher":[],"workspaces":[]}', p)
+local mouse = cheatsheet.mouse({ gestures = { mouseMoveModifier = "controlOption", mouseResizeModifier = "commandShift",
+    scrollModifierKey = "controlOptionCommandShift" } })
+check("mouse: all three", same(mouse, {
+    { id = "signpost.mouseMove", binding = "Control+Option+Drag" },
+    { id = "signpost.mouseResize", binding = "Command+Shift+Right Drag" },
+    { id = "signpost.mouseScroll", binding = "Control+Option+Command+Shift+Scroll" },
+}))
+check("mouse: defaults are scroll only", same(cheatsheet.mouse({}), { { id = "signpost.mouseScroll", binding = "Option+Shift+Scroll" } }))
+check("mouse: off and scroll disabled", #cheatsheet.mouse({ gestures = { mouseMoveModifier = "off", scrollEnabled = false } }) == 0)
+check("mouse: unknown chord", cheatsheet.chordModifiers("optionHyper") == nil and cheatsheet.chordModifiers(42) == nil
+    and cheatsheet.chordModifiers("optionOption") == nil)
+check("payload is JSON", p == '{"floating":[],"hotkeys":[{"binding":"Hyper+S","id":"a"},{"binding":"Option+Command+Z","id":"undo"},{"binding":"Option+Shift+Command+Z","id":"redo"}],"hyper":"Control+Option+Command","modeKeys":[],"mouse":[{"binding":"Option+Shift+Scroll","id":"signpost.mouseScroll"}],"switcher":[],"workspaces":[]}', p)
 
 -- Float rules (TileCue's floatRules): only a rule that floats every window, and isn't contested by
 -- another layout for the same app, lists the app as always floating.

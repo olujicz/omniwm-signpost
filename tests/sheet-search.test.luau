@@ -181,6 +181,27 @@ local perQuery = (os.clock() - started) / 10
 check("search stays fast (" .. string.format("%.1f", perQuery * 1000) .. " ms/query)", perQuery < 0.01)
 
 
+-- Loose search: letters in order from a word start, only when nothing matches as typed.
+local function shown(model: any, query: string): { string }
+    local out = {}
+    for _, g in search.filter(model, query).groups do
+        for _, r in g.rows do
+            if r.actionID ~= "signpost.cheatSheet" then table.insert(out, r.action) end
+        end
+    end
+    return out
+end
+m = make({ hotkeys = hk({ { "alignColumn.center", "Hyper+C" }, { "toggleFocusedWindowFloating", "Hyper+F" },
+    { "closeFocusedWindow", "Hyper+W" } }), workspaces = { ws("Chat", { "Slack" }) } })
+check("loose: skipped letters", list(shown(m, "cntr")) == "Center column", list(shown(m, "cntr")))
+check("loose: across words", list(shown(m, "fl tile")) == "Float / tile window", list(shown(m, "fl tile")))
+check("loose: skipped words", list(shown(m, "flwin")) == "Float / tile window", list(shown(m, "flwin")))
+check("loose: only after direct matches", list(shown(m, "close")) == "Close window", list(shown(m, "close")))
+check("loose: from a word start only", #shown(m, "ntr") == 0, list(shown(m, "ntr")))
+check("loose: one letter never", #shown(m, "q") == 0, list(shown(m, "q")))
+check("loose: workspaces too", names(search.filter(m, "slck").workspaces) == "Chat", names(search.filter(m, "slck").workspaces))
+check("loose: not in direct search", #search.groups(m, "cntr") == 0)
+
 -- Review fixes: folding beyond Latin-1.
 check("fold: Latin Extended-A", search.fold("Čet Šđž Łódź") == "cet sdz lodz", search.fold("Čet Šđž Łódź"))
 check("fold: Cyrillic and Greek capitals", search.fold("ПОЧТА Ωμέγα") == "почта ωμέγα", search.fold("ПОЧТА Ωμέγα"))

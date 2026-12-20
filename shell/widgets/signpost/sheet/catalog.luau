@@ -8,6 +8,9 @@ catalog.names = {
     -- Bound by Signpost (config/signpost/setup.luau), not OmniWM hotkeys.
     ["signpost.windowState"] = "Window state & why",
     ["signpost.bring"] = "Bring the window that opened elsewhere",
+    -- Mouse shortcuts from settings.luau's gestures (config/signpost/cheatsheet.luau).
+    ["signpost.mouseMove"] = "Move tiled window", ["signpost.mouseResize"] = "Resize tiled window",
+    ["signpost.mouseScroll"] = "Scroll columns",
     ["focus"] = "Focus window", ["move"] = "Move window",
     ["focusPrevious"] = "Previously focused window",
     ["focusColumnFirst"] = "First column", ["focusColumnLast"] = "Last column",
@@ -149,6 +152,17 @@ local function has(s: string, part: string): boolean
     return string.find(s, part, 1, true) ~= nil
 end
 
+-- Ids whose card isn't their base's (Signpost's own ids share the base "signpost").
+local BY_ID: { [string]: string } = {
+    ["signpost.mouseMove"] = catalog.Group.windows, ["signpost.mouseResize"] = catalog.Group.windows,
+    ["signpost.mouseScroll"] = catalog.Group.navigate,
+}
+
+-- The card for an action id: its own, else its base's.
+function catalog.groupOf(id: string): string
+    return BY_ID[id] or catalog.group(string.match(id, "^[^.]*") or id)
+end
+
 function catalog.group(base: string): string
     if navigation[base] then return catalog.Group.navigate end
     if modeActions[base] then return catalog.Group.windowMode end
@@ -195,11 +209,13 @@ for _, id in { "moveToRoot", "preselect", "preselectClear", "resizeFocusedWindow
     "resizeInDirection", "resizeShrink", "swapSplit", "toggleSplit" } do
     LAYOUT_ONLY[id] = "dwindle"
 end
+-- The wheel scrolls Niri columns only.
+LAYOUT_ONLY["signpost.mouseScroll"] = "niri"
 
 -- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
 function catalog.layoutOf(actionID: string): string?
     local base = string.match(actionID, "^[^.]*") or actionID
-    return LAYOUT_ONLY[base]
+    return LAYOUT_ONLY[actionID] or LAYOUT_ONLY[base]
 end
 
 return catalog

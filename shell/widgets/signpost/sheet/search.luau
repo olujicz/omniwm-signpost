@@ -35,6 +35,9 @@ function search.make(data: any, options: any): Model
     for _, s in data.switcher or {} do
         table.insert(hotkeys, s)
     end
+    for _, s in data.mouse or {} do
+        table.insert(hotkeys, s)
+    end
     local workspaces = {}
     if options.showWorkspaces ~= false then
         for _, w in data.workspaces or {} do
@@ -152,6 +155,36 @@ local function textMatches(t: Text, term: string): boolean
         return t.words[term] == true
     end
     return string.find(t.text, term, 1, true) ~= nil
+end
+
+-- A loose match, for a query nothing matches as typed: the term's letters in order, from the
+-- start of a word, skipping letters and words between them ("cntr" finds "center", "fl win"
+-- finds "float window"). Terms of one character never match loosely.
+local function looseMatches(t: Text, term: string): boolean
+    local want = chars(term)
+    if #want < 2 then return false end
+    local s = t.text
+    local start = 1
+    while true do
+        local at = string.find(s, want[1], start, true)
+        if not at then return false end
+        local before = if at > 1 then string.byte(s, at - 1) else nil
+        -- A word starts after a space or other ASCII symbol (folded text has no capitals).
+        if before == nil or (before < 128 and not string.match(string.char(before), "[0-9a-z]")) then
+            local pos = at + #want[1]
+            local ok = true
+            for i = 2, #want do
+                local found = string.find(s, want[i], pos, true)
+                if not found then
+                    ok = false
+                    break
+                end
+                pos = found + #want[i]
+            end
+            if ok then return true end
+        end
+        start = at + 1
+    end
 end
 
 local GLYPH_NAMES: { [string]: string } = {}
@@ -310,8 +343,9 @@ local labelCache: { [any]: Text } = setmetatable({}, { __mode = "k" }) :: any
 local bindingCache: { [any]: { KeyBinding } } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Rows whose label, group or keys match every term. The last term also matches key names by
--- prefix, so results stay put while a key name ("hyp…", "shi…") is being typed.
-function search.groups(model: Model, query: string): { any }
+-- prefix, so results stay put while a key name ("hyp…", "shi…") is being typed. With `loose`,
+-- a term may also match the label loosely (looseMatches).
+function search.groups(model: Model, query: string, loose: boolean?): { any }
     local terms = search.terms(query)
     if #terms == 0 then return model.groups end
     -- "hyper+2" names a chord: match keys only, and only bindings whose every modifier it names.
@@ -333,7 +367,7 @@ function search.groups(model: Model, query: string): { any }
             if not isChord then
                 keep = true
                 for _, term in terms do
-                    if not textMatches(label, term) then
+                    if not (textMatches(label, term) or (loose and looseMatches(label, term))) then
                         keep = false
                         break
                     end
@@ -365,16 +399,16 @@ function search.groups(model: Model, query: string): { any }
     return out
 end
 
-local function allMatch(terms: { string }, t: Text): boolean
+local function allMatch(terms: { string }, t: Text, loose: boolean?): boolean
     for _, term in terms do
-        if not textMatches(t, term) then return false end
+        if not (textMatches(t, term) or (loose and looseMatches(t, term))) then return false end
     end
     return true
 end
 
 -- Workspaces whose name, display name, monitor or apps match every term; "workspaces" (the
 -- card's title) matches them all.
-function search.workspaces(model: Model, query: string): { any }
+function search.workspaces(model: Model, query: string, loose: boolean?): { any }
     local terms = search.terms(query)
     if #terms == 0 then return model.workspaces end
     if string.find(query, "+", 1, true) then return {} end
@@ -384,7 +418,7 @@ function search.workspaces(model: Model, query: string): { any }
         for _, app in w.apps or {} do
             table.insert(fields, app)
         end
-        if allMatch(terms, text(search.fold(table.concat(fields, " ")))) then
+        if allMatch(terms, text(search.fold(table.concat(fields, " "))), loose) then
             table.insert(out, w)
         end
     end
@@ -392,28 +426,35 @@ function search.workspaces(model: Model, query: string): { any }
 end
 
 -- Always-floating apps that match every term ("workspaces" names their card too).
-function search.floating(model: Model, query: string): { string }
+function search.floating(model: Model, query: string, loose: boolean?): { string }
     local terms = search.terms(query)
     if #terms == 0 then return model.floating end
     if string.find(query, "+", 1, true) then return {} end
     local out: { string } = {}
     for _, app in model.floating do
-        if allMatch(terms, text(search.fold("Workspaces " .. app))) then
+        if allMatch(terms, text(search.fold("Workspaces " .. app)), loose) then
             table.insert(out, app)
         end
     end
     return out
 end
 
--- This model with only what matches `query`; the same model for an empty query.
+-- This model with only what matches `query`; the same model for an empty query. When nothing
+-- matches as typed, what matches loosely ("cntr col" for "Center column"), as the command
+-- palette does; loose matches never crowd out direct ones.
 function search.filter(model: Model, query: string): Model
     if #search.terms(query) == 0 then return model end
-    return {
-        groups = search.groups(model, query),
-        workspaces = search.workspaces(model, query),
-        floating = search.floating(model, query),
-        hyperGlyphs = model.hyperGlyphs,
-    }
+    local function pass(loose: boolean): Model
+        return {
+            groups = search.groups(model, query, loose),
+            workspaces = search.workspaces(model, query, loose),
+            floating = search.floating(model, query, loose),
+            hyperGlyphs = model.hyperGlyphs,
+        }
+    end
+    local direct = pass(false)
+    if #direct.groups > 0 or #direct.workspaces > 0 or #direct.floating > 0 then return direct end
+    return pass(true)
 end
 
 return search

@@ -269,7 +269,7 @@ function groups.build(hotkeys: { Hotkey }, modeKeys: { Hotkey }, options: Option
         table.insert(grouped[title], r)
     end
     for _, bucket in buckets(hotkeys, hide) do
-        add(catalog.group(bucket.base), row(bucket, labels))
+        add(catalog.groupOf(bucket.items[1].id), row(bucket, labels))
     end
     local canEnterMode = false
     for _, h in hotkeys do

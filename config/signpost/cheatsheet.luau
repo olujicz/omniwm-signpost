@@ -14,6 +14,7 @@ export type Model = {
     hotkeys: { Binding },
     switcher: { Binding },
     modeKeys: { Binding },
+    mouse: { Binding },
     workspaces: { Workspace },
     floating: { string },
     sheetHotkey: string?,
@@ -209,6 +210,39 @@ function cheatsheet.shownBinding(binding: string, hyper: string, settingsHyper: 
     return (string.gsub(binding, "^Hyper%+", function() return hyper .. "+" end))
 end
 
+-- OmniWM's modifier chord names ("controlOptionShift") as a binding's modifiers
+-- ("Control+Option+Shift"); nil for "off" or anything it doesn't know.
+local CHORD_MODIFIERS: { [string]: string } = { control = "Control", option = "Option", command = "Command", shift = "Shift" }
+function cheatsheet.chordModifiers(chord: any): string?
+    if type(chord) ~= "string" or chord == "" or chord == "off" then return nil end
+    local parts: { string } = {}
+    for word in string.gmatch(lowerAscii((string.gsub(chord, "[A-Z]", " %0"))), "[a-z]+") do
+        local name: string? = CHORD_MODIFIERS[word]
+        if not name or table.find(parts, name) then return nil end
+        table.insert(parts, name)
+    end
+    return if #parts > 0 then table.concat(parts, "+") else nil
+end
+
+-- The mouse shortcuts gestures in settings.luau turn on, as bindings whose key is the mouse
+-- action: drag to move a tiled window (gestures.mouseMoveModifier, off by default), right-drag
+-- to resize one (mouseResizeModifier, off by default), and the wheel to scroll Niri columns
+-- (scrollModifierKey, Option+Shift by default, unless scrollEnabled is false).
+function cheatsheet.mouse(settings: any): { Binding }
+    local g = if type(settings) == "table" and type(settings.gestures) == "table" then settings.gestures else {}
+    local out: { Binding } = {}
+    local function add(id: string, chord: any, key: string)
+        local mods = cheatsheet.chordModifiers(chord)
+        if mods then table.insert(out, { id = id, binding = mods .. "+" .. key }) end
+    end
+    add("signpost.mouseMove", g.mouseMoveModifier, "Drag")
+    add("signpost.mouseResize", g.mouseResizeModifier, "Right Drag")
+    if g.scrollEnabled ~= false then
+        add("signpost.mouseScroll", if g.scrollModifierKey == nil then "optionShift" else g.scrollModifierKey, "Scroll")
+    end
+    return out
+end
+
 -- `extra`: { hotkeys = {Binding}, sheetHotkey = string, prefs = table, installed = {[id]: true}? }
 -- from setup.luau. With `installed`, apps not in it are left off the Workspaces card.
 function cheatsheet.model(settings: any, extra: any?): Model
@@ -217,6 +251,7 @@ function cheatsheet.model(settings: any, extra: any?): Model
         hotkeys = {},
         switcher = {},
         modeKeys = {},
+        mouse = cheatsheet.mouse(settings),
         workspaces = {},
         floating = {},
         sheetHotkey = extra and extra.sheetHotkey,

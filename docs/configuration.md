@@ -75,7 +75,7 @@ A piece slides in from its own edge.
 | Option | Default | What it does |
 |---|---|---|
 | `cheatSheet` | `true` | The Hyper+/ cheat sheet. A table turns it on and picks what it does (below). |
-| `hide` | none | Rows to leave off, by action id or the start of one. |
+| `hide` | none | Rows to leave off, by action id or the start of one. The mouse rows are `signpost.mouseMove`, `signpost.mouseResize` and `signpost.mouseScroll`. |
 | `labels` | none | New names for rows, keyed by action id. |
 
 `cheatSheet = { … }` takes these switches, all `true` unless you say otherwise:
