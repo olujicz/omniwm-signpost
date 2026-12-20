@@ -59,6 +59,7 @@ local SWITCHES: { [string]: { { string } } } = {
         { "followsLayout", "sheetFollowsLayout" }, { "workspaces", "showWorkspaces" }, { "floating", "showFloating" } },
 }
 -- Options earlier versions had, removed since: unknown now, but the log says what took their place.
+-- MIGRATION(drop in 0.7.0): two releases on, take out REMOVED, its use below and its tests.
 local REMOVED = {
     ["notices.ownToggles"] = "gone in 0.5.0: no notice when a window floats or tiles; OmniWM can color floating windows' borders",
     componentsOnHover = "gone in 0.5.0: Signpost no longer shows island components",

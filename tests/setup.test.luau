@@ -226,6 +226,7 @@ fresh()({ settings = settings, updateCheck = false })
 runTimers()
 check("update: no palette command", commands["Signpost: Update"] == nil)
 check("update: no check", #launches == 0 and not has("shell unset signpost.updateAvailable"))
+-- MIGRATION(drop in 0.7.0), with REMOVED in options.luau.
 check("update: old switch logged", has("log signpost: unknown option updateCheck (gone in 0.5.0: to update, pull your checkout and run install.sh)"))
 
 

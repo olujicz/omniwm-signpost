@@ -43,6 +43,7 @@ o, problems = options.normalize({ positions = { window = "top" } })
 check("positions.window kept", o.noticePosition == "top" and #problems == 0, problems[1])
 o, problems = options.normalize({ positions = { window = "left" } })
 check("unknown positions.window: bottom", o.noticePosition == "bottom" and #problems == 1, problems[1])
+-- MIGRATION(drop in 0.7.0), with REMOVED in options.luau.
 -- 0.5.0 took out tint and followAppearance: unknown, and the log says what Signpost does instead.
 o, problems = options.normalize({ tint = 0.7 })
 check("tint: removed, glass setting named", #problems == 1
@@ -111,6 +112,7 @@ check("switches default on", o.sheetFollowsMode == true and o.noticeOpenedElsewh
 o, problems = options.normalize({ notices = { openedElsewhere = "yes", sound = true } })
 check("notices table: bad and unknown switches dropped", o.notices == true and o.noticeOpenedElsewhere == true and #problems == 2,
     table.concat(problems, " | "))
+-- MIGRATION(drop in 0.7.0), with REMOVED in options.luau.
 o, problems = options.normalize({ notices = { ownToggles = false } })
 check("notices.ownToggles: gone, and the log says so", o.notices == true and #problems == 1
     and string.find(problems[1], "gone in 0.5.0", 1, true) ~= nil, problems[1])

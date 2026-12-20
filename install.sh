@@ -86,6 +86,7 @@ requires() { code "$dir/init.luau" | grep -q 'signpost/setup'; }
 island_root() { code "$dir/shell/shell.luau" | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; }
 
 # What earlier versions left that this one has no use for.
+# MIGRATION(drop in 0.7.0): two releases on, take out retire, its two calls and its tests.
 retire() {
     # Left by versions up to 0.4.0: the signpost-update command (a copy you changed is backed up
     # first, a link to another checkout is left alone) and its record of where Signpost came from.

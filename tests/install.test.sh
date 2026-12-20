@@ -98,6 +98,7 @@ run "$cfg"
 check "added file: backed up" 'ls "$cfg"/.backups/*/signpost/mine.luau >/dev/null 2>&1'
 check "no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
 
+# MIGRATION(drop in 0.7.0), with retire in install.sh.
 # Up to 0.4.0 there was a signpost-update command and its record: removed, the command backed
 # up if it was changed. A link into this checkout goes; one into another checkout stays.
 rm -rf "$cfg/.backups"
