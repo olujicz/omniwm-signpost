@@ -269,7 +269,7 @@ function core.make(wm: any): (options: any?) -> ()
             local action = actions[k.id]
             if not action or not free[k.id] then continue end
             -- A bad chord (keys = { bring = "Shift+G" } slipped past options) mustn't stop init.luau.
-            local ok, err = pcall(wm.keymap.set, cheatsheet.chord(hyper, k.key), action,
+            local ok, err = pcall(wm.keymap.set, hyper .. "+" .. k.key, action,
                 { reads = core.KEY_READS[k.id] or READS })
             if not ok then
                 wm.log("signpost: couldn't bind " .. k.binding .. " (" .. tostring(err) .. ")")

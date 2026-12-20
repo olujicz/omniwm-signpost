@@ -243,7 +243,7 @@ end
 function looks.height(look: string, C, m): number
     look = resolve(look, C)
     if look == "glass" and select(2, glassLines(m)) ~= "" then return NOTICE_TALL_H end
-    return looks.HEIGHT[look] or 64
+    return looks.HEIGHT[look]
 end
 
 -- The card width of `look` in style `C` for notice `m`, as the look draws it, so a window
@@ -254,7 +254,7 @@ function looks.width(look: string, C, m): number
     if look == "banner" then
         return if C.style.liquidBlur then (glassBannerSize(m)) else solidBannerWidth(m)
     end
-    return looks.MAX_WIDTH[look] or BANNER_MAX
+    error("unknown look " .. tostring(look))
 end
 
 -- The constructor and props of notice `m` in `look`. Errors if the look can't be built.

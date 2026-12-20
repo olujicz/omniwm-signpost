@@ -71,12 +71,6 @@ function cheatsheet.signpostKeys(keys: any?): { SignpostKey }
     end
     return out
 end
-cheatsheet.keys = cheatsheet.signpostKeys(nil)
-
--- The keymap chord for a Signpost key: "Control+Option+Command" + "I".
-function cheatsheet.chord(hyper: string, key: string): string
-    return hyper .. "+" .. key
-end
 
 local MODIFIER_ALIASES: { [string]: string } = { cmd = "command", ctrl = "control", opt = "option", alt = "option" }
 cheatsheet.MODIFIER_ALIASES = MODIFIER_ALIASES

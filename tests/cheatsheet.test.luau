@@ -122,9 +122,9 @@ check("floatRules", all.calc == true and all["com.apple.finder"] == nil and some
 -- Shortcuts that init.luau binds itself (Hyper+I, Hyper+/) are listed from the same definitions.
 m = cheatsheet.model({}, { hotkeys = { { id = "signpost.windowState", binding = "Hyper+I" } }, sheetHotkey = "Hyper+Slash" })
 check("extra hotkeys listed", #m.hotkeys == 3 and m.hotkeys[3].id == "signpost.windowState" and m.sheetHotkey == "Hyper+Slash")
-check("signpost keys", #cheatsheet.keys == 3 and cheatsheet.keys[1].key == "I" and cheatsheet.keys[2].binding == "Hyper+Slash"
-    and cheatsheet.keys[3].binding == "Hyper+G")
-check("chord from hyper", cheatsheet.chord("Control+Option", "I") == "Control+Option+I")
+local defaultKeys = cheatsheet.signpostKeys(nil)
+check("signpost keys", #defaultKeys == 3 and defaultKeys[1].key == "I" and defaultKeys[2].binding == "Hyper+Slash"
+    and defaultKeys[3].binding == "Hyper+G")
 
 -- Sheet prefs from setup() go along as they are.
 m = cheatsheet.model({}, { prefs = { hide = { "x" } } })

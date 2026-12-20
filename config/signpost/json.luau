@@ -4,8 +4,6 @@
 local json = {}
 
 local ESCAPES: { [string]: string } = { ['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
--- Deeper than this is a mistake (Signpost's own payloads nest a few levels).
-local MAX_DEPTH = 32
 
 local function quote(s: string): string
     -- Explicit byte range, not %c: in OmniWM's locale %c also matches UTF-8 continuation
@@ -29,7 +27,7 @@ local function number(v: number): string
     return if v == math.floor(v) and math.abs(v) < 2 ^ 53 then string.format("%d", v) else tostring(v)
 end
 
-local function encode(v: any, open: { [any]: boolean }, depth: number): string
+local function encode(v: any): string
     local kind = type(v)
     if kind == "string" then
         return quote(v)
@@ -38,19 +36,14 @@ local function encode(v: any, open: { [any]: boolean }, depth: number): string
     elseif kind == "boolean" then
         return tostring(v)
     elseif kind == "table" then
-        if open[v] then error("json.encode: a table contains itself", 0) end
-        if depth > MAX_DEPTH then error("json.encode: nested deeper than " .. MAX_DEPTH, 0) end
-        open[v] = true
         local parts: { string } = {}
         if isArray(v) then
             for _, item in v do
-                table.insert(parts, encode(item, open, depth + 1))
+                table.insert(parts, encode(item))
             end
-            open[v] = nil
             return "[" .. table.concat(parts, ",") .. "]"
         end
-        -- Object keys: strings, and numbers spelled out. One spelling twice (1 and "1") is an error,
-        -- not a duplicate key.
+        -- Object keys: strings, and numbers spelled out.
         local keys: { string } = {}
         local values: { [string]: any } = {}
         for k, item in v do
@@ -62,24 +55,20 @@ local function encode(v: any, open: { [any]: boolean }, depth: number): string
             else
                 error("json.encode: can't use a " .. type(k) .. " as an object key", 0)
             end
-            if values[name] ~= nil then error("json.encode: key " .. name .. " appears twice", 0) end
             values[name] = item
             table.insert(keys, name)
         end
         table.sort(keys)
         for _, k in keys do
-            table.insert(parts, quote(k) .. ":" .. encode(values[k], open, depth + 1))
+            table.insert(parts, quote(k) .. ":" .. encode(values[k]))
         end
-        open[v] = nil
         return "{" .. table.concat(parts, ",") .. "}"
     end
     return "null"
 end
 
 -- Tables with keys 1..n (and the empty table) become arrays, others objects with sorted keys.
--- Errors on a table that contains itself, on nesting deeper than MAX_DEPTH, and on keys that aren't strings or numbers or that clash once spelled out.
-function json.encode(v: any): string
-    return encode(v, {}, 0)
-end
+-- Errors on keys that aren't strings or numbers.
+json.encode = encode
 
 return json

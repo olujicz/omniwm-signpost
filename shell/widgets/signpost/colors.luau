@@ -216,9 +216,6 @@ function colors.make(tint: number?, style: string?, appearance: string?): Colors
     return (out :: any) :: Colors
 end
 
-colors.themed = colors.make(nil)
-colors.themedDark = colors.make(nil, nil, "dark")
-
 -- Contrast --------------------------------------------------------------------------------
 -- The accents are fills (a notice's badge) and text (the solid style's titles, the sheet's tag).
 -- Light mode's system colors are bright: white on orange or green is about 2:1, and orange text
@@ -337,9 +334,6 @@ function colors.pick(vars: { [string]: string }?, style: string?, appearance: st
     local name = if colors.isStyle(style) then style :: string else "glass"
     local tint = colors.tint(vars, name)
     local night = if appearance == "dark" then "dark" else nil
-    if name == "glass" and tint == nil then
-        return if night then colors.themedDark else colors.themed
-    end
     local key = name .. ":" .. tostring(tint) .. ":" .. (night or "light")
     local found = cache[key]
     if not found then
@@ -348,5 +342,9 @@ function colors.pick(vars: { [string]: string }?, style: string?, appearance: st
     end
     return found
 end
+
+-- The glass style's sets at the default tint, light and dark (the same tables pick returns).
+colors.themed = colors.pick(nil)
+colors.themedDark = colors.pick(nil, nil, "dark")
 
 return colors
