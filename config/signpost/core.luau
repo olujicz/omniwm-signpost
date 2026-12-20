@@ -49,15 +49,19 @@ function core.glassTint(result: any): string?
     return tostring(math.clamp(n, 0, 1))
 end
 
+-- "glass" -> "Glass", for the palette's command names.
+local function capitalized(s: string): string
+    return (string.gsub(s, "^[a-z]", string.upper))
+end
+
 function core.make(wm: any): (options: any?) -> ()
     local done = false
 
     local sheetMayBeOpen = false -- the sheet key was pressed since the last close sent
 
-    local function run(dispatches: { { string } })
-        for _, d in dispatches do
-            wm.dispatch(table.unpack(d))
-        end
+    -- A notice (JSON) to the widget.
+    local function notify(notice: string)
+        wm.dispatch("shell", "trigger", WIDGET, "show", notice)
     end
 
     local function say(title: string, text: string?, e: any)
@@ -65,14 +69,12 @@ function core.make(wm: any): (options: any?) -> ()
         if text then t.text = text end
         local display = notices.currentDisplay(e)
         if display then t.display = display end
-        wm.dispatch("shell", "trigger", WIDGET, "show", json.encode(t))
+        notify(json.encode(t))
     end
 
     local function show(e: any, id: string?)
         local notice = notices.noticeFor(e, id)
-        if notice then
-            wm.dispatch("shell", "trigger", WIDGET, "show", notice)
-        end
+        if notice then notify(notice) end
     end
 
     -- Unset vars a bigger payload (or a sheet now switched off) left behind. omniwm.store
@@ -189,9 +191,7 @@ function core.make(wm: any): (options: any?) -> ()
                     local notice = e and notices.openedElsewhere(e, settings, bringBinding)
                     if not notice then continue end
                     if opts.bringHere then wm.store.set(ELSEWHERE_KEY, opened.id) end
-                    if tellElsewhere then
-                        wm.dispatch("shell", "trigger", WIDGET, "show", notice)
-                    end
+                    if tellElsewhere then notify(notice) end
                 end
             end
             wm.on("window.open", function(e: any)
@@ -205,7 +205,7 @@ function core.make(wm: any): (options: any?) -> ()
         end
         if opts.notices then
             for _, look in core.LOOKS do
-                wm.command("Signpost Look: " .. (string.gsub(look, "^[a-z]", string.upper)), function(ctx: any)
+                wm.command("Signpost Look: " .. capitalized(look), function(ctx: any)
                     wm.dispatch("shell", "trigger", WIDGET, "look", look)
                     show(ctx, ctx.windowId)
                 end, { reads = READS })
@@ -214,7 +214,7 @@ function core.make(wm: any): (options: any?) -> ()
 
         -- The style switch, kept by the widget across restarts (a `style` option wins at reload).
         for _, style in optionsModule.STYLES do
-            wm.command("Signpost Style: " .. (string.gsub(style, "^[a-z]", string.upper)), function()
+            wm.command("Signpost Style: " .. capitalized(style), function()
                 wm.dispatch("shell", "trigger", WIDGET, "style", style)
             end)
         end
@@ -256,7 +256,9 @@ function core.make(wm: any): (options: any?) -> ()
                     return
                 end
                 wm.store.set(ELSEWHERE_KEY, nil)
-                run(plan)
+                for _, d in plan do
+                    wm.dispatch(table.unpack(d))
+                end
             end
             actions["signpost.bring"] = bringIt
             wm.command("Signpost: Bring Window Here", bringIt, { reads = core.OPEN_READS })

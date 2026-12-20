@@ -182,7 +182,7 @@ local function glassBanner(t, m, subtitle: string)
         -- The symbol on a tile the size of an app icon, with an app icon's corners (6 at 32 pt).
         else U.stack{ key = "mark", w = BANNER_ICON, h = BANNER_ICON, radius = 7,
             -- On dark glass the faint tile turns muddy: give it more of the accent.
-            fill = colors.alpha(m.accent, if C.night then "47" else "2e"),
+            fill = colors.alpha(m.accent, if C.night then 0.28 else 0.18),
             U.symbol{ name = m.symbol, size = 18, weight = "semibold", color = m.accent } }
     local props = { key = "banner", gap = BANNER_GAP,
         appear = { opacity = 0, dy = -16, scale = 0.96, animate = MOTION },

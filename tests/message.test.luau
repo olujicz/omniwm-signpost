@@ -1,5 +1,6 @@
 -- Run: tests/run.sh (or: luau tests/message.test.luau)
 local message = require("../shell/widgets/signpost/message")
+local placement = require("../shell/widgets/signpost/placement")
 
 local failures = 0
 local function check(name: string, cond: boolean)
@@ -105,13 +106,13 @@ check("sheet command default", action == "toggle")
 
 -- A window notice sits inside the visible part of the window, `inset` from its bottom (or top) edge;
 -- nil (show it at the top instead) when the card wouldn't fit there.
-local place = message.windowPlacement({ x = 100, y = 50, w = 800, h = 600 }, 1920, 1080, 33, 44, 28)
+local place = placement.windowPlacement({ x = 100, y = 50, w = 800, h = 600 }, 1920, 1080, 33, 44, 28)
 check("window placement", place and place.x == 100 and place.y == 50 and place.w == 800 and place.h == 600)
-check("window mostly above the display", message.windowPlacement({ x = 0, y = -500, w = 800, h = 550 }, 1920, 1080, 33, 150, 28) == nil)
-check("window off the display", message.windowPlacement({ x = 2000, y = 0, w = 800, h = 600 }, 1920, 1080, 33, 44, 28) == nil)
-place = message.windowPlacement({ x = -100, y = 600, w = 800, h = 900 }, 1920, 1080, 33, 44, 28)
+check("window mostly above the display", placement.windowPlacement({ x = 0, y = -500, w = 800, h = 550 }, 1920, 1080, 33, 150, 28) == nil)
+check("window off the display", placement.windowPlacement({ x = 2000, y = 0, w = 800, h = 600 }, 1920, 1080, 33, 44, 28) == nil)
+place = placement.windowPlacement({ x = -100, y = 600, w = 800, h = 900 }, 1920, 1080, 33, 44, 28)
 check("window clipped to the display", place and place.x == 0 and place.y == 600 and place.w == 700 and place.h == 480)
-place = message.windowPlacement({ x = 0, y = 0, w = 800, h = 600 }, 1920, 1080, 33, 44, 28)
+place = placement.windowPlacement({ x = 0, y = 0, w = 800, h = 600 }, 1920, 1080, 33, 44, 28)
 check("window under the menu bar starts below it", place and place.y == 33 and place.h == 567)
 
 -- Width estimate when the shell can't measure: grows with the text, wider when bold, counts characters.
@@ -127,18 +128,18 @@ check("target: no bar, navigation shows the focused workspace", message.isTarget
 check("target: no bar, another workspace", not message.isTarget({} :: any, "PHL", {}, "3", nil, "4"))
 check("showsFocused", message.showsFocused("2", "2") and not message.showsFocused("2", "3")
     and message.showsFocused(nil, "3") and message.showsFocused("2", nil))
-local narrow = message.windowPlacement({ x = 1800, y = 100, w = 120, h = 600 }, 1920, 1080, 33, 44, 28, 200)
+local narrow = placement.windowPlacement({ x = 1800, y = 100, w = 120, h = 600 }, 1920, 1080, 33, 44, 28, 200)
 check("narrow window at the edge: widened, kept on the display", narrow ~= nil and narrow.w == 200 and narrow.x == 1720)
-check("far too narrow: top of the display", message.windowPlacement({ x = 100, y = 100, w = 60, h = 600 }, 1920, 1080, 33, 44, 28, 200) == nil)
-check("wide enough: as it is", (message.windowPlacement({ x = 100, y = 50, w = 800, h = 600 }, 1920, 1080, 33, 44, 28, 200) :: any).w == 800)
-local docked = message.windowPlacement({ x = 0, y = 40, w = 800, h = 1040 }, 1920, 1000, 33, 44, 28, 200)
+check("far too narrow: top of the display", placement.windowPlacement({ x = 100, y = 100, w = 60, h = 600 }, 1920, 1080, 33, 44, 28, 200) == nil)
+check("wide enough: as it is", (placement.windowPlacement({ x = 100, y = 50, w = 800, h = 600 }, 1920, 1080, 33, 44, 28, 200) :: any).w == 800)
+local docked = placement.windowPlacement({ x = 0, y = 40, w = 800, h = 1040 }, 1920, 1000, 33, 44, 28, 200)
 check("bottom stops at the Dock", docked ~= nil and docked.y + docked.h == 1000)
-check("usableBottom: from usableRect", message.usableBottom({ y = 33, h = 967 }, 1080) == 1000)
-check("usableBottom: odd rect ignored", message.usableBottom({ y = 0, h = 2000 }, 1080) == 1080 and message.usableBottom(nil, 1080) == 1080)
-check("noticeTop: under the menu bar", message.noticeTop(24) == 32)
+check("usableBottom: from usableRect", placement.usableBottom({ y = 33, h = 967 }, 1080) == 1000)
+check("usableBottom: odd rect ignored", placement.usableBottom({ y = 0, h = 2000 }, 1080) == 1080 and placement.usableBottom(nil, 1080) == 1080)
+check("noticeTop: under the menu bar", placement.noticeTop(24) == 32)
 local motion = { appear = { opacity = 0, dy = -8 }, exit = { opacity = 0 } }
 local appear = motion.appear
-message.mirrorMotion(motion)
+placement.mirrorMotion(motion)
 check("mirrorMotion: rises from below", motion.appear.dy == 8 and appear.dy == -8 and motion.exit.dy == nil)
 
 -- Lists the two halves can't share (the config half can't require widget files): they must stay the same.
@@ -184,7 +185,7 @@ end
 local solid = colors.make(nil, "solid")
 check("width: solid draws glass as its banner", looks.width("glass", solid, long) == looks.width("banner", solid, long))
 check("width: solid banner is wide for long text", looks.width("banner", solid, long) > 300, looks.width("banner", solid, long))
-local edge = message.windowPlacement({ x = 1620, y = 100, w = 300, h = 600 }, 1920, 1080, 33, 44, 28,
+local edge = placement.windowPlacement({ x = 1620, y = 100, w = 300, h = 600 }, 1920, 1080, 33, 44, 28,
     looks.width("glass", colors.themed, long))
 check("width: wide card at the display's edge stays on it", edge ~= nil and edge.x + edge.w <= 1920
     and edge.w >= looks.width("glass", colors.themed, long), edge and edge.x)

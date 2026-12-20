@@ -66,4 +66,65 @@ function placement.flips(pos: Position, from: string): boolean
     return edge == "top"
 end
 
+-- Where a window notice goes: the part of the window on this display (local top-left points),
+-- between `top` (below the menu bar) and `bottom` (above the Dock), so a card at the rect's top
+-- or bottom edge clears both. Nil when a `cardH`-tall card plus `inset` wouldn't fit, or the
+-- slice is less than half as wide as the card (`cardW`, looks.width); the caller then shows it at the
+-- top of the display. A slice narrower than the card widens around its centre, kept on the
+-- display, so the card is never cut off at the display's edge.
+function placement.windowPlacement(win: { x: number, y: number, w: number, h: number }, width: number,
+    bottom: number, top: number, cardH: number, inset: number, cardW: number?): { x: number, y: number, w: number, h: number }?
+    local x = math.max(win.x, 0)
+    local y = math.max(win.y, top)
+    local right = math.min(win.x + win.w, width)
+    local low = math.min(win.y + win.h, bottom)
+    local w = right - x
+    if w < 1 or low - y < cardH + inset then return nil end
+    if cardW and w < cardW then
+        if w < cardW / 2 then return nil end
+        local centre = x + w / 2
+        w = math.min(cardW, width)
+        x = math.clamp(centre - w / 2, 0, width - w)
+    end
+    return { x = x, y = y, w = w, h = low - y }
+end
+
+-- The bottom of the area windows use (above the Dock), display-local: from the island's
+-- usableRect when it looks right, else the display's height.
+function placement.usableBottom(r: { y: number, h: number }?, height: number): number
+    if r and r.y + r.h <= height and r.y + r.h > height / 2 then return r.y + r.h end
+    return height
+end
+
+-- Where a notice (or the column map) at the top of the display goes: under the menu bar.
+function placement.noticeTop(menuBar: number?): number
+    return (menuBar or 0) + 8
+end
+
+-- A notice's appear and exit motion mirrored top to bottom, for a card at the bottom of a
+-- window: the looks slide in from above. Changes `props` in place.
+function placement.mirrorMotion(props: { [string]: any })
+    for _, name in { "appear", "exit" } do
+        local m = props[name]
+        if type(m) == "table" and type(m.dy) == "number" then
+            local copy = table.clone(m)
+            copy.dy = -m.dy
+            props[name] = copy
+        end
+    end
+end
+
+-- How far above the usable bottom (the Dock) a piece at the bottom of the display sits.
+placement.BOTTOM_GAP = 18
+
+-- Where `piece` sits on the display: its position (shell var signpost.position.<piece>, else
+-- `default`) and its offset, under the menu bar at the top and above the Dock at the bottom.
+function placement.place(island: any, vars: { [string]: string }?, piece: string, default: string): (Position, number, number)
+    local height = island.size.h
+    local pos = placement.read(vars, piece, default)
+    local bottom = height - placement.usableBottom(island.usableRect, height) + placement.BOTTOM_GAP
+    local dx, dy = placement.offset(pos, placement.noticeTop(island.menuBar), bottom)
+    return pos, dx, dy
+end
+
 return placement

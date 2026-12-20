@@ -152,6 +152,22 @@ local function has(s: string, part: string): boolean
     return string.find(s, part, 1, true) ~= nil
 end
 
+-- An action id's base and member: "switchWorkspace.2" -> "switchWorkspace" and "2" (nil when none).
+function catalog.base(id: string): string
+    return string.match(id, "^[^.]*") :: string
+end
+function catalog.member(id: string): string?
+    return string.match(id, "^[^.]*%.(.*)$")
+end
+
+-- A family member's action without its family's name before it: "Palette: windows" -> "windows".
+function catalog.memberAction(actionID: string, action: string): string
+    local family = catalog.families[catalog.base(actionID)]
+    if not family then return action end
+    local prefix = family .. ": "
+    return if string.sub(action, 1, #prefix) == prefix then string.sub(action, #prefix + 1) else action
+end
+
 -- Ids whose card isn't their base's (Signpost's own ids share the base "signpost").
 local BY_ID: { [string]: string } = {
     ["signpost.mouseMove"] = catalog.Group.windows, ["signpost.mouseResize"] = catalog.Group.windows,
@@ -160,7 +176,7 @@ local BY_ID: { [string]: string } = {
 
 -- The card for an action id: its own, else its base's.
 function catalog.groupOf(id: string): string
-    return BY_ID[id] or catalog.group(string.match(id, "^[^.]*") or id)
+    return BY_ID[id] or catalog.group(catalog.base(id))
 end
 
 function catalog.group(base: string): string
@@ -214,8 +230,7 @@ LAYOUT_ONLY["signpost.mouseScroll"] = "niri"
 
 -- "niri" or "dwindle" for an action that only works there ("focusColumn.3" goes by its base).
 function catalog.layoutOf(actionID: string): string?
-    local base = string.match(actionID, "^[^.]*") or actionID
-    return LAYOUT_ONLY[actionID] or LAYOUT_ONLY[base]
+    return LAYOUT_ONLY[actionID] or LAYOUT_ONLY[catalog.base(actionID)]
 end
 
 return catalog

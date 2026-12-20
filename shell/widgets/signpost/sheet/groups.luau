@@ -9,8 +9,9 @@ local groups = {}
 export type Hotkey = { id: string, binding: string }
 -- `seriesIDs`: the action id behind each of `seriesKeys`, for a row that stands for several
 -- (its own actionID is then the series' base, which runs nothing by itself).
+-- `inactive`: the key only works in the other layout (search.forLayout); the sheet dims it.
 export type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string },
-    seriesIDs: { string }?, seriesWords: { string }? }
+    seriesIDs: { string }?, seriesWords: { string }?, inactive: boolean? }
 export type Group = { title: string, rows: { Row } }
 export type Options = { hide: { string }?, labels: { [string]: string }?, hotkey: string? }
 
@@ -66,9 +67,8 @@ local function buckets(hotkeys: { Hotkey }, hide: { [string]: boolean }): { Buck
     local list: { Bucket } = {}
     for _, hotkey in hotkeys do
         local mods, key = groups.split(hotkey.binding)
-        local dot = string.find(hotkey.id, ".", 1, true)
-        local base = if dot then string.sub(hotkey.id, 1, dot - 1) else hotkey.id
-        local suffix = if dot then string.sub(hotkey.id, dot + 1) else ""
+        local base = catalog.base(hotkey.id)
+        local suffix = catalog.member(hotkey.id) or ""
         if hide[hotkey.id] or hide[base] then continue end
         local item: Item = { suffix = suffix, key = key, id = hotkey.id }
         local isNumber = number(suffix) ~= nil
@@ -152,13 +152,7 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
     local baseName = label(bucket.base) or catalog.humanize(bucket.base)
     local key: string
     local action: string
-    local seriesKeys: { string } = {}
-    local seriesIDs: { string } = {}
-    local seriesWords: { string } = {}
-    for _, item in bucket.items do
-        table.insert(seriesKeys, item.key)
-        table.insert(seriesIDs, item.id)
-    end
+    local seriesKeys: { string }, seriesIDs: { string }, seriesWords: { string } = {}, {}, {}
     if #bucket.items > 1 and number(first.suffix) then
         -- Shown numbers start at 1. Gaps (a hidden or unassigned item) split the range: "1–3, 5–9".
         local offset = 0
@@ -167,7 +161,6 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
             if item.suffix == "0" then offset = 1 end
         end
         local runs = numberedRuns(bucket.items)
-        seriesKeys, seriesIDs, seriesWords = {}, {}, {}
         local keyParts: { string }, numberParts: { string } = {}, {}
         for _, run in runs do
             for _, item in run do
@@ -187,7 +180,6 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
         table.sort(sorted, function(a: Item, b: Item): boolean
             return (table.find(DIRECTIONS, a.suffix) or 5) < (table.find(DIRECTIONS, b.suffix) or 5)
         end)
-        seriesKeys, seriesIDs, seriesWords = {}, {}, {}
         local suffixes: { string } = {}
         local compact = true
         for _, item in sorted do
@@ -200,7 +192,9 @@ local function row(bucket: Bucket, labels: { [string]: string }): Row
         key = table.concat(seriesKeys, if compact then "/" else "")
         action = baseName .. " " .. table.concat(suffixes, "/")
     else
+        -- A single shortcut: buckets join only numbered or directional series.
         key = first.key
+        seriesKeys = { key }
         local byBase = label(bucket.base)
         action = label(first.id)
             or (byBase and (if first.suffix == "" then byBase else byBase .. " " .. first.suffix))

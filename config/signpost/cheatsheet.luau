@@ -37,6 +37,10 @@ local KEY_NAMES: { [string]: string } = {
     ["-"] = "Minus", ["="] = "Equal", ["'"] = "Quote", ["["] = "LeftBracket", ["]"] = "RightBracket",
     ["\\"] = "Backslash",
 }
+local function trim(s: string): string
+    return (string.gsub(s, "^[ \t\r\n]*(.-)[ \t\r\n]*$", "%1"))
+end
+
 -- Case folding for ASCII only: string.lower/upper would mangle UTF-8 bytes in OmniWM's locale.
 local function lowerAscii(s: string): string
     return (string.gsub(s, "[A-Z]", string.lower))
@@ -83,7 +87,7 @@ cheatsheet.MODIFIER_ALIASES = MODIFIER_ALIASES
 function cheatsheet.normalBinding(binding: string, hyper: string): string
     local parts: { string } = {}
     for part in string.gmatch(binding, "[^+]+") do
-        table.insert(parts, (string.gsub(part, "^[ \t\r\n]*(.-)[ \t\r\n]*$", "%1")))
+        table.insert(parts, trim(part))
     end
     if #parts == 0 then return lowerAscii(binding) end
     local key = lowerAscii(cheatsheet.keyName(parts[#parts]))
@@ -93,7 +97,7 @@ function cheatsheet.normalBinding(binding: string, hyper: string): string
         m = MODIFIER_ALIASES[m] or m
         if m == "hyper" then
             for h in string.gmatch(hyper, "[^+]+") do
-                local name = lowerAscii((string.gsub(h, "^[ \t\r\n]*(.-)[ \t\r\n]*$", "%1")))
+                local name = lowerAscii(trim(h))
                 set[MODIFIER_ALIASES[name] or name] = true
             end
         else

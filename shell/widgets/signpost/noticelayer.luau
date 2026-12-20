@@ -137,8 +137,8 @@ return function(deps)
         -- At the window: bottom centre (or top centre, see noticePosition), inside the part of the
         -- window on this display, between the menu bar and the Dock; at the top of the display
         -- when the card wouldn't fit there (window mostly off-screen, too short or too narrow).
-        local place = notice.window and message.windowPlacement(notice.window, width,
-            message.usableBottom(island.usableRect, height), message.noticeTop(island.menuBar),
+        local place = notice.window and placement.windowPlacement(notice.window, width,
+            placement.usableBottom(island.usableRect, height), placement.noticeTop(island.menuBar),
             looks.height(look, C, m), WINDOW_INSET, looks.width(look, C, m))
         local build, props = looks.build(look, m, { ui = if place then DECORATIVE else ui, raw = ui, C = C })
         -- A new key per notice, so a repeat of the same notice animates in again.
@@ -151,7 +151,7 @@ return function(deps)
             props.dy = if atTop then WINDOW_INSET else -WINDOW_INSET
             props.decorative = true
             -- The looks slide in from above; at the bottom of a window they rise from below.
-            if not atTop then message.mirrorMotion(props) end
+            if not atTop then placement.mirrorMotion(props) end
             return ui.stack{ key = "notice", w = width, h = height, align = "topLeading",
                 ui.stack{ key = "window", w = place.w, h = place.h, dx = place.x, dy = place.y, align = "topLeading",
                     build(props) } }
@@ -168,11 +168,9 @@ return function(deps)
         else
             props.onClick = function(next) layer.hide(next) end
         end
-        local pos = placement.read(ctx.data.vars, "notice", "top")
-        local gap = height - message.usableBottom(island.usableRect, height)
-        local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar), gap + 18)
+        local pos, dx, dy = placement.place(island, ctx.data.vars, "notice", "top")
         props.align, props.dx, props.dy = pos.align, dx, dy
-        if placement.flips(pos, "top") then message.mirrorMotion(props) end
+        if placement.flips(pos, "top") then placement.mirrorMotion(props) end
         -- The card and its close button in one piece: the pointer on it keeps the notice up.
         local seq = ctx.state.seq
         local piece = { key = props.key, align = props.align, dx = props.dx, dy = props.dy,

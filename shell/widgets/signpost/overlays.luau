@@ -83,30 +83,25 @@ return function(deps)
                 animate = MOTION, decorative = true }
         end
         local width, height = island.size.w, island.size.h
-        -- Above the Dock when usableRect says where it is (display-local); else near the bottom edge.
-        -- Or where shell var signpost.position.columnMap puts it.
-        local gap = height - message.usableBottom(island.usableRect, height)
-        local pos = placement.read(ctx.data.vars, "columnMap", "bottom")
-        local dx, dy = placement.offset(pos, message.noticeTop(island.menuBar), gap + 18)
-        local appear = { opacity = 0, dy = if placement.flips(pos, "bottom") then -6 else 6, animate = MOTION }
+        -- Above the Dock, or where shell var signpost.position.columnMap puts it.
+        local pos, dx, dy = placement.place(island, ctx.data.vars, "columnMap", "bottom")
+        local pill = { key = "pill", align = pos.align, dx = dx, dy = dy, decorative = true,
+            appear = { opacity = 0, dy = if placement.flips(pos, "bottom") then -6 else 6, animate = MOTION },
+            exit = { opacity = 0, animate = 0.2 } }
         if C.style.liquidBlur then
             local w = 18 + 5 * (m.count - 1)
             for i = 1, m.count do
                 w += columnmap.width(m, i)
             end
             return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
-                liquid({ key = "pill", align = pos.align, dx = dx, dy = dy, decorative = true,
-                    appear = appear, exit = { opacity = 0, animate = 0.2 } },
-                    w, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
+                liquid(pill, w, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
         end
         -- The solid style: an opaque card with the banner's outline and a soft shadow.
-        return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
-            ui.stack{ key = "pill", pad = 9, radius = 12, fill = C.overlay,
-                border = C.bannerBorder, borderWidth = 1,
-                shadow = C.shadow, shadowRadius = 10, shadowOffset = { x = 0, y = 3 },
-                align = pos.align, dx = dx, dy = dy, decorative = true,
-                appear = appear, exit = { opacity = 0, animate = 0.2 },
-                ui.row(row) } }
+        pill.pad, pill.radius, pill.fill = 9, 12, C.overlay
+        pill.border, pill.borderWidth = C.bannerBorder, 1
+        pill.shadow, pill.shadowRadius, pill.shadowOffset = C.shadow, 10, { x = 0, y = 3 }
+        pill[1] = ui.row(row)
+        return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom", ui.stack(pill) }
     end
 
     return overlays

@@ -178,13 +178,7 @@ end
 -- The label as the sheet shows it, folded: a family member drops its family's prefix
 -- ("Palette: windows" is listed as "windows").
 local function shownLabel(r: any): string
-    local action = r.action or ""
-    local family = catalog.families[string.match(r.actionID or "", "^[^.]*") or ""]
-    if family then
-        local prefix = family .. ": "
-        if string.sub(action, 1, #prefix) == prefix then action = string.sub(action, #prefix + 1) end
-    end
-    return search.fold(action)
+    return search.fold(catalog.memberAction(r.actionID or "", r.action or ""))
 end
 
 -- The row Return runs: the first runnable, active row in the order the sheet lists them (the

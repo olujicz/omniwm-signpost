@@ -160,16 +160,16 @@ local function decorate(props, click: Click?)
     if not selected(click) then return props end
     props[#props + 1] = U.box{ key = "returnGap", w = LINE_GAP, h = 1 }
     if not C.style.returnFill then
-        props.fill = colors.alpha(C.hyper, "1f")
+        props.fill = colors.alpha(C.hyper, 0.12)
         -- A step up from the fill, short of the return mark's own 33, so the mark stays apart.
-        props.hover = colors.alpha(C.hyper, "2b")
-        props[#props + 1] = U.box{ key = "return", h = 18, pad = 5, radius = 5, fill = colors.alpha(C.hyper, "33"), center = true,
+        props.hover = colors.alpha(C.hyper, 0.17)
+        props[#props + 1] = U.box{ key = "return", h = 18, pad = 5, radius = 5, fill = colors.alpha(C.hyper, 0.2), center = true,
             U.symbol{ name = "return", size = 11, weight = "bold", color = C.hyper } }
     else
         props.fill = C.hyper
         props.hover = C.hyper
         props[#props + 1] = U.box{ key = "return", h = 18, pad = 5, radius = 5, center = true,
-            fill = colors.alpha(C.onAccent, "33"),
+            fill = colors.alpha(C.onAccent, 0.2),
             U.symbol{ name = "return", size = 11, weight = "semibold", color = C.onAccent } }
     end
     return props
@@ -297,10 +297,10 @@ local function card(title: string, lines, key: string, w: number, active: boolea
         U.text{ key = "text", text = title, size = 13, weight = "bold",
             color = if active or S.accentTitles then ink else C.muted },
         if active then U.box{ key = "onGap", w = 8, h = 1 } else nil,
-        if active then U.text{ key = "on", text = "On now", size = 11, weight = "semibold", color = colors.alpha(ink, "cc") } else nil }
+        if active then U.text{ key = "on", text = "On now", size = 11, weight = "semibold", color = colors.alpha(ink, 0.8) } else nil }
     local col = { key = key, w = w, gap = ROW_GAP, pad = S.cardPad, radius = S.cardRadius, center = false,
-        fill = if active then colors.alpha(C.hyper, "14") else C.card,
-        border = if not S.cardOutline then nil elseif active then colors.alpha(C.hyper, "99") else C.cardBorder,
+        fill = if active then colors.alpha(C.hyper, 0.08) else C.card,
+        border = if not S.cardOutline then nil elseif active then colors.alpha(C.hyper, 0.6) else C.cardBorder,
         borderWidth = if not S.cardOutline then nil elseif active then S.activeBorder else S.cardBorderWidth,
         head }
     for _, l in lines do
@@ -526,7 +526,7 @@ function view.render(model, env)
         -- As text on the sheet, darker in light mode so it reads.
         if accent then color = colors.accentText(C, env.tag.accent, accent.hex, color) end
         versionTag = U.row{ key = "version", h = HEADER_H, gap = 6, pad = 10, radius = S.fieldRadius,
-            fill = colors.alpha(color, "1f"), border = C.fieldBorder, borderWidth = colors.HAIRLINE, help = env.tag.help,
+            fill = colors.alpha(color, 0.12), border = C.fieldBorder, borderWidth = colors.HAIRLINE, help = env.tag.help,
             U.symbol{ key = "symbol", name = env.tag.symbol, size = 13, weight = "medium", color = color },
             U.text{ key = "text", text = env.tag.text, size = 13, weight = "semibold", color = color } }
     end

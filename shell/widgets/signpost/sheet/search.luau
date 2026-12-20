@@ -338,6 +338,13 @@ local function namesEveryModifier(binding: KeyBinding, terms: { string }): boole
     return true
 end
 
+local function allMatch(terms: { string }, t: Text, loose: boolean?): boolean
+    for _, term in terms do
+        if not (textMatches(t, term) or (loose and looseMatches(t, term))) then return false end
+    end
+    return true
+end
+
 -- Per-row search text, kept while the model's rows live (the model changes only with the data).
 local labelCache: { [any]: Text } = setmetatable({}, { __mode = "k" }) :: any
 local bindingCache: { [any]: { KeyBinding } } = setmetatable({}, { __mode = "k" }) :: any
@@ -363,16 +370,7 @@ function search.groups(model: Model, query: string, loose: boolean?): { any }
                 label = text(search.fold(group.title .. " " .. row.action))
                 labelCache[row] = label
             end
-            local keep = false
-            if not isChord then
-                keep = true
-                for _, term in terms do
-                    if not (textMatches(label, term) or (loose and looseMatches(label, term))) then
-                        keep = false
-                        break
-                    end
-                end
-            end
+            local keep = not isChord and allMatch(terms, label, loose)
             if not keep then
                 local list = bindingCache[row]
                 if not list then
@@ -397,13 +395,6 @@ function search.groups(model: Model, query: string, loose: boolean?): { any }
         end
     end
     return out
-end
-
-local function allMatch(terms: { string }, t: Text, loose: boolean?): boolean
-    for _, term in terms do
-        if not (textMatches(t, term) or (loose and looseMatches(t, term))) then return false end
-    end
-    return true
 end
 
 -- Workspaces whose name, display name, monitor or apps match every term; "workspaces" (the

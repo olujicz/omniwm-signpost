@@ -118,8 +118,8 @@ check("glass: no card outlines, solid keeps them", not gs.cardOutline and solid.
     and solid.style.cardBorderWidth == 1)
 check("dark mode: calm backdrop saturation", colors.NIGHT_OPTICS.saturation > 1 and colors.NIGHT_OPTICS.saturation <= 1.2)
 
-check("theme alpha uses opacity syntax", colors.alpha("accent", "33") == "accent/0.2")
-check("hex alpha keeps hex syntax", colors.alpha("#ffb340", "33") == "#ffb34033")
+check("theme alpha uses opacity syntax", colors.alpha("accent", 0.2) == "accent/0.2")
+check("hex alpha keeps hex syntax", colors.alpha("#ffb340", 0.2) == "#ffb34033")
 
 -- Contrast: what reads on an accent fill, and accent text on a light card (WCAG ratios).
 local message = require("../shell/widgets/signpost/message")

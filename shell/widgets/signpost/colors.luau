@@ -99,14 +99,8 @@ for name in STYLES do
 end
 table.sort(colors.STYLE_NAMES)
 
--- Hex colors take an alpha byte; palette roles take a decimal opacity.
-function colors.alpha(color: string, alpha: string): string
-    if string.sub(color, 1, 1) == "#" then return string.sub(color, 1, 7) .. alpha end
-    return color .. "/" .. tostring((tonumber(alpha, 16) or 255) / 255)
-end
-
--- `color` at opacity `o` (0–1).
-local function over(color: string, o: number): string
+-- `color` at opacity `o` (0–1): hex colors take an alpha byte, palette roles a decimal opacity.
+function colors.alpha(color: string, o: number): string
     o = math.clamp(o, 0, 1)
     if string.sub(color, 1, 1) == "#" then
         return string.sub(color, 1, 7) .. string.format("%02x", math.floor(o * 255 + 0.5))
@@ -195,12 +189,12 @@ function colors.make(tint: number?, style: string?, appearance: string?): Colors
         if night then t *= colors.NIGHT_TINT end
         out = table.clone(GLASS_THEMED)
         for _, name in SURFACES do
-            out[name] = over("surface", t)
+            out[name] = colors.alpha("surface", t)
         end
         -- The sheet is dense text: at macOS's Clear glass a thin veil lets the windows behind
         -- read through it, so it keeps at least SHEET_TINT.
-        out.sheet = over("surface", math.max(t, if night then colors.SHEET_TINT.dark else colors.SHEET_TINT.light))
-        out.glass = over("surface", t * GLASS_SHARE)
+        out.sheet = colors.alpha("surface", math.max(t, if night then colors.SHEET_TINT.dark else colors.SHEET_TINT.light))
+        out.glass = colors.alpha("surface", t * GLASS_SHARE)
         out.overlay = out.glass
         -- Hairlines: a light one inside (fainter in dark mode, where the glass's own rim is lit)
         -- and a dark one outside, which in dark mode sets the piece off the window behind.

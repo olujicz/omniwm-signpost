@@ -6,12 +6,11 @@
 --   { kind = "pair", action, modifiers, next, previous, nextID, previousID } "Next / previous workspace" ✦ ↓ / ↑
 
 local catalog = require("./catalog")
+local groups = require("./groups")
 
 local entries = {}
 
--- `inactive`: the key only works in the other layout (search.forLayout); the sheet dims it.
-type Row = { modifiers: { string }, key: string, action: string, actionID: string, seriesKeys: { string },
-    seriesIDs: { string }?, seriesWords: { string }?, inactive: boolean? }
+type Row = groups.Row
 
 -- A row from shown keys: "Hyper ⇧ R" -> modifiers {"Hyper", "⇧"}, key "R".
 function entries.row(keys: string, action: string, actionID: string?): Row
@@ -24,11 +23,11 @@ function entries.row(keys: string, action: string, actionID: string?): Row
 end
 
 local function base(r: Row): string
-    return string.match(r.actionID, "^[^.]*") or r.actionID
+    return catalog.base(r.actionID)
 end
 
 local function member(r: Row): string?
-    return string.match(r.actionID, "^[^.]*%.(.*)$")
+    return catalog.member(r.actionID)
 end
 
 -- "Hyper ⇧ R" is the ⇧ variant of "Hyper R".
@@ -84,14 +83,12 @@ local function family(name: string, rows: { Row }): any
         if not ok then break end
         shared += 1
     end
-    local prefix = name .. ": "
     local members: { Row } = {}
     local allInactive = true
     for _, r in rows do
         if not r.inactive then allInactive = false end
         local mods = table.move(r.modifiers, shared + 1, #r.modifiers, 1, {})
-        local action = if string.sub(r.action, 1, #prefix) == prefix then string.sub(r.action, #prefix + 1) else r.action
-        table.insert(members, { modifiers = mods, key = r.key, action = action, actionID = r.actionID,
+        table.insert(members, { modifiers = mods, key = r.key, action = catalog.memberAction(r.actionID, r.action), actionID = r.actionID,
             seriesKeys = r.seriesKeys, seriesIDs = r.seriesIDs, seriesWords = r.seriesWords, inactive = r.inactive })
     end
     return { kind = "family", name = name, modifiers = table.concat(first, " ", 1, shared), members = members,
