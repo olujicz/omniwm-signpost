@@ -46,8 +46,7 @@ check("glass: overlays on glass", colors.themed.overlay == colors.themed.glass)
 check("isStyle", colors.isStyle("solid") and colors.isStyle("glass") and not colors.isStyle("x") and not colors.isStyle(nil))
 local cg, gg = colors.make(nil, "solid").style, colors.themed.style
 for name in gg do
-    check("solid style has " .. name, name == "blur"
-        or name == "liquidBlur" or name == "sheetBlur" or name == "optics" or (cg :: any)[name] ~= nil)
+    check("solid style has " .. name, name == "liquidBlur" or name == "sheetBlur" or name == "optics" or (cg :: any)[name] ~= nil)
 end
 
 -- Fine tuning: light rim on glass only, accents follow the theme.
@@ -55,7 +54,6 @@ check("glass: rim on the edge", colors.themed.rim ~= nil and colors.themed.sheet
 check("solid: no rim", solid.rim == nil and solid.sheetBorder == "foreground/0.08")
 check("themed accents are system colors", colors.themed.accents ~= nil and colors.themed.accents.amber == "orange"
     and solid.accents ~= nil and solid.accents.blue == "blue")
-check("glass: stronger blur", colors.themed.style.blur == 30 and solid.style.blur == nil)
 
 -- Native glass looks like macOS's tinted glass: the tint and a dark hairline cover the glass
 -- (hiding its own bright rim), with a faint light hairline inside it, all round.

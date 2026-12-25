@@ -29,7 +29,6 @@ export type Style = {
     cardOutline: boolean, -- cards have an outline (else only their faint fill sets them apart)
     returnFill: boolean, -- the row Return runs is filled with the accent (else tinted)
     motion: { response: number, bounce: number },
-    blur: number?, -- blur radius of the frosted surfaces (nil: OmniShell's own, 20)
     liquidBlur: number?, -- native Liquid Glass (liquid.luau) on fixed-size pieces, with this blur; nil: none
     sheetBlur: number?, -- the sheet on native Liquid Glass, with this blur (a big surface needs more)
     optics: Optics?, -- how native Liquid Glass catches the light
@@ -72,7 +71,6 @@ local STYLES: { [string]: Style } = {
         sheetShadowY = 8, sheetBounce = 0.05,
         accentTitles = false, cardOutline = false, returnFill = true,
         motion = { response = 0.32, bounce = 0.08 },
-        blur = 30,
         liquidBlur = 14,
         sheetBlur = 40,
         optics = { saturation = 1.1, rim = 0, light = { x = 0, y = -1 } },

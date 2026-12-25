@@ -122,10 +122,10 @@ end
 -- App-rule keys that narrow a rule to some of an app's windows.
 local MATCHERS = { "titleRegex", "titleSubstring", "titleContains", "titlePrefix", "appNameSubstring", "axRole", "axSubrole" }
 
--- Bundle ids whose float rule covers every window (`all`), and those whose rule may not (`some`):
--- it matches on a title or AX role, or another rule for the app sets its own layout.
-function cheatsheet.floatRules(rules: { any }?): ({ [string]: boolean }, { [string]: boolean })
-    local all: { [string]: boolean }, some: { [string]: boolean }, other: { [string]: boolean } = {}, {}, {}
+-- Bundle ids whose float rule covers every window: not one that matches on a title or AX role,
+-- and not where another rule for the app sets its own layout.
+function cheatsheet.floatRules(rules: { any }?): { [string]: boolean }
+    local all: { [string]: boolean }, other: { [string]: boolean } = {}, {}
     for _, r in rules or {} do
         local id, layout = r.bundleId, r.layout
         if type(id) ~= "string" or id == "" or type(layout) ~= "string" then continue end
@@ -136,16 +136,11 @@ function cheatsheet.floatRules(rules: { any }?): ({ [string]: boolean }, { [stri
             for _, key in MATCHERS do
                 if r[key] ~= nil and r[key] ~= "" then narrowed = true end
             end
-            if narrowed then some[id] = true else all[id] = true end
+            if not narrowed then all[id] = true end
         end
     end
-    for id in all do
-        if other[id] then
-            all[id] = nil
-            some[id] = true
-        end
-    end
-    return all, some
+    for id in other do all[id] = nil end
+    return all
 end
 
 local function present(s: any): boolean

@@ -79,7 +79,7 @@ Releases are the version tags on GitHub; changes pushed to `main` between them d
 git fetch --tags && git checkout "$(git tag -l 'v*' --sort=-v:refname | head -n 1)" && ./install.sh
 ```
 
-A linked install (`--link`) is the checkout itself, so checking out the release is enough.
+For a linked install, run `./install.sh --link` instead. The new version is live as soon as you check it out; the installer clears away what older versions left behind.
 
 If the config half and the widget come from different versions, the cheat sheet shows a "Reinstall" tag. [CHANGELOG.md](CHANGELOG.md) says what changed in each version.
 

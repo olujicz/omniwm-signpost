@@ -113,11 +113,11 @@ m = cheatsheet.model({ appRules = {
     { bundleId = "calc", layout = "float" },
 } })
 check("narrowedOrContestedFloatRulesMayApply", same(m.floating, { "calc" }), table.concat(m.floating, ","))
-local all, some = cheatsheet.floatRules({
+local all = cheatsheet.floatRules({
     { bundleId = "com.apple.finder", layout = "float", titleSubstring = "Info" },
     { bundleId = "calc", layout = "float" },
 })
-check("floatRules", all.calc == true and all["com.apple.finder"] == nil and some["com.apple.finder"] == true)
+check("floatRules", all.calc == true and all["com.apple.finder"] == nil)
 
 -- The sheet's own key, which init.luau binds itself.
 m = cheatsheet.model({}, { sheetHotkey = "Hyper+Slash" })

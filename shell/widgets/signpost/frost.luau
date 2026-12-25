@@ -9,17 +9,16 @@
 local OUTER = { "key", "material", "blurRadius", "saturation", "shadow", "shadowRadius", "shadowOffset",
     "appear", "exit", "align", "dx", "dy" }
 
--- `build` is the element's constructor (ui.row, ui.column, …); `blur` the style's blur radius,
--- used when `props` set none; `stack` the outer constructor (ui.stack; tests pass their own).
+-- `build` is the element's constructor (ui.row, ui.column, …); `stack` the outer constructor
+-- (ui.stack; tests pass their own).
 -- Elements without a material are built as they are.
-return function(build, props, blur: number?, stack)
+return function(build, props, stack)
     if props.material == nil then return build(props) end
     local outer = { radius = props.radius, decorative = props.decorative }
     for _, k in OUTER do
         outer[k] = props[k]
         props[k] = nil
     end
-    outer.blurRadius = outer.blurRadius or blur
     props.key = "body"
     outer[1] = build(props)
     return stack(outer)

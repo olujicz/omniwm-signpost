@@ -91,13 +91,14 @@ after() { screencapture -x -D1 "$tmp/after.png"; }
 
 # Crops `shot` to what differs from the empty screen both before and after it, plus `margin` points around it for the
 # shadow (never into the menu bar), into `name`, at most `width` pixels wide. A pixel counts as
-# changed past `threshold`: a higher one leaves out a faint shadow.
+# changed past `threshold`: a higher one leaves out a faint shadow. Alpha is off, or ImageMagick
+# compares that too and finds no difference.
 crop() {
     shot=$1 name=$2 width=$3 margin=$4 threshold=$5
     scale=$(( $(magick identify -format '%w' "$shot") / points ))
     bar=$(( menubar * scale ))
-    box=$(magick "$tmp/empty.png" "$shot" -compose difference -composite \
-        \( "$tmp/after.png" "$shot" -compose difference -composite \) -compose darken -composite -colorspace gray \
+    box=$(magick "$tmp/empty.png" "$shot" -alpha off -compose difference -composite \
+        \( "$tmp/after.png" "$shot" -alpha off -compose difference -composite \) -compose darken -composite -colorspace gray \
         -fill black -draw "rectangle 0,0 100000,$bar" -threshold "$threshold" -trim -format '%w %h %X %Y' info:)
     # shellcheck disable=SC2086 # split into width, height, x, y
     set -- $box

@@ -559,7 +559,7 @@ function view.render(model, env)
         header,
         U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true,
             center = false, body, gutter },
-    }, S.blur, U.stack)
+    }, U.stack)
 end
 
 return view

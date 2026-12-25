@@ -69,8 +69,12 @@ check("keys: cheatSheet", o.keys ~= nil and o.keys.cheatSheet == "K" and #proble
 o, problems = options.normalize({ keys = { bring = "Y" } })
 check("keys: bring is gone", o.keys ~= nil and (o.keys :: any).bring == nil and #problems == 1, problems[1])
 
-o, problems = options.normalize({ cheatSheet = { workspaces = false } })
-check("cheatSheet: on or off, no table", o.cheatSheet == true and #problems == 1
+-- MIGRATION(drop in 0.7.0), with its message in options.luau.
+o, problems = options.normalize({ cheatSheet = { runsActions = false } })
+check("cheatSheet: the switches are gone, and the log says so", o.cheatSheet == true and #problems == 1
+    and string.find(problems[1], "cheatSheet's switches are gone in 0.6.0", 1, true) ~= nil, problems[1])
+o, problems = options.normalize({ cheatSheet = "no" })
+check("cheatSheet: must be a boolean", o.cheatSheet == true and #problems == 1
     and string.find(problems[1], "cheatSheet must be a boolean", 1, true) ~= nil, problems[1])
 
 o, problems = options.normalize({ settings = "x" })

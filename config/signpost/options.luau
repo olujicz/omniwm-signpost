@@ -59,6 +59,9 @@ function options.normalize(raw: any): (Options, { string })
         if not want then
             local note = (REMOVED :: any)[name]
             table.insert(problems, "unknown option " .. tostring(name) .. if note then " (" .. note .. ")" else "")
+        elseif name == "cheatSheet" and type(value) == "table" then
+            -- MIGRATION(drop in 0.7.0): up to 0.5.0 it took a table of switches.
+            table.insert(problems, "cheatSheet's switches are gone in 0.6.0: it is true or false, and a click or Return runs a row")
         elseif type(value) ~= want then
             table.insert(problems, string.format("%s must be a %s, got %s", tostring(name), want, type(value)))
         end
