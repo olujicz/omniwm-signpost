@@ -111,8 +111,8 @@ local function decode(text: string): any
 end
 fake.json = { decode = decode }
 
--- A fresh omniwm: `timers` waiting, `logs`, `ran` commands, `invoked` init.luau
--- commands, and the store. Timers run by the fake clock `now`: advance(seconds) runs those due
+-- A fresh omniwm: `timers` waiting, `logs`, `ran` commands and the
+-- store. Timers run by the fake clock `now`: advance(seconds) runs those due
 -- by then, soonest first (also ones they start); fire() runs every one waiting now, soonest first.
 -- `refuseTimers = true` makes omniwm.after refuse, as OmniShell does past 32 pending timers.
 function fake.omniwm()
@@ -150,8 +150,6 @@ function fake.omniwm()
     end
     function o.log(text: string) table.insert(o.logs, text) end
     function o.run(command: string) table.insert(o.ran, command) end
-    o.invoked = {} -- omniwm.invokeFlexCommand names
-    function o.invokeFlexCommand(name: string) table.insert(o.invoked, name) end
     o.store = {
         get = function(k: string) return o.stored[k] end,
         set = function(k: string, v: any) o.stored[k] = v end,

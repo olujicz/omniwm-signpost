@@ -76,14 +76,8 @@ end
 local m = make(baseData())
 check("showsWorkspacesWithAppsAndFloating", names(m.workspaces) == "1" and list(m.floating) == "Calculator" and m.hyperGlyphs == "⌃⌥⌘")
 
-m = make(baseData(), { showFloating = false })
-local m2 = make(baseData(), { showFloating = false, showWorkspaces = false })
-check("respectsShowWorkspacesAndShowFloating", #m.floating == 0 and #m2.workspaces == 0 and #m2.floating == 0)
-
 m = make({ workspaces = { ws("1") }, floating = { "Calculator" } })
 check("floatingShowsWithoutWorkspaceApps", list(m.floating) == "Calculator", list(m.floating))
-m = make(baseData(), { showWorkspaces = false })
-check("floatingShowsWithWorkspacesOff", #m.workspaces == 0 and list(m.floating) == "Calculator")
 
 m = make(baseData(), { labels = { ["focus.left"] = "Jump to neighboring window" }, hide = { "move.left" } })
 check("searchMatchesVisibleLabelsAndGroups: blank", search.groups(m, "  \n") == m.groups)
@@ -158,15 +152,15 @@ check("seriesKeysExpandToSingleKeys", list(search.keysIn("1–3")) == "1; 2; 3" 
 check("fold", search.fold("ÁÉÍÓÚ áéíóú üñç Néighbor") == "aeiou aeiou unc neighbor", search.fold("ÁÉÍÓÚ áéíóú üñç Néighbor"))
 check("fold keeps glyphs", search.fold("⌘⇧ − ✦") == "⌘⇧ − ✦")
 
--- The sheet's own row and Hyper+I come from the payload (init.luau binds them from the same list).
-m = make({ sheetHotkey = "Hyper+Shift+K", hotkeys = hk({ { "signpost.windowState", "Hyper+I" } }) })
+-- The sheet's own row comes from the payload (init.luau binds the same key).
+m = make({ sheetHotkey = "Hyper+Shift+K" })
 local tools = {}
 for _, g in m.groups do
     if g.title == "Tools" then
         for _, r in g.rows do table.insert(tools, table.concat(r.modifiers, " ") .. " " .. r.key .. " | " .. r.action) end
     end
 end
-check("signpost keys on the sheet", list(tools) == "Hyper I | Window state & why; Hyper ⇧ K | This cheat sheet", list(tools))
+check("sheet key on the sheet", list(tools) == "Hyper ⇧ K | This cheat sheet", list(tools))
 
 -- The island has a CPU budget per callback: typing must stay cheap on a real-size sheet.
 local big = {}

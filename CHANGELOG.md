@@ -4,7 +4,12 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 
 ## Unreleased
 
-- The glass sheet's corners have one clean edge: OmniWM draws the glass with round corners and the tint over it with smoother ones, so the glass and its bright rim showed past the tint at each corner as a second, blurry edge. The glass now sits a hairline inside the tint. Glass notices and the column map get the same fix.
+- Signpost is now the cheat sheet and the column map, and shows no notices. "Opened on …", Hyper+I (window state and why), the "Signpost Look" commands and the `notices` option are gone. The log says so if you still set the option.
+- Hyper+G and "Signpost: Bring Window Here" are gone, with `bringHere`, `keys.bring` and `keys.windowState`.
+- The `signpost-notice` command and the `show` trigger behind it are gone, so scripts can't post notices through Signpost anymore. The installer removes the command from `~/.local/bin`, backing it up first if you changed it.
+- The `positions` option is gone. The column map sits at the bottom, above the Dock.
+- `cheatSheet` is `true` or `false`. The switches `runsActions`, `followsMode`, `followsLayout`, `workspaces` and `floating` are gone, and what they turned off is always on.
+- The glass sheet's corners have one clean edge: OmniWM draws the glass with round corners and the tint over it with smoother ones, so the glass and its bright rim showed past the tint at each corner as a second, blurry edge. The glass now sits a hairline inside the tint. The column map gets the same fix.
 - The cheat sheet lists your mouse shortcuts from `gestures` in `settings.luau`: "Scroll columns" (modifier + wheel, on Navigate, dimmed outside niri), and "Move tiled window" and "Resize tiled window" (modifier + drag or right-drag, on Windows) when `mouseMoveModifier` or `mouseResizeModifier` is set. Hide them with `signpost.mouseMove`, `signpost.mouseResize` or `signpost.mouseScroll`.
 - When nothing matches a search as typed, the cheat sheet matches loosely, as OmniWM's command palette does: a word's letters in order, skipping letters and words between them. `cntr` finds "Center column" and `flwin` finds "Float / tile window". Return runs the first loose match.
 - The cheat sheet names OmniWM's new Center Focused Column shortcuts ("Centering: never", "always", "on overflow") on the Columns & sizing card, and runs them on click or Return. They come with OmniWM builds after 0.9.5.

@@ -12,7 +12,6 @@ local calls: { any }
 local stored: { [string]: any }
 local timers: { () -> () }
 local timerWaits: { number } -- each timer's first wait, in seconds (timers' order)
-local newest: any -- the timer added last
 local launches: { any } -- Spotlight queries
 local glassReads: { any } -- reads of macOS's glass setting
 
@@ -45,7 +44,6 @@ local fake = {
         while at > 1 and timerWaits[at - 1] > wait do at -= 1 end
         table.insert(timers, at, fn)
         table.insert(timerWaits, at, wait)
-        newest = fn
         return { cancel = function() end, rearm = function() return true end }
     end,
     launch = function(argv, fn)
@@ -87,10 +85,8 @@ end
 
 local setup = fresh()
 setup({ settings = settings })
-check("both on: no notice when a window floats or tiles", not has("on window.update_state"))
-check("both on: Hyper+I", has("key Control+Option+Command+I"))
 check("both on: Hyper+/", has("key Control+Option+Command+/"))
-check("both on: timers (elsewhere start-up, switches, glass, publish)", #timers == 4, #timers)
+check("both on: timers (switches, glass, publish)", #timers == 3, #timers)
 runTimers()
 check("both on: no app rules, no Spotlight", #launches == 0)
 check("both on: publishes", has("shell set signpost.sheet.count 1"))
@@ -98,122 +94,12 @@ check("both on: remembers chunk count", stored["signpost.sheetChunks"] == 1, sto
 
 check("both on: mode hook", has("on keybinds.submap"))
 
-local function shown(): { string }
-    local out = {}
-    for _, c in calls do
-        if string.find(c, "shell trigger signpost show", 1, true) then table.insert(out, c) end
-    end
-    return out
-end
--- Opened elsewhere: only after the start-up window (OmniWM admits every window at launch).
-local function opened(visible: boolean): any
-    return { id = "n1", workspaceName = "3", workspaceId = "ws3",
-        windows = { { id = "n1", app = "Slack", workspace = "3" } },
-        workspaces = { { id = "ws3", name = "3", visible = visible } } }
-end
--- window.open, then the look a second later (`later`, the fresh read; default: the same).
-local function openWith(handler, e: any, later: any?)
-    local n = #timers
-    handler(e)
-    if #timers > n then newest(later or e) end
-end
-reset()
-fresh()({ settings = settings })
-local open = handlers["window.open"]
-check("elsewhere: hook", open ~= nil)
-openWith(open, opened(false))
-check("elsewhere: quiet while starting up", #shown() == 0)
-runTimers()
-openWith(open, opened(false))
-check("elsewhere: notice once started", #shown() == 1)
-openWith(open, opened(true))
-check("elsewhere: visible workspace, none", #shown() == 1)
--- An app rule's window: out of sight when it opens, shown a moment later (OmniWM switched there).
-openWith(open, opened(false), opened(true))
-check("elsewhere: on screen a second later, none", #shown() == 1, #shown())
--- Closed within that second: none.
-openWith(open, opened(false), { windows = {}, workspaces = opened(false).workspaces })
-check("elsewhere: gone a second later, none", #shown() == 1, #shown())
--- Moved by a rule meanwhile: the workspace its row names now.
-local moved = opened(false)
-moved.windows[1].workspace = "1"
-moved.workspaces = { { id = "ws3", name = "3", visible = false }, { id = "ws1", name = "1", visible = true } }
-openWith(open, opened(false), moved)
-check("elsewhere: moved to a shown workspace, none", #shown() == 1, #shown())
--- A burst of windows: one timer looks at them all.
-local before = #timers
-open(opened(false))
-open(opened(false))
-check("elsewhere: one timer for a burst", #timers == before + 1, #timers - before)
-newest(opened(false))
-check("elsewhere: each window of the burst told", #shown() == 3, #shown())
-reset()
-handlers["window.open"] = nil
-fresh()({ settings = settings, notices = { openedElsewhere = false }, bringHere = false })
-check("elsewhere and bring off: no hook", handlers["window.open"] == nil)
-
--- Bring: Hyper+G brings the last window that opened elsewhere next to the focused one.
-reset()
-fresh()({ settings = settings })
-check("bring: Hyper+G bound", has("key Control+Option+Command+G"))
-check("bring: palette command", has("command Signpost: Bring Window Here"))
-runTimers()
-open = handlers["window.open"]
-local keyed = {}
-fake.keymap.set = function(chord: string, fn) table.insert(calls, "key " .. chord); keyed[chord] = fn end
-reset()
-fresh()({ settings = settings })
-runTimers()
-open = handlers["window.open"]
-openWith(open, opened(false))
-check("bring: notice names the key", #shown() == 1 and string.find(shown()[1], "G to bring it here", 1, true) ~= nil, shown()[1])
-local here = { windowId = "f1",
-    windows = { { id = "n1", app = "Slack", workspace = "3" }, { id = "f1", app = "Code", workspace = "1" } },
-    workspaces = { { id = "ws1", name = "1", focused = true }, { id = "ws3", name = "3" } } }
-keyed["Control+Option+Command+G"](here)
-check("bring: summoned next to the focused window", has("window summon-right n1") and has("window focus n1"))
-local before2 = #calls
-keyed["Control+Option+Command+G"](here)
-check("bring: once only, then says so", #calls == before2 + 1 and #shown() == 2
-    and string.find(shown()[2], "Nothing to bring", 1, true) ~= nil, shown()[2])
-
--- elsewhere notices off, bring on: remembered quietly.
-reset()
-fresh()({ settings = settings, notices = { openedElsewhere = false } })
-runTimers()
-openWith(handlers["window.open"], opened(false))
-check("bring without notices: no notice", #shown() == 0)
-keyed["Control+Option+Command+G"](here)
-check("bring without notices: still brings", has("window summon-right n1"))
-
--- Bring says why it can't: a window put in a scratchpad stays there.
-reset()
-fresh()({ settings = settings })
-runTimers()
-openWith(handlers["window.open"], opened(false))
-local stashed = table.clone(here)
-stashed.windows = { { id = "n1", app = "Slack", workspace = "3", scratchpad = true }, here.windows[2] }
-keyed["Control+Option+Command+G"](stashed)
-local said = shown()
-check("bring: says the window is in a scratchpad", not has("window summon-right n1")
-    and string.find(said[#said] or "", "in a scratchpad", 1, true) ~= nil, said[#said])
-
--- Two Signpost keys on one chord: the first keeps it, the other is logged and left unbound.
-reset()
-fresh()({ settings = settings, keys = { bring = "I" } })
-local onI = 0
-for _, c in calls do
-    if c == "key Control+Option+Command+I" then onI += 1 end
-end
-check("same key twice: bound once", onI == 1, onI)
-check("same key twice: logged", has("log signpost: Hyper+I is already signpost.windowState"))
-
 -- A settings.luau hotkey with Hyper's modifiers in another order still clashes.
 reset()
 fresh()({ settings = { general = settings.general, appRules = {},
-    hotkeys = { { id = "focusPrevious", binding = "Option+Control+Command+G" } } } })
-check("clash in any modifier order: G left alone", not has("key Control+Option+Command+G"))
-check("clash in any modifier order: logged", has("log signpost: Hyper+G is already focusPrevious"))
+    hotkeys = { { id = "focusPrevious", binding = "Option+Control+Command+Slash" } } } })
+check("clash in any modifier order: key left alone", not has("key Control+Option+Command+/"))
+check("clash in any modifier order: logged", has("log signpost: Hyper+Slash is already focusPrevious"))
 
 -- Palette commands, by name.
 local commands = {}
@@ -228,7 +114,6 @@ check("update: no palette command", commands["Signpost: Update"] == nil)
 check("update: no check", #launches == 0 and not has("shell unset signpost.updateAvailable"))
 -- MIGRATION(drop in 0.7.0), with REMOVED in options.luau.
 check("update: old switch logged", has("log signpost: unknown option updateCheck (gone in 0.5.0: to update, pull your checkout and run install.sh)"))
-
 
 -- Style: the option reaches the widget at reload; without it the widget keeps what was picked.
 reset()
@@ -256,18 +141,6 @@ reset()
 fresh()({ settings = settings })
 runTimers()
 check("column map on: var cleared", has("shell unset signpost.columnMap"))
-check("notice position default: var cleared", has("shell unset signpost.noticePosition"))
-reset()
-fresh()({ settings = settings, positions = { window = "top" } })
-runTimers()
-check("notice position top: var set", has("shell set signpost.noticePosition top"))
-check("positions unset by default", has("shell unset signpost.position.notice")
-    and has("shell unset signpost.position.columnMap"))
-reset()
-fresh()({ settings = settings, positions = { notice = "topRight", columnMap = { at = "bottomLeft", x = 4.4, y = -20 } } })
-runTimers()
-check("positions: notice var", has("shell set signpost.position.notice topTrailing 0 0"))
-check("positions: map var, nudge in whole points", has("shell set signpost.position.columnMap bottomLeading 4 -20"))
 
 -- Second call: refused, nothing registered twice.
 local before = #calls
@@ -275,19 +148,11 @@ setup({ settings = settings })
 check("second call: refused", has("log signpost: setup() already ran"))
 check("second call: registers nothing", #calls == before + 1, #calls - before)
 
--- Notices off: no hook, no Hyper+I, no palette looks; the sheet still works.
-reset()
-fresh()({ settings = settings, notices = false })
-check("notices off: no Hyper+I", not has("key Control+Option+Command+I"))
-check("notices off: no looks", not has("command Signpost Look"))
-check("notices off: Hyper+/ still bound", has("key Control+Option+Command+/"))
-
 -- Sheet off: no Hyper+/, and the old sheet vars are cleared.
 reset({ ["signpost.sheetChunks"] = 2 })
 fresh()({ settings = settings, cheatSheet = false })
 check("sheet off: no Hyper+/", not has("key Control+Option+Command+/"))
-check("sheet off: Hyper+I still bound", has("key Control+Option+Command+I"))
-check("sheet off: timers (elsewhere start-up, switches, glass, cleanup)", #timers == 4, #timers)
+check("sheet off: timers (switches, glass, cleanup)", #timers == 3, #timers)
 runTimers()
 check("sheet off: chunks unset", has("shell unset signpost.sheet.1") and has("shell unset signpost.sheet.2"))
 check("sheet off: count and version unset", has("shell unset signpost.sheet.count") and has("shell unset signpost.sheet.version"))
@@ -302,21 +167,16 @@ check("shrink: current chunk kept", not has("shell unset signpost.sheet.1"))
 
 -- A key settings.luau already uses is left to settings.luau, and logged.
 reset()
-fresh()({ settings = { hotkeys = { { id = "toggleFloat", binding = "Hyper+I" } } } })
-check("clash: Hyper+I not bound", not has("key Control+Option+Command+I"))
-check("clash: logged", has("log signpost: Hyper+I is already toggleFloat"))
-check("clash: Hyper+/ still bound", has("key Control+Option+Command+/"))
+fresh()({ settings = { hotkeys = { { id = "toggleFloat", binding = "Hyper+Slash" } } } })
+check("clash: not bound", not has("key Control+Option+Command+/"))
+check("clash: logged", has("log signpost: Hyper+Slash is already toggleFloat"))
 
--- Custom keys and a custom Hyper.
+-- A custom key and a custom Hyper.
 reset()
-fresh()({ settings = settings, hyper = "Control+Option", keys = { windowState = "w", cheatSheet = "." } })
-check("keys: custom window-state key", has("key Control+Option+W"))
+fresh()({ settings = settings, hyper = "Control+Option", keys = { cheatSheet = "." } })
 check("keys: custom sheet key", has("key Control+Option+."))
 
--- Both mode features off: no hook at all.
-reset()
-fresh()({ settings = settings, cheatSheet = { followsMode = false } })
-check("sheet not following the mode: no hook", not has("on keybinds.submap"))
+-- No sheet: no mode hook.
 reset()
 fresh()({ settings = settings, cheatSheet = false })
 check("no sheet: no mode hook", not has("on keybinds.submap"))
@@ -346,7 +206,7 @@ fresh()(true :: any)
 check("bad options: logged", has("log signpost: options must be a table"))
 reset()
 fresh()({ settings = settings, hide = "x" })
-check("bad hide: logged, still binds", has("log signpost: hide must be a table") and has("key Control+Option+Command+I"))
+check("bad hide: logged, still binds", has("log signpost: hide must be a table") and has("key Control+Option+Command+/"))
 
 -- App rules: Spotlight is asked, and a failed answer still publishes everything.
 reset()
@@ -397,76 +257,39 @@ local function published(): string
     return table.concat(out)
 end
 
--- A custom Hyper: the sheet lists Signpost's keys with Signpost's modifiers, not settings.luau's Hyper.
+-- A custom Hyper: the sheet lists its own key with Signpost's modifiers, not settings.luau's Hyper.
 reset()
 fresh()({ settings = settings, hyper = "Control+Option" })
 runTimers()
-check("own hyper: sheet spells the key out", string.find(published(), '"binding":"Control+Option+I"', 1, true) ~= nil,
-    published())
 check("own hyper: sheet key spelled out", string.find(published(), "\"sheetHotkey\":\"Control+Option+Slash\"", 1, true) ~= nil)
 reset()
 fresh()({ settings = settings })
 runTimers()
-check("same hyper: sheet keeps Hyper+I", string.find(published(), '"binding":"Hyper+I"', 1, true) ~= nil)
+check("same hyper: sheet keeps Hyper+Slash", string.find(published(), '"sheetHotkey":"Hyper+Slash"', 1, true) ~= nil, published())
 
--- settings.luau's "Hyper+I" means its own Hyper: no clash with a different Signpost Hyper.
+-- settings.luau's "Hyper+Slash" means its own Hyper: no clash with a different Signpost Hyper.
 reset()
-fresh()({ settings = { general = settings.general, appRules = {}, hotkeys = { { id = "toggleFloat", binding = "Hyper+I" } } },
+fresh()({ settings = { general = settings.general, appRules = {}, hotkeys = { { id = "toggleFloat", binding = "Hyper+Slash" } } },
     hyper = "Control+Option+Command+Shift" })
-check("other hyper: no false clash", has("key Control+Option+Command+Shift+I") and not has("log signpost: Hyper+I is already"))
+check("other hyper: no false clash", has("key Control+Option+Command+Shift+/") and not has("log signpost: Hyper+Slash is already"))
 -- …and a real clash across the two spellings is still caught.
 reset()
 fresh()({ settings = { general = settings.general, appRules = {},
-    hotkeys = { { id = "toggleFloat", binding = "Hyper+Shift+I" } } }, hyper = "Control+Option+Command+Shift" })
-check("other hyper: real clash caught", not has("key Control+Option+Command+Shift+I"))
+    hotkeys = { { id = "toggleFloat", binding = "Hyper+Shift+Slash" } } }, hyper = "Control+Option+Command+Shift" })
+check("other hyper: real clash caught", not has("key Control+Option+Command+Shift+/"))
 
 -- A chord keymap.set refuses is logged; the rest of setup goes on.
 local realSet = fake.keymap.set
 fake.keymap.set = function(chord: string, fn)
-    if string.sub(chord, -1) == "I" then error("bad chord") end
+    if string.sub(chord, -1) == "/" then error("bad chord") end
     realSet(chord, fn)
 end
 reset()
 local ok = pcall(function() fresh()({ settings = settings }) end)
-check("refused chord: setup carries on", ok and has("key Control+Option+Command+/"))
-check("refused chord: logged", has("log signpost: couldn't bind Hyper+I"))
+runTimers()
+check("refused chord: setup carries on", ok and has("shell set signpost.sheet.count"))
+check("refused chord: logged", has("log signpost: couldn't bind Hyper+Slash"))
 fake.keymap.set = realSet
-
--- Bring keeps the window when there is no focused workspace for a moment.
-reset()
-fresh()({ settings = settings })
-runTimers()
-openWith(handlers["window.open"], opened(false))
-local noWorkspace = { windowId = "f1", windows = here.windows, workspaces = {} }
-keyed["Control+Option+Command+G"](noWorkspace)
-keyed["Control+Option+Command+G"](here)
-check("bring after no workspace: still brings", has("window summon-right n1"))
-
--- The bring key's window survives a reload (omniwm.store).
-reset()
-fresh()({ settings = settings })
-runTimers()
-openWith(handlers["window.open"], opened(false))
-check("bring memory: saved", stored["signpost.lastElsewhere"] == "n1", stored["signpost.lastElsewhere"])
-reset(stored)
-fresh()({ settings = settings })
-keyed["Control+Option+Command+G"](here)
-check("bring memory: brings after a reload", has("window summon-right n1"))
-check("bring memory: used up", stored["signpost.lastElsewhere"] == nil)
--- A minimized window isn't brought, and is kept for when it's back; a closed one is forgotten.
-reset()
-fresh()({ settings = settings })
-runTimers()
-openWith(handlers["window.open"], opened(false))
-local minimizedHere = table.clone(here)
-minimizedHere.windows = { { id = "n1", app = "Slack", workspace = "3", minimized = true }, here.windows[2] }
-keyed["Control+Option+Command+G"](minimizedHere)
-said = shown()
-check("bring minimized: not brought, says so", not has("window summon-right n1")
-    and string.find(said[#said] or "", "minimized", 1, true) ~= nil, said[#said])
-check("bring minimized: kept", stored["signpost.lastElsewhere"] == "n1")
-handlers["window.close"]({ id = "n1" })
-check("bring: closed window forgotten", stored["signpost.lastElsewhere"] == nil)
 
 -- A partial Spotlight index doesn't hide installed apps: what mdfind misses gets a look in the
 -- app folders, and when that can't tell either, every app stays on the sheet.
@@ -512,33 +335,17 @@ launches[1].fn({ status = "exited", code = 0, stdout = "com.example.application7
 check("many apps: found kept, others dropped", onSheet("com.example.application7")
     and not onSheet("com.example.application8"), published())
 
--- window.open fires for every window: it reads only what the opened-elsewhere notice needs.
-local eventReads: { [string]: { string } } = {}
-local plainOn = fake.on
-fake.on = function(event: string, fn, options)
-    plainOn(event, fn)
-    eventReads[event] = options and options.reads
-end
-reset()
-fresh()({ settings = settings })
-local openReads = table.concat(eventReads["window.open"] or {}, ",")
--- A workspace row has `visible` and `displayName` only with "details" (without it every new
--- window looked out of sight); the display you're on needs the monitors.
-check("open reads: rows, monitors and their details", openReads == "windows,workspaces,monitors,details", openReads)
-fake.on = plainOn
-
--- Each key reads only what its action needs.
+-- The sheet key reads only what it needs: the display you're on.
 reset()
 local keyReads = {}
 fake.keymap.set = function(chord: string, fn, o) table.insert(calls, "key " .. chord); keyReads[chord] = table.concat(o.reads, ",") end
 fresh()({ settings = settings })
 check("reads: sheet key, the current display", keyReads["Control+Option+Command+/"] == "monitors,details", keyReads["Control+Option+Command+/"])
-check("reads: bring key, the rows it moves between", keyReads["Control+Option+Command+G"] == "windows,workspaces,monitors,details")
-check("reads: window-state key, everything", #string.split(keyReads["Control+Option+Command+I"] or "", ",") == 7)
 
 -- The sheet closes when another window or app takes focus (a swipe to a fullscreen Space),
 -- once per opening.
 reset()
+local keyed = {}
 fake.keymap.set = function(chord: string, fn) table.insert(calls, "key " .. chord); keyed[chord] = fn end
 fresh()({ settings = settings })
 check("sheet: focus hooks", has("on window.active") and has("on app.activated"))

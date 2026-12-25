@@ -21,7 +21,7 @@ search.MODIFIER_ALIASES = MODIFIER_ALIASES
 export type Model = { groups: { any }, workspaces: { any }, floating: { string }, hyperGlyphs: string }
 
 -- Everything the sheet shows, from the published payload (cheatsheet.luau) and the widget options.
--- options: { hide, labels, hotkey, showWorkspaces, showFloating }
+-- options: { hide, labels, hotkey }
 -- The payload names the sheet's real shortcut; options.hotkey is only a fallback.
 local function withHotkey(options: any, hotkey: string?): any
     if not hotkey then return options end
@@ -39,15 +39,13 @@ function search.make(data: any, options: any): Model
         table.insert(hotkeys, s)
     end
     local workspaces = {}
-    if options.showWorkspaces ~= false then
-        for _, w in data.workspaces or {} do
-            if #(w.apps or {}) > 0 then table.insert(workspaces, w) end
-        end
+    for _, w in data.workspaces or {} do
+        if #(w.apps or {}) > 0 then table.insert(workspaces, w) end
     end
     return {
         groups = groups.build(hotkeys, data.modeKeys or {}, withHotkey(options, data.sheetHotkey)),
         workspaces = workspaces,
-        floating = if options.showFloating ~= false then data.floating or {} else {},
+        floating = data.floating or {},
         hyperGlyphs = groups.modifierGlyphs(data.hyper or search.DEFAULT_HYPER),
     }
 end

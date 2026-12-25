@@ -4,13 +4,9 @@
 [![version](https://img.shields.io/github/v/tag/olujicz/omniwm-signpost?label=version)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Signpost adds a searchable keyboard cheat sheet and window notices to [OmniWM](https://github.com/OmniNull/OmniWM), the tiling window manager for macOS. It runs as one widget in OmniWM's shell island, so there is no extra app to install or keep running.
+Signpost adds a searchable keyboard cheat sheet and a column map to [OmniWM](https://github.com/OmniNull/OmniWM), the tiling window manager for macOS. It runs as one widget in OmniWM's shell island, so there is no extra app to install or keep running.
 
 <img src="docs/images/dark-glass-sheet.png" alt="The cheat sheet on glass in dark mode, with cards for navigation, columns, windows, tools, workspaces and Window mode" width="800">
-
-<p align="center">
-  <img src="docs/images/dark-glass-banner.png" alt="A glass notice in dark mode: Opened on Chat, Messages, 3 go there, G bring here" width="396">
-</p>
 
 ## What it does
 
@@ -24,29 +20,13 @@ The cheat sheet adapts to what you are doing:
 - Keys that only work in the other layout (niri or dwindle) are dimmed, and the header shows the focused workspace's layout.
 - Apps that aren't installed are left off the Workspaces card.
 
-**Opened elsewhere.** A new window can open on a workspace you can't see. A notice then tells you where it went and which key takes you there. For example: "Opened on Chat · Slack · ✦ 3 go there · ✦ G bring here".
-
-**Bring it here.** Press Hyper+G to bring the window that last opened out of sight next to the one you're working in, and focus it. The palette has it too, as "Signpost: Bring Window Here".
-
-**Window state on demand.** Press Hyper+I to see whether the focused window is tiled or floating. A short notice at the window also says why: an app rule, your own toggle, or OmniWM's guess.
-
-<p align="center">
-  <img src="docs/images/dark-glass-notice.png" alt="The window state notice in dark mode: Floating, App rule: Finder" width="215">
-  <img src="docs/images/light-glass-notice.png" alt="The same notice in light mode" width="232">
-</p>
-
 **Column map.** On a niri workspace with two or more columns, a small bar shows at the bottom of the screen when the focused column changes. It stays for a moment. The long segment is the column you're in, and an outlined segment is a column with tabs. It never takes clicks.
 
-**Follows your theme.** Notices, the cheat sheet and the column map use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark.
+**Follows your theme.** The cheat sheet and the column map use the colors of your shell theme (`theme` in `shell.luau`). They switch with macOS between light and dark.
 
-**Glass or solid.** Signpost draws on Liquid Glass by default. If you'd rather not have glass, `style = "solid"` puts everything on opaque cards, with an accent bar on notices. The palette switches between them too: "Signpost Style: Glass" and "Signpost Style: Solid".
+**Glass or solid.** Signpost draws on Liquid Glass by default. If you'd rather not have glass, `style = "solid"` puts everything on opaque cards. The palette switches between them too: "Signpost Style: Glass" and "Signpost Style: Solid".
 
-| | Glass | Solid |
-|---|---|---|
-| Banner | <img src="docs/images/dark-glass-banner.png" alt="Glass banner: Opened on Chat, Messages, 3 go there, G bring here" width="337"> | <img src="docs/images/dark-solid-banner.png" alt="Solid banner with a blue accent bar and title" width="328"> |
-| Light mode | <img src="docs/images/light-glass-banner.png" alt="Glass banner in light mode" width="351"> | <img src="docs/images/light-solid-banner.png" alt="Solid banner in light mode" width="366"> |
-
-Every feature can be turned off. See [Configuration](docs/configuration.md).
+The cheat sheet and the column map can each be turned off. See [Configuration](docs/configuration.md).
 
 ## Requirements
 
@@ -81,11 +61,11 @@ Every feature can be turned off. See [Configuration](docs/configuration.md).
 
 4. OmniWM reloads on its own when config files change. Press Hyper+/ to check: the cheat sheet should open. If nothing shows, restart OmniWM, then see [Troubleshooting](docs/troubleshooting.md).
 
-The island covers the whole display so a notice can appear next to any window. Clicks pass through it.
+The island covers the whole display, so the sheet can open in the middle and the column map at the bottom. Clicks pass through the empty parts.
 
 ### What the installer changes
 
-- It copies `signpost/` and `shell/widgets/signpost/` into your config folder, and `signpost-notice` into `~/.local/bin`.
+- It copies `signpost/` and `shell/widgets/signpost/` into your config folder. It removes the `signpost-notice` and `signpost-update` commands that earlier versions put in `~/.local/bin`.
 - If you edited an installed copy since the last install, it moves that copy to `.backups/` first. An untouched copy is simply replaced.
 - It never edits `init.luau`, `shell.luau` or any other file of yours. It prints what to add instead.
 
@@ -110,40 +90,27 @@ Pass options to `setup()` in `init.luau`. Every option is optional:
 ```lua
 require("./signpost/setup")({
     style = "solid",                 -- opaque cards instead of Liquid Glass
-    notices = { openedElsewhere = false }, -- no "Opened on …" notices
-    keys = { bring = "B" },          -- Hyper+B brings the window here
+    columnMap = false,               -- no column map
+    keys = { cheatSheet = "K" },     -- Hyper+K opens the sheet
     hide = { "switchWorkspace" },    -- leave rows off the cheat sheet
 })
 ```
 
-[docs/configuration.md](docs/configuration.md) lists every option and the positions you can move things to.
+[docs/configuration.md](docs/configuration.md) lists every option.
 
 ## Shortcuts
 
 | Keys | What they do |
 |---|---|
-| Hyper+I | Show the focused window's state and why |
 | Hyper+/ | Open or close the cheat sheet |
-| Hyper+G | Bring the window that last opened elsewhere |
 | Return | In the cheat sheet: run the row marked ↩ |
 | Esc | In the cheat sheet: clear the search, then close |
 
-Hyper means the modifiers in your OmniWM settings, Control+Option+Command by default. The command palette has the rest: "Signpost: Bring Window Here", "Signpost Style: …" and "Signpost Look: …".
-
-## Show your own notices
-
-Any script can post a notice:
-
-```sh
-signpost-notice "Build done" --text "42 tests passed" --symbol checkmark.circle --accent green
-```
-
-[docs/notices.md](docs/notices.md) covers every flag, the JSON the widget takes, and a few recipes.
+Hyper means the modifiers in your OmniWM settings, Control+Option+Command by default. The command palette has "Signpost Style: Glass" and "Signpost Style: Solid".
 
 ## Documentation
 
-- [Configuration](docs/configuration.md): every option, positions, keys
-- [Your own notices](docs/notices.md): `signpost-notice`, `omniwmctl` triggers, recipes
+- [Configuration](docs/configuration.md): every option and key
 - [Troubleshooting](docs/troubleshooting.md): when something doesn't show or a key doesn't work
 - [Contributing](CONTRIBUTING.md): tests, screenshots, how the code is laid out
 - [Changelog](CHANGELOG.md)
@@ -156,7 +123,7 @@ Found a bug or have an idea? [Open an issue](https://github.com/olujicz/omniwm-s
 
 1. Remove the `require("./signpost/setup")` line from `init.luau`.
 2. Set your island root in `shell/shell.luau` back to what it was.
-3. Run `./install.sh --uninstall` from your checkout. It removes `signpost/`, `shell/widgets/signpost/` and `~/.local/bin/signpost-notice`, and moves a copy you changed to `.backups/` first.
+3. Run `./install.sh --uninstall` from your checkout. It removes `signpost/` and `shell/widgets/signpost/`, and moves a copy you changed to `.backups/` first.
 4. OmniWM reloads on its own; restart it if the island still shows Signpost.
 
 ## License

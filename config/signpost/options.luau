@@ -6,62 +6,31 @@
 local options = {}
 
 -- The styles, in the order the palette lists them. The widget (colors.luau) keeps its own copy;
--- tests/message.test.luau checks they match.
+-- tests/shared.test.luau checks they match.
 options.STYLES = { "glass", "solid" }
 
--- The pieces setup{ positions = … } can move. The widget (placement.luau) keeps its own copy;
--- tests/placement.test.luau checks they match.
-options.PIECES = { "notice", "columnMap" }
-
--- Spot names for positions, to OmniShell aligns. Plain names first; OmniShell's own work too.
-options.SPOTS = {
-    top = "top", bottom = "bottom", center = "center", middle = "center",
-    left = "leading", right = "trailing",
-    topLeft = "topLeading", topRight = "topTrailing", bottomLeft = "bottomLeading", bottomRight = "bottomTrailing",
-    leading = "leading", trailing = "trailing",
-    topLeading = "topLeading", topTrailing = "topTrailing", bottomLeading = "bottomLeading", bottomTrailing = "bottomTrailing",
-}
-local SPOT_LIST = "top, bottom, center, left, right, topLeft, topRight, bottomLeft or bottomRight"
-
-export type Position = { at: string, x: number, y: number }
-export type Keys = { windowState: string?, cheatSheet: string?, bring: string? }
+export type Keys = { cheatSheet: string? }
 export type Options = {
-    notices: boolean,
     cheatSheet: boolean,
-    noticeOpenedElsewhere: boolean,
-    sheetFollowsLayout: boolean,
-    sheetFollowsMode: boolean,
-    sheetRunsActions: boolean,
     columnMap: boolean,
     style: string?,
-    noticePosition: string,
-    positions: { [string]: Position }?,
-    bringHere: boolean,
     hyper: string?,
     settings: any?,
     keys: Keys?,
     hide: { string }?,
     labels: { [string]: string }?,
-    showWorkspaces: boolean?,
-    showFloating: boolean?,
 }
 
 local KNOWN = {
-    notices = "boolean|table", cheatSheet = "boolean|table", columnMap = "boolean", bringHere = "boolean",
-    style = "string", positions = "table", hyper = "string", settings = "table", keys = "table", hide = "table", labels = "table",
-}
-local KEY_NAMES = { windowState = true, cheatSheet = true, bring = true }
--- notices = { … } and cheatSheet = { … }: their switches, each to its field in Options, in the
--- order a problem lists them.
-local SWITCHES: { [string]: { { string } } } = {
-    notices = { { "openedElsewhere", "noticeOpenedElsewhere" } },
-    cheatSheet = { { "runsActions", "sheetRunsActions" }, { "followsMode", "sheetFollowsMode" },
-        { "followsLayout", "sheetFollowsLayout" }, { "workspaces", "showWorkspaces" }, { "floating", "showFloating" } },
+    cheatSheet = "boolean", columnMap = "boolean", style = "string", hyper = "string", settings = "table",
+    keys = "table", hide = "table", labels = "table",
 }
 -- Options earlier versions had, removed since: unknown now, but the log says what took their place.
 -- MIGRATION(drop in 0.7.0): two releases on, take out REMOVED, its use below and its tests.
 local REMOVED = {
-    ["notices.ownToggles"] = "gone in 0.5.0: no notice when a window floats or tiles; OmniWM can color floating windows' borders",
+    notices = "gone in 0.6.0: Signpost no longer shows notices",
+    bringHere = "gone in 0.6.0, with the notice it belonged to",
+    positions = "gone in 0.6.0: the column map sits at the bottom, above the Dock",
     componentsOnHover = "gone in 0.5.0: Signpost no longer shows island components",
     updateCheck = "gone in 0.5.0: to update, pull your checkout and run install.sh",
     tint = "gone in 0.5.0: Signpost follows System Settings › Appearance › Liquid Glass",
@@ -76,112 +45,36 @@ function options.isKey(v: string): boolean
     return string.match(v, "^[A-Za-z][A-Za-z0-9]*$") ~= nil
 end
 
--- A real number: not NaN and not math.huge either way.
-local function finite(v: any): boolean
-    return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
-end
-options.finite = finite
-
 function options.normalize(raw: any): (Options, { string })
     local problems: { string } = {}
-    local out: Options = { notices = true, cheatSheet = true, sheetFollowsMode = true,
-        noticeOpenedElsewhere = true, sheetFollowsLayout = true, sheetRunsActions = true,
-        columnMap = true, bringHere = true,
-        noticePosition = "bottom" }
+    local out: Options = { cheatSheet = true, columnMap = true }
     if raw == nil then return out, problems end
     if type(raw) ~= "table" then
         table.insert(problems, "options must be a table, got " .. type(raw))
         return out, problems
     end
 
-    -- A type in KNOWN, or one of several ("boolean|table").
-    local function fits(want: string, value: any): boolean
-        for t in string.gmatch(want, "[^|]+") do
-            if type(value) == t then return true end
-        end
-        return false
-    end
     for name, value in raw do
         local want = KNOWN[name]
         if not want then
             local note = (REMOVED :: any)[name]
             table.insert(problems, "unknown option " .. tostring(name) .. if note then " (" .. note .. ")" else "")
-        elseif not fits(want, value) then
-            table.insert(problems, string.format("%s must be a %s, got %s", tostring(name),
-                (string.gsub(want, "|", " or a ")), type(value)))
+        elseif type(value) ~= want then
+            table.insert(problems, string.format("%s must be a %s, got %s", tostring(name), want, type(value)))
         end
     end
     local function ok(name: string): boolean
-        return raw[name] ~= nil and fits(KNOWN[name], raw[name])
+        return type(raw[name]) == (KNOWN :: any)[name]
     end
 
-    -- true or false, or a table that turns the feature on with its switches.
-    for name, switches in SWITCHES do
-        if not ok(name) then continue end
-        local value = raw[name]
-        if type(value) == "boolean" then
-            (out :: any)[name] = value
-            continue
-        end
-        (out :: any)[name] = true
-        for k, v in value do
-            local field: string? = nil
-            for _, pair in switches do
-                if pair[1] == k then field = pair[2] end
-            end
-            if not field then
-                local names = {}
-                for _, pair in switches do table.insert(names, pair[1]) end
-                local note = (REMOVED :: any)[name .. "." .. tostring(k)] or table.concat(names, ", ")
-                table.insert(problems, "unknown " .. name .. "." .. tostring(k) .. " (" .. note .. ")")
-            elseif type(v) ~= "boolean" then
-                table.insert(problems, name .. "." .. tostring(k) .. " must be a boolean, got " .. type(v))
-            else
-                (out :: any)[field] = v
-            end
-        end
-    end
+    if ok("cheatSheet") then out.cheatSheet = raw.cheatSheet end
     if ok("columnMap") then out.columnMap = raw.columnMap end
-    if ok("bringHere") then out.bringHere = raw.bringHere end
     if ok("style") then
         if table.find(options.STYLES, raw.style) then
             out.style = raw.style
         else
             table.insert(problems, "style must be \"" .. table.concat(options.STYLES, "\" or \"") .. "\", got " .. raw.style)
         end
-    end
-    if ok("positions") then
-        local positions: { [string]: Position } = {}
-        for piece, v in raw.positions do
-            -- A notice about a window sits on that window: its top or bottom.
-            if piece == "window" then
-                if v == "top" or v == "bottom" then
-                    out.noticePosition = v
-                else
-                    table.insert(problems, "positions.window must be \"top\" or \"bottom\", got " .. tostring(v))
-                end
-                continue
-            end
-            if type(piece) ~= "string" or not table.find(options.PIECES, piece) then
-                table.insert(problems, "unknown position " .. tostring(piece) .. " (window, "
-                    .. table.concat(options.PIECES, ", ") .. ")")
-                continue
-            end
-            -- A spot name, or { at = spot name, x = points right, y = points down }.
-            local at, x, y = v, 0, 0
-            if type(v) == "table" then
-                at, x, y = v.at or "", v.x or 0, v.y or 0
-            end
-            local align = if type(at) == "string" then options.SPOTS[at] else nil
-            if not align then
-                table.insert(problems, "positions." .. piece .. " must be " .. SPOT_LIST .. ", got " .. tostring(at))
-            elseif not finite(x) or not finite(y) then
-                table.insert(problems, "positions." .. piece .. ": x and y must be numbers (points)")
-            else
-                positions[piece] = { at = align, x = x, y = y }
-            end
-        end
-        out.positions = positions
     end
     if ok("hyper") then out.hyper = raw.hyper end
     if ok("settings") then out.settings = raw.settings end
@@ -211,13 +104,13 @@ function options.normalize(raw: any): (Options, { string })
     if ok("keys") then
         local keys: Keys = {}
         for k, v in raw.keys do
-            if not KEY_NAMES[k] then
-                table.insert(problems, "unknown key " .. tostring(k) .. " (windowState, cheatSheet, bring)")
+            if k ~= "cheatSheet" then
+                table.insert(problems, "unknown key " .. tostring(k) .. " (cheatSheet)")
             elseif type(v) ~= "string" or not options.isKey(v) then
                 table.insert(problems, "keys." .. tostring(k) .. " must be one key, such as \"I\", \"/\" or \"F5\""
                     .. " (Signpost adds Hyper itself)")
             else
-                (keys :: any)[k] = v
+                keys.cheatSheet = v
             end
         end
         out.keys = keys

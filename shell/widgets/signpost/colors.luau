@@ -1,14 +1,13 @@
 --!strict
--- Signpost's colors and style. `themed` uses the shell palette's roles, so notices, the sheet,
--- and the column map follow the theme and macOS light/dark like OmniWM's own
--- widgets.
+-- Signpost's colors and style. `themed` uses the shell palette's roles, so the sheet and the
+-- column map follow the theme and macOS light/dark like OmniWM's own widgets.
 -- Two styles: "glass" (default) puts every surface on Liquid Glass or a frosted material, with
 -- a tint (0–1, from macOS's Liquid Glass setting) for how much of the theme's surface color
 -- covers it: 0 shows the bare blur, 1 is solid. "solid" is Signpost's earlier look: solid
 -- panels, accent titles.
--- Notice accents stay fixed: they carry meaning. Pure; tested by tests/colors.test.luau.
+-- Pure; tested by tests/colors.test.luau.
 
-local message = require("./message")
+local shared = require("./shared")
 
 local colors = {}
 
@@ -19,7 +18,6 @@ colors.HAIRLINE = 0.5
 -- What differs between the styles besides color: materials, sheet geometry and motion.
 export type Style = {
     name: string,
-    defaultLook: string, -- notice look when none was picked
     sheetMaterial: string?, -- the cheat sheet, where it isn't native glass (sheetBlur)
     sheetPad: number, sheetRadius: number, sheetGap: number, gap: number,
     cardRadius: number, fieldRadius: number, activeBorder: number,
@@ -47,27 +45,25 @@ export type Optics = { saturation: number, rim: number, light: { x: number, y: n
 
 export type Colors = {
     text: string, muted: string, hyper: string, onAccent: string,
-    -- notices
-    glass: string?, -- the tint on native glass pieces (glass style only)
-    banner: string, bannerBorder: string,
-    shadow: string, shadowStrong: string,
     -- sheet
     sheet: string, sheetBorder: string, sheetShadow: string, cap: string, capBorder: string, card: string, cardBorder: string,
     hover: string, field: string, fieldBorder: string, esc: string, tag: string,
     keys: string, -- the sheet's shortcut glyphs and workspace numbers: secondary text that still reads
     -- column map
-    segment: string, segmentView: string, segmentDim: string, segmentTabs: string, overlay: string,
+    segment: string, segmentView: string, segmentDim: string, segmentTabs: string,
+    glass: string?, -- the tint on native glass pieces (glass style only)
+    overlay: string, overlayBorder: string, shadow: string,
     rim: string?, -- light edge on glass surfaces (glass style only)
     night: boolean?, -- glass style in dark mode
     edge: string?, -- dark hairline around native glass pieces (glass style only)
-    accents: { [string]: string }?, -- notice accent names to palette roles, so they adapt to light mode
+    accents: { [string]: string }?, -- accent names to palette roles, so they adapt to light mode
     light: boolean, -- light mode (themed, macOS light): accents need their darker ink for text
     style: Style,
 }
 
 local STYLES: { [string]: Style } = {
     glass = {
-        name = "glass", defaultLook = "glass",
+        name = "glass",
         -- Concentric corners: the sheet's radius is its padding plus the radius of what sits in
         -- it, at the top (the 28-high capsule search field, the kit's Large one, and tags): 12 + 14 = 26, near a macOS popover's 20. Cards have no box, as a menu's sections
         -- don't; the active mode's tint is concentric with its rows' highlight (8 + 4 = 12).
@@ -82,7 +78,7 @@ local STYLES: { [string]: Style } = {
         optics = { saturation = 1.1, rim = 0, light = { x = 0, y = -1 } },
     },
     solid = {
-        name = "solid", defaultLook = "banner",
+        name = "solid",
         sheetMaterial = "popover",
         sheetPad = 20, sheetRadius = 24, sheetGap = 16, gap = 14, colGap = 14, cardRadius = 14, cardPad = 12, fieldRadius = 12, activeBorder = 1.5,
         cardBorderWidth = 1,
@@ -92,7 +88,7 @@ local STYLES: { [string]: Style } = {
     },
 }
 -- The style names, sorted. The config half (options.luau) keeps its own copy;
--- tests/message.test.luau checks it against this one.
+-- tests/shared.test.luau checks it against this one.
 colors.STYLE_NAMES = {} :: { string }
 for name in STYLES do
     table.insert(colors.STYLE_NAMES, name)
@@ -108,14 +104,12 @@ function colors.alpha(color: string, o: number): string
     return color .. "/" .. tostring(math.floor(o * 1000 + 0.5) / 1000)
 end
 
--- Surfaces that take the tint; glass (and, in the glass style, the small overlays) take less
--- of it so they still read as glass.
-local SURFACES = { "banner", "sheet", "overlay" }
+-- Glass pieces take less of the tint than the sheet, so they still read as glass.
 local GLASS_SHARE = 0.7
 
--- The system colors behind the notice accents (message.luau owns the accents).
+-- The system colors behind the accents (shared.luau owns the accents).
 local ACCENT_ROLES: { [string]: string } = {}
-for name, accent in message.ACCENTS do
+for name, accent in shared.ACCENTS do
     ACCENT_ROLES[name] = accent.role
 end
 
@@ -133,7 +127,7 @@ colors.NIGHT_OPTICS = { saturation = 1.18, rim = 0.1, light = { x = 0, y = -1 } 
 local GLASS_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "accentForeground",
     keys = "secondaryForeground",
-    bannerBorder = "foreground/0.08", shadow = "shadow/0.1", shadowStrong = "shadow/0.32",
+    overlayBorder = "foreground/0.08", shadow = "shadow/0.1",
     sheetBorder = "foreground/0.1", sheetShadow = "shadow/0.32", cap = "foreground/0.12", capBorder = "foreground/0.12",
     card = "foreground/0.05", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.07",
     fieldBorder = "foreground/0.04", esc = "foreground/0.08", tag = "foreground/0.06",
@@ -160,14 +154,14 @@ local GLASS_DAY_PIECES: { [string]: string } = {
 }
 
 -- Solid style ---------------------------------------------------------------------------
--- The banner and the column map are opaque: they have no blur behind them, so any see-through
--- lets the window's own text and buttons show between theirs. The sheet keeps a little see-through over its frosted material.
+-- The column map is opaque: it has no blur behind it, so any see-through lets the window's own
+-- text and buttons show through. The sheet keeps a little see-through over its frosted material.
 
 local SOLID_THEMED = {
     text = "foreground", muted = "secondaryForeground", hyper = "accent", onAccent = "#ffffff",
     keys = "secondaryForeground",
-    banner = "surface", bannerBorder = "foreground/0.08",
-    shadow = "shadow/0.35", shadowStrong = "shadow/0.45",
+    overlayBorder = "foreground/0.08",
+    shadow = "shadow/0.35",
     sheet = "surface/0.94", sheetBorder = "foreground/0.08", sheetShadow = "shadow/0.5", cap = "foreground/0.12",
     capBorder = "foreground/0.10",
     card = "foreground/0.03", cardBorder = "foreground/0.06", hover = "foreground/0.08", field = "foreground/0.06",
@@ -188,9 +182,6 @@ function colors.make(tint: number?, style: string?, appearance: string?): Colors
         -- Dark glass needs more of the tint to keep its depth (see NIGHT_TINT).
         if night then t *= colors.NIGHT_TINT end
         out = table.clone(GLASS_THEMED)
-        for _, name in SURFACES do
-            out[name] = colors.alpha("surface", t)
-        end
         -- The sheet is dense text: at macOS's Clear glass a thin veil lets the windows behind
         -- read through it, so it keeps at least SHEET_TINT.
         out.sheet = colors.alpha("surface", math.max(t, if night then colors.SHEET_TINT.dark else colors.SHEET_TINT.light))
@@ -217,18 +208,17 @@ function colors.make(tint: number?, style: string?, appearance: string?): Colors
 end
 
 -- Contrast --------------------------------------------------------------------------------
--- The accents are fills (a notice's badge) and text (the solid style's titles, the sheet's tag).
--- Light mode's system colors are bright: white on orange or green is about 2:1, and orange text
--- on a white card no better. These pick a foreground for each accent fill and a darker ink for
--- accent text in light mode, by WCAG contrast.
+-- The accents are text (the solid style's titles, the sheet's tag). Light mode's system colors are
+-- bright: orange text on a white card is about 2:1. These pick a darker ink for accent text in
+-- light mode, by WCAG contrast.
 
--- The macOS light-mode system colors the accent roles (message.ACCENTS) show as.
+-- The macOS light-mode system colors the accent roles (shared.ACCENTS) show as.
 colors.LIGHT_ACCENTS = {
-    blue = "#007aff", amber = "#ff9500", green = "#34c759", red = "#ff3b30", purple = "#af52de", gray = "#8e8e93",
+    blue = "#007aff", amber = "#ff9500",
 } :: { [string]: string }
 
-colors.WHITE, colors.DARK_INK = "#ffffff", "#1c1c1e"
-colors.TEXT_CONTRAST, colors.GRAPHIC_CONTRAST = 4.5, 3
+colors.WHITE = "#ffffff"
+colors.TEXT_CONTRAST = 4.5
 
 local function linear(byte: number): number
     local c = byte / 255
@@ -268,19 +258,10 @@ function colors.darkenFor(hex: string, ratio: number): string
 end
 
 -- The hex color an accent (its `name`, or nil for a custom `hex`; a named accent's `hex` is its
--- dark-mode value, message.ACCENTS) is drawn in with colors `c`.
+-- dark-mode value, shared.ACCENTS) is drawn in with colors `c`.
 function colors.accentHex(c: Colors, name: string?, hex: string): string
     if c.light and name and colors.LIGHT_ACCENTS[name] then return colors.LIGHT_ACCENTS[name] end
     return hex
-end
-
--- The symbol or text color on a fill of the accent: the dark ink where it reads well (light
--- accents such as amber and green), else white.
-function colors.onAccentFor(c: Colors, name: string?, hex: string): string
-    local fill = colors.accentHex(c, name, hex)
-    if colors.contrast(colors.DARK_INK, fill) >= colors.TEXT_CONTRAST then return colors.DARK_INK end
-    if colors.contrast(colors.WHITE, fill) >= colors.GRAPHIC_CONTRAST then return colors.WHITE end
-    return colors.DARK_INK
 end
 
 -- Text in the accent on the card's own surface: in light mode a darker ink of it, so it reads on

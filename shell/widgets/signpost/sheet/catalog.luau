@@ -5,9 +5,6 @@ local catalog = {}
 
 -- Anything missing falls back to `humanize`; names it already gives ("balanceSizes") are left out.
 catalog.names = {
-    -- Bound by Signpost (config/signpost/setup.luau), not OmniWM hotkeys.
-    ["signpost.windowState"] = "Window state & why",
-    ["signpost.bring"] = "Bring the window that opened elsewhere",
     -- Mouse shortcuts from settings.luau's gestures (config/signpost/cheatsheet.luau).
     ["signpost.mouseMove"] = "Move tiled window", ["signpost.mouseResize"] = "Resize tiled window",
     ["signpost.mouseScroll"] = "Scroll columns",

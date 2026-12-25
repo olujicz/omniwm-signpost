@@ -3,18 +3,19 @@
 -- signpost.columnMap = "off" turns it off).
 -- `deps` = { ui, omniwm, json }: OmniShell's globals in init.luau, fakes in tests.
 
-local message = require("./message")
+local shared = require("./shared")
 local context = require("./context")
 local colors = require("./colors")
 local columnmap = require("./columnmap")
 local liquid = require("./liquid")
-local placement = require("./placement")
 
 return function(deps)
     local ui, omniwm = deps.ui, deps.omniwm
     local overlays = {}
 
     local MAP_SECONDS = 1.3
+    -- How far above the Dock the map sits.
+    local BOTTOM_GAP = 18
 
     -- Drops the runs' starts of workspaces not in `workspaces` (ctx.data.workspaces) but `keep`.
     -- Without a workspace list it keeps them all.
@@ -36,7 +37,7 @@ return function(deps)
         local MOTION = C.style.motion
         local state = ctx.state
         local quiet = (ctx.data.vars or {})["signpost.columnMap"] == "off" or state.sheet
-            or not message.showsFocused(context.navWorkspace(island), context.focusedWorkspace(ctx))
+            or not shared.showsFocused(context.navWorkspace(island), context.focusedWorkspace(ctx))
         -- Visible Containers (per display; nil or 0 when off). Read on every render so OmniWM keeps
         -- sending it. The run's start is kept per workspace, quiet or not, so it follows scrolling.
         local nav = island.navigation
@@ -83,10 +84,8 @@ return function(deps)
                 animate = MOTION, decorative = true }
         end
         local width, height = island.size.w, island.size.h
-        -- Above the Dock, or where shell var signpost.position.columnMap puts it.
-        local pos, dx, dy = placement.place(island, ctx.data.vars, "columnMap", "bottom")
-        local pill = { key = "pill", align = pos.align, dx = dx, dy = dy, decorative = true,
-            appear = { opacity = 0, dy = if placement.flips(pos, "bottom") then -6 else 6, animate = MOTION },
+        local pill = { key = "pill", align = "bottom", dy = context.usableBottom(island) - height - BOTTOM_GAP, decorative = true,
+            appear = { opacity = 0, dy = 6, animate = MOTION },
             exit = { opacity = 0, animate = 0.2 } }
         if C.style.liquidBlur then
             local w = 18 + 5 * (m.count - 1)
@@ -96,9 +95,9 @@ return function(deps)
             return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
                 liquid(pill, w, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
         end
-        -- The solid style: an opaque card with the banner's outline and a soft shadow.
+        -- The solid style: an opaque card with an outline and a soft shadow.
         pill.pad, pill.radius, pill.fill = 9, 12, C.overlay
-        pill.border, pill.borderWidth = C.bannerBorder, 1
+        pill.border, pill.borderWidth = C.overlayBorder, 1
         pill.shadow, pill.shadowRadius, pill.shadowOffset = C.shadow, 10, { x = 0, y = 3 }
         pill[1] = ui.row(row)
         return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom", ui.stack(pill) }

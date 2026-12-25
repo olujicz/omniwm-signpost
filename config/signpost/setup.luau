@@ -1,4 +1,4 @@
--- Signpost for OmniWM: window notices and a keyboard cheat sheet, in one shell widget.
+-- Signpost for OmniWM: a keyboard cheat sheet and a column map, in one shell widget.
 -- In init.luau, once:
 --   require("./signpost/setup")()
 --

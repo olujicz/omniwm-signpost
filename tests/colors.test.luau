@@ -12,7 +12,7 @@ end
 check("default: themed", colors.pick(nil) == colors.themed)
 check("var unset: themed", colors.pick({}) == colors.themed)
 check("themed text is a palette role", colors.themed.text == "foreground")
--- Light and dark mode name the same colors, so a look can't miss one.
+-- Light and dark mode name the same colors, so neither can miss one.
 for name in colors.themedDark do
     check("themed has " .. name, (colors.themed :: any)[name] ~= nil)
 end
@@ -22,11 +22,11 @@ end
 
 -- Tint: how much of the surface color covers the material.
 -- The sheet is dense text, so it keeps at least SHEET_TINT, more than the default.
-check("default tint on themed surfaces", colors.themed.banner == "surface/0.75" and colors.themed.sheet == "surface/0.84",
+check("default tint on themed surfaces", colors.themed.sheet == "surface/0.84",
     colors.themed.sheet)
 check("glass takes less tint", colors.themed.glass == "surface/0.525", colors.themed.glass)
 local tinted = colors.pick({ ["signpost.glassTint"] = "1" })
-check("glass tint var: Tinted surfaces", tinted.banner == "surface/0.85" and tinted.text == "foreground", tinted.banner)
+check("glass tint var: Tinted surfaces", tinted.glass ~= colors.themed.glass and tinted.text == "foreground", tinted.glass)
 check("glass tint var: same table each render", colors.pick({ ["signpost.glassTint"] = "1" }) == tinted)
 check("glass tint var clamped", colors.tint({ ["signpost.glassTint"] = "3" }) == colors.TINTED_TINT)
 check("bad glass tint var: default", colors.pick({ ["signpost.glassTint"] = "lots" }) == colors.themed)
@@ -39,9 +39,8 @@ local solid = colors.pick(nil, "solid")
 check("solid: the sheet's own opacity", solid.sheet == "surface/0.94", solid.sheet)
 -- Solid pieces have no blur behind them, so they are opaque: any see-through shows the window's
 -- own text and buttons between theirs.
-check("solid: opaque banner and map", solid.banner == "surface" and solid.overlay == "surface")
-check("solid: solid panels, banner notices", solid.style.sheetMaterial == "popover"
-    and solid.style.defaultLook == "banner")
+check("solid: opaque map", solid.overlay == "surface")
+check("solid: solid panels", solid.style.sheetMaterial == "popover")
 check("solid: same table each render", colors.pick(nil, "solid") == solid)
 check("glass: overlays on glass", colors.themed.overlay == colors.themed.glass)
 check("isStyle", colors.isStyle("solid") and colors.isStyle("glass") and not colors.isStyle("x") and not colors.isStyle(nil))
@@ -51,7 +50,7 @@ for name in gg do
         or name == "liquidBlur" or name == "sheetBlur" or name == "optics" or (cg :: any)[name] ~= nil)
 end
 
--- Fine tuning: light rim on glass only, accents and the call dot follow the theme.
+-- Fine tuning: light rim on glass only, accents follow the theme.
 check("glass: rim on the edge", colors.themed.rim ~= nil and colors.themed.sheetBorder == colors.themed.rim)
 check("solid: no rim", solid.rim == nil and solid.sheetBorder == "foreground/0.08")
 check("themed accents are system colors", colors.themed.accents ~= nil and colors.themed.accents.amber == "orange"
@@ -76,7 +75,6 @@ check("tint follows macOS glass", colors.tint({ ["signpost.glassTint"] = "0.85" 
 check("no tint at all", colors.tint({}) == nil and colors.tint(nil) == nil)
 check("solid ignores macOS glass", colors.pick({ ["signpost.glassTint"] = "0" }, "solid").sheet == "surface/0.94"
     and colors.tint({ ["signpost.glassTint"] = "0" }, "solid") == nil)
-check("glass tint picks the banner", colors.pick({ ["signpost.glassTint"] = "0" }).banner == "surface/0.2")
 -- The sheet is dense text: Clear glass would let the windows behind read through it.
 check("sheet keeps a floor tint", colors.pick({ ["signpost.glassTint"] = "0" }).sheet == "surface/" .. colors.SHEET_TINT.light
     and colors.pick({ ["signpost.glassTint"] = "1" }).sheet ~= "surface/" .. colors.SHEET_TINT.light)
@@ -121,8 +119,8 @@ check("dark mode: calm backdrop saturation", colors.NIGHT_OPTICS.saturation > 1 
 check("theme alpha uses opacity syntax", colors.alpha("accent", 0.2) == "accent/0.2")
 check("hex alpha keeps hex syntax", colors.alpha("#ffb340", 0.2) == "#ffb34033")
 
--- Contrast: what reads on an accent fill, and accent text on a light card (WCAG ratios).
-local message = require("../shell/widgets/signpost/message")
+-- Contrast: accent text on a light card (WCAG ratios).
+local shared = require("../shell/widgets/signpost/shared")
 check("contrast: white on black is 21", math.abs(colors.contrast("#ffffff", "#000000") - 21) < 0.01)
 check("contrast: same is 1", colors.contrast("#ff9500", "#ff9500") == 1)
 check("contrast: white on light orange is poor", colors.contrast("#ffffff", colors.LIGHT_ACCENTS.amber) < 3)
@@ -135,14 +133,11 @@ check("light mode is light", colors.themed.light and sets["solid light"].light a
 -- Light surfaces the accent text sits on: white, and macOS's light window grey.
 local LIGHT_SURFACES = { "#ffffff", "#ececec" }
 local accents: { { name: string?, hex: string } } = {}
-for name, a in message.ACCENTS do table.insert(accents, { name = name, hex = a.hex }) end
+for name, a in shared.ACCENTS do table.insert(accents, { name = name, hex = a.hex }) end
 for _, hex in { "#ffcc00", "#00c7be", "#5856d6" } do table.insert(accents, { name = nil, hex = hex }) end
 for setName, C in sets do
     for _, a in accents do
         local label = setName .. " " .. (a.name or a.hex)
-        local fill = colors.accentHex(C, a.name, a.hex)
-        local on = colors.onAccentFor(C, a.name, a.hex)
-        check("on accent: symbol reads (" .. label .. ")", colors.contrast(on, fill) >= 3, colors.contrast(on, fill))
         local drawn = if a.name and C.accents then C.accents[a.name] else a.hex
         local ink = colors.accentText(C, a.name, a.hex, drawn)
         if C.light then
@@ -155,9 +150,6 @@ for setName, C in sets do
         end
     end
 end
-check("light amber and green: dark symbol", colors.onAccentFor(colors.themed, "amber", message.ACCENTS.amber.hex) == colors.DARK_INK
-    and colors.onAccentFor(colors.themed, "green", message.ACCENTS.green.hex) == colors.DARK_INK)
-check("light blue: white symbol", colors.onAccentFor(colors.themed, "blue", message.ACCENTS.blue.hex) == colors.WHITE)
 check("darkenFor keeps a color that already reads", colors.darkenFor("#000000", 4.5) == "#000000")
 
 if failures > 0 then

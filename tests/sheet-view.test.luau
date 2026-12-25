@@ -43,7 +43,7 @@ local model = {
 }
 local function render(C: any, w: number?): any
     return view.render(model, { w = w or 1920, h = 1080, query = "", inputKey = "q", colors = C, ui = fake.ui,
-        runs = true, returnID = "focus", returnCommand = "focus-left", onRun = function() end,
+        returnID = "focus", returnCommand = "focus-left", onRun = function() end,
         onChange = function() end, onCancel = function() end, onKey = function() end, onOutside = function() end })
 end
 local tree = render(colors.themedDark)

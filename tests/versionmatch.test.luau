@@ -58,7 +58,7 @@ root.render(c)
 local reinstall = tagIn(c)
 check("mismatch: tag", reinstall ~= nil and string.find(reinstall.help, "install.sh", 1, true) ~= nil and reinstall.onClick == nil)
 check("mismatch: logged once", #omniwm.logs == 1 and string.find(omniwm.logs[1], "0.0.1", 1, true) ~= nil, #omniwm.logs)
-check("mismatch: no notice", c.state.notice == nil and #omniwm.timers == 0)
+check("mismatch: no timers", #omniwm.timers == 0)
 -- The config half catches up after an upgrade: the tag goes.
 c.data.vars["signpost.configVersion"] = VERSION
 check("match: no tag", tagIn(c) == nil and #omniwm.logs == 1)

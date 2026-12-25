@@ -1,13 +1,13 @@
 --!nonstrict
 -- The cheat sheet panel (in the Signpost island). Pure layout: sheetlayer.luau owns the
 -- state and passes handlers in `env`.
---   env = { w, h, query, inputKey, focus?, layout?, runs?, returnID?, returnCommand?, colors?, ui?, onChange,
+--   env = { w, h, query, inputKey, focus?, layout?, returnID?, returnCommand?, colors?, ui?, onChange,
 --           onCancel, onKey, onOutside, onRun }
 --   ui: the constructors to build with (OmniShell's `ui` when not given; tests pass their own).
 --   focus: title of the card for the keyboard mode that is on; it goes first, highlighted.
 --   layout: the focused workspace's layout when keys for the other one are dimmed (header tag).
 --   tag: { text, symbol, help, accent } from the version match (versionmatch.tag), or nil: a header tag.
---   runs: rows with a command (run.luau) are clickable; returnID marks the row Return runs, and
+--   Rows with a command (run.luau) are clickable; returnID marks the row Return runs, and
 --   returnCommand is what it runs (a series row has no command of its own: Return picks a member).
 
 local entries = require("./entries")
@@ -15,7 +15,7 @@ local layout = require("./layout")
 local run = require("./run")
 local frost = require("../frost")
 local liquid = require("../liquid")
-local message = require("../message")
+local shared = require("../shared")
 
 local view = {}
 
@@ -101,10 +101,10 @@ end
 -- What a line does when clicked: nil, or { command, id } with the env it runs through.
 type Click = { command: string, id: string, env: any }
 
--- The click for action `id`, when the sheet runs actions and the line isn't dimmed. The row
+-- The click for action `id`, when the line isn't dimmed. The row
 -- Return runs takes Return's command, so a series row it picked is marked and clickable too.
 local function clickFor(env, id: string?, dim: boolean?): Click?
-    if not env.runs or dim then return nil end
+    if dim then return nil end
     local command = if id ~= nil and id == env.returnID and env.returnCommand then env.returnCommand
         else run.command(id)
     return if command then { command = command, id = id :: string, env = env } else nil
@@ -207,7 +207,7 @@ end
 
 local function pairWidth(entry): number
     return capsWidth(splitKeys(entry.modifiers), nil) + capWidth(entry.next) + capWidth(entry.previous)
-        + message.estimateWidth("/", 13) + 3 * CAP_GAP
+        + shared.estimateWidth("/", 13) + 3 * CAP_GAP
 end
 
 -- A family member's indent under its sub-heading.
@@ -350,7 +350,7 @@ local function workspacesCard(model, w: number, env)
     local function labelOf(ws): string
         return if ws.displayName ~= "" then ws.displayName else "Workspace " .. ws.name
     end
-    -- An emoji is about 20 wide at 13 pt (with room to spare, so it isn't cut to "…"), more than message.estimateWidth allows; variation
+    -- An emoji is about 20 wide at 13 pt (with room to spare, so it isn't cut to "…"), more than shared.estimateWidth allows; variation
     -- selectors and joiners draw nothing.
     local function labelWidth(s: string): number
         local ascii, wide = "", 0
@@ -358,19 +358,19 @@ local function workspacesCard(model, w: number, env)
             if c < 128 then ascii ..= utf8.char(c)
             elseif c ~= 0xFE0F and c ~= 0x200D then wide += 22 end
         end
-        return math.ceil(message.estimateWidth(ascii, 13) + wide)
+        return math.ceil(shared.estimateWidth(ascii, 13) + wide)
     end
     local labelW, displayW = 0, 0
     for _, ws in model.workspaces do
         labelW = math.max(labelW, math.min(LABEL_MAX, labelWidth(labelOf(ws))))
         if ws.display ~= "" then
-            displayW = math.max(displayW, math.min(DISPLAY_MAX, message.estimateWidth(ws.display, 11)))
+            displayW = math.max(displayW, math.min(DISPLAY_MAX, shared.estimateWidth(ws.display, 11)))
         end
     end
     -- Where the apps start, from the row's padding.
     local appsAt = INSET + NUM_W + WS_GAP + labelW + (if displayW > 0 then WS_GAP + displayW else 0) + APPS_GAP
     for i, ws in model.workspaces do
-        local command = if env.runs then run.workspace(ws.name) else nil
+        local command = run.workspace(ws.name)
         local click = if command then { command = command, id = "workspace:" .. ws.name, env = env } else nil
         local sel = filled(click)
         local head = rowProps({ key = "w" .. i, align = "leading", lead(),
@@ -419,7 +419,7 @@ end
 function view.render(model, env)
     C = env.colors or colors.themed
     U = env.ui or ui
-    ink = colors.accentText(C, "blue", message.ACCENTS.blue.hex, C.hyper)
+    ink = colors.accentText(C, "blue", shared.ACCENTS.blue.hex, C.hyper)
     local narrow = env.w < 1440
     -- At most PANEL_MAX wide, so a short action isn't far from its keys.
     local panelW = math.min(PANEL_MAX, math.floor(env.w * (if narrow then 0.95 else 0.75)))
@@ -520,8 +520,8 @@ function view.render(model, env)
     -- Halves from different versions (versionmatch.luau); its help says what to run.
     local versionTag = nil
     if env.tag then
-        -- The notice accent: its system color in light mode (C.accents), its dark hex otherwise.
-        local accent = message.ACCENTS[env.tag.accent]
+        -- The accent: its system color in light mode (C.accents), its dark hex otherwise.
+        local accent = shared.ACCENTS[env.tag.accent]
         local color = (C.accents and C.accents[env.tag.accent]) or (accent and accent.hex) or C.hyper
         -- As text on the sheet, darker in light mode so it reads.
         if accent then color = colors.accentText(C, env.tag.accent, accent.hex, color) end

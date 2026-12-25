@@ -26,14 +26,14 @@ Most tests run without OmniWM. `tests/fakeshell.luau` stands in for OmniShell, s
 
 The code is in two parts:
 
-- `config/signpost/` runs in OmniWM's config, from `init.luau`. It binds the keys, listens for window events and publishes the cheat-sheet data.
-- `shell/widgets/signpost/` is the island widget that draws the notices, the sheet and the column map.
+- `config/signpost/` runs in OmniWM's config, from `init.luau`. It binds the cheat-sheet key and publishes the cheat-sheet data.
+- `shell/widgets/signpost/` is the island widget that draws the sheet and the column map.
 
-The widget's `init.luau` only hands OmniShell's globals (`ui`, `omniwm`, `json`) to `root.luau`. `root.luau` puts the layers together (`noticelayer`, `overlays`, `sheetlayer`) and takes the triggers.
+The widget's `init.luau` only hands OmniShell's globals (`ui`, `omniwm`, `json`) to `root.luau`. `root.luau` puts the layers together (`overlays`, `sheetlayer`) and takes the triggers.
 
 The config half sends the cheat-sheet data to the widget as JSON in shell variables (`signpost.sheet.*`). The widget reads it only when the version stamp matches.
 
-A few lists live in both halves, such as the looks and the styles. Each copy names the test that checks the copies match.
+The list of styles lives in both halves. Each copy names the test that checks they match.
 
 ## Screenshots
 

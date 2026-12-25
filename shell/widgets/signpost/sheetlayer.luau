@@ -4,7 +4,7 @@
 -- row, or type and press Return, to run it.
 -- `deps` = { ui, omniwm, json }: OmniShell's globals in init.luau, fakes in tests.
 
-local message = require("./message")
+local shared = require("./shared")
 local context = require("./context")
 local search = require("./sheet/search")
 local view = require("./sheet/view")
@@ -23,7 +23,7 @@ return function(deps)
 
     -- Only the focused display's instance opens; every other display closes its sheet.
     function sheet.command(ctx, value: string?)
-        local action, display = message.sheetCommand(value)
+        local action, display = shared.sheetCommand(value)
         local island = ctx.data.island
         -- A hidden island (fullscreen app) doesn't open: the sheet would pop up later, unasked.
         local here = island ~= nil and island.visible ~= false and context.isTarget(ctx, display)
@@ -61,11 +61,7 @@ return function(deps)
             local ok, data, err = pcall(json.decode, raw)
             if ok and type(data) == "table" then
                 state.rawKey = raw
-                local prefs = if type(data.prefs) == "table" then data.prefs else {}
-                state.base = search.make(data, prefs)
-                state.followMode = prefs.followMode ~= false
-                state.followLayout = prefs.followLayout ~= false
-                state.runs = prefs.runActions ~= false
+                state.base = search.make(data, if type(data.prefs) == "table" then data.prefs else {})
                 state.filterKey = nil
             else
                 omniwm.log("signpost: cheat-sheet data: " .. tostring(if ok then err or "not a JSON object" else data))
@@ -84,19 +80,15 @@ return function(deps)
     end
 
     -- What the sheet follows: the card to put first and highlight for the keyboard mode (OmniWM
-    -- shows its own pill for every mode, so Signpost draws none), the focused layout, and whether
-    -- rows run.
+    -- shows its own pill for every mode, so Signpost draws none), and the focused layout.
     local function follows(ctx)
-        local state = ctx.state
-        local focus = if state.followMode ~= false and context.currentMode(ctx) == "window" then "Window mode" else nil
-        local layout = if state.followLayout ~= false then context.focusedLayout(ctx) else nil
-        return focus, layout, state.runs ~= false
+        return if context.currentMode(ctx) == "window" then "Window mode" else nil, context.focusedLayout(ctx)
     end
 
     -- What the sheet shows for `base` (sheetModel) and `query`, with what it follows: the model
     -- for the focused layout, and the command and row Return runs for the query (run.first gives
     -- nothing for a query with nothing to search for, such as spaces or "+").
-    local function shown(base, query: string, focus, layout, runs: boolean)
+    local function shown(base, query: string, focus, layout)
         local model = base
         if layout then
             local m = table.clone(base)
@@ -104,7 +96,7 @@ return function(deps)
             model = m
         end
         local returnCommand, returnID = nil, nil
-        if runs and query ~= "" then
+        if query ~= "" then
             returnCommand, returnID = run.first(model.groups, model.workspaces, focus, query)
         end
         return model, returnCommand, returnID
@@ -152,8 +144,8 @@ return function(deps)
         onKey = function(ctx, e)
             if e.key == "escape" then escape(ctx) end
         end,
-        -- A press outside closes the sheet, unless another element of the island takes it (a
-        -- notice drawn over the sheet): that element's own click then runs.
+        -- A press outside closes the sheet, unless another element of the island takes it: that
+        -- element's own click then runs.
         onOutside = function(ctx, e)
             if e and e.claimed then return end
             sheet.close(ctx)
@@ -171,23 +163,23 @@ return function(deps)
         local base = sheetModel(ctx)
         local query = state.query or ""
         local inputKey = "q" .. (state.inputSeq or 0)
-        local focus, layout, runs = follows(ctx)
+        local focus, layout = follows(ctx)
         local c = state.viewCache
         if c and c.model == base and c.query == query and c.w == w and c.h == h and c.inputKey == inputKey
-            and c.focus == focus and c.layout == layout and c.runs == runs and c.colors == C and c.tag == tagKey then
+            and c.focus == focus and c.layout == layout and c.colors == C and c.tag == tagKey then
             return c.tree
         end
         -- With a query, Return runs the first runnable match; the sheet marks it.
-        local model, returnCommand, returnID = shown(base, query, focus, layout, runs)
+        local model, returnCommand, returnID = shown(base, query, focus, layout)
         state.returnCommand = returnCommand -- what the sheet marks (Return works it out afresh)
         local tree = view.render(model, {
             w = w, h = h, query = query, inputKey = inputKey, focus = focus, layout = layout, tag = tag,
-            runs = runs, returnID = returnID, returnCommand = returnCommand, colors = C, ui = ui,
+            returnID = returnID, returnCommand = returnCommand, colors = C, ui = ui,
             onChange = SHEET_ENV.onChange, onCancel = SHEET_ENV.onCancel,
             onKey = SHEET_ENV.onKey, onOutside = SHEET_ENV.onOutside, onRun = SHEET_ENV.onRun,
         })
         state.viewCache = { model = base, query = query, w = w, h = h, inputKey = inputKey, focus = focus,
-            layout = layout, runs = runs, colors = C, tag = tagKey, tree = tree }
+            layout = layout, colors = C, tag = tagKey, tree = tree }
         return tree
     end
 

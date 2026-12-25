@@ -14,8 +14,7 @@ run() { "$here/install.sh" "$@" >"$tmp/out" 2>&1; }
 run "$cfg"
 check "copy: config"  '[ -f "$cfg/signpost/setup.luau" ] && [ ! -L "$cfg/signpost" ]'
 check "copy: widget"  '[ -f "$cfg/shell/widgets/signpost/init.luau" ]'
-check "copy: cli"     '[ -x "$tmp/bin/signpost-notice" ]'
-check "copy: no update cli, no source record" '[ ! -e "$tmp/bin/signpost-update" ] && [ ! -e "$cfg/.signpost-source" ]'
+check "copy: nothing outside the config" '[ ! -e "$tmp/bin" ]'
 check "copy: no backup when nothing was there" '[ ! -d "$cfg/.backups" ]'
 check "says: init line"   'grep -q "signpost/setup" "$tmp/out"'
 check "says: create shell.luau" 'grep -q "Create shell/shell.luau" "$tmp/out"'
@@ -34,19 +33,6 @@ b="$cfg/.backups/$(ls "$cfg/.backups")"
 check "backup mirrors paths" '[ -f "$b/signpost/setup.luau" ] && [ -f "$b/shell/widgets/signpost/init.luau" ]'
 check "fresh copy installed" '! grep -q "changed" "$cfg/signpost/setup.luau"'
 
-# The command: a changed copy is backed up, an untouched one just replaced.
-rm -rf "$cfg/.backups"
-echo "# changed" >> "$tmp/bin/signpost-notice"
-run "$cfg"
-check "changed cli: backed up" 'grep -q "# changed" "$cfg"/.backups/*/bin/signpost-notice'
-check "changed cli: fresh copy" '! grep -q "# changed" "$tmp/bin/signpost-notice" && [ -x "$tmp/bin/signpost-notice" ]'
-rm -rf "$cfg/.backups"
-echo "# older version" >> "$tmp/bin/signpost-notice"
-cksum < "$tmp/bin/signpost-notice" > "$cfg/.signpost-notice.installed"
-run "$cfg"
-check "untouched older cli: no backup" '[ ! -d "$cfg/.backups" ]'
-check "untouched older cli: replaced" '! grep -q "older version" "$tmp/bin/signpost-notice"'
-
 # An older install the user never touched: replaced without a backup.
 sum() { (cd "$1" && find . -type f ! -name .installed | LC_ALL=C sort | while IFS= read -r f; do printf '%s\n' "$f"; cat "$f"; done) | cksum; }
 rm -rf "$cfg/.backups"
@@ -57,7 +43,7 @@ check "upgrade of untouched install: no backup" '[ ! -d "$cfg/.backups" ]'
 check "upgrade: new copy" '! grep -q "older version" "$cfg/signpost/setup.luau"'
 
 run "$cfg" --link
-check "--link after DIR" '[ -L "$cfg/signpost" ] && [ -L "$cfg/shell/widgets/signpost" ] && [ -L "$tmp/bin/signpost-notice" ]'
+check "--link after DIR" '[ -L "$cfg/signpost" ] && [ -L "$cfg/shell/widgets/signpost" ]'
 run --link "$cfg"
 check "--link again" '[ -L "$cfg/signpost" ]'
 run "$cfg"
@@ -99,25 +85,29 @@ check "added file: backed up" 'ls "$cfg"/.backups/*/signpost/mine.luau >/dev/nul
 check "no staging left" '! ls -d "$cfg"/.signpost-staging.* >/dev/null 2>&1'
 
 # MIGRATION(drop in 0.7.0), with retire in install.sh.
-# Up to 0.4.0 there was a signpost-update command and its record: removed, the command backed
-# up if it was changed. A link into this checkout goes; one into another checkout stays.
-rm -rf "$cfg/.backups"
-printf '#!/bin/sh\n' > "$tmp/bin/signpost-update"; cksum < "$tmp/bin/signpost-update" > "$cfg/.signpost-update.installed"
+# Up to 0.4.0 there was a signpost-update command and its record, up to 0.5.0 signpost-notice:
+# removed, a command backed up if it was changed. A link into this checkout goes; one into
+# another checkout stays.
+rm -rf "$cfg/.backups"; mkdir -p "$tmp/bin"
 printf '%s\ncopy\n%s\n' "$here" "$tmp/bin" > "$cfg/.signpost-source"
-run "$cfg"
-check "retired command: removed" '[ ! -e "$tmp/bin/signpost-update" ] && [ ! -e "$cfg/.signpost-update.installed" ] && [ ! -e "$cfg/.signpost-source" ]'
-check "retired command: untouched, no backup" '[ ! -d "$cfg/.backups" ]'
-printf '#!/bin/sh\n# mine\n' > "$tmp/bin/signpost-update"
-run "$cfg"
-check "retired command, changed: backed up" '[ ! -e "$tmp/bin/signpost-update" ] && grep -q mine "$cfg"/.backups/*/bin/signpost-update'
-rm -rf "$cfg/.backups"
-ln -s "$here/bin/signpost-update" "$tmp/bin/signpost-update"
-run "$cfg"
-check "retired command, linked here: removed" '[ ! -L "$tmp/bin/signpost-update" ]'
-ln -s "$tmp/elsewhere/bin/signpost-update" "$tmp/bin/signpost-update"
-run "$cfg"
-check "retired command, linked elsewhere: kept" '[ -L "$tmp/bin/signpost-update" ]'
-rm "$tmp/bin/signpost-update"
+for name in signpost-update signpost-notice; do
+    cli="$tmp/bin/$name"
+    printf '#!/bin/sh\n' > "$cli"; cksum < "$cli" > "$cfg/.$name.installed"
+    run "$cfg"
+    check "retired $name: removed" '[ ! -e "$cli" ] && [ ! -e "$cfg/.$name.installed" ] && [ ! -e "$cfg/.signpost-source" ]'
+    check "retired $name: untouched, no backup" '[ ! -d "$cfg/.backups" ]'
+    printf '#!/bin/sh\n# mine\n' > "$cli"
+    run "$cfg"
+    check "retired $name, changed: backed up" '[ ! -e "$cli" ] && grep -q mine "$cfg"/.backups/*/bin/$name'
+    rm -rf "$cfg/.backups"
+    ln -s "$here/bin/$name" "$cli"
+    run "$cfg"
+    check "retired $name, linked here: removed" '[ ! -L "$cli" ]'
+    ln -s "$tmp/elsewhere/bin/$name" "$cli"
+    run "$cfg"
+    check "retired $name, linked elsewhere: kept" '[ -L "$cli" ]'
+    rm "$cli"
+done
 
 # A copy that fails halfway: the installed copy stays as it was.
 co="$tmp/broken checkout"; mkdir "$co"
@@ -150,14 +140,6 @@ check "in place: no backup of an untouched copy" '[ ! -d "$cfg/.backups" ]'
 run "$cfg"
 check "back again: same folder still" '[ "$(ino "$cfg/signpost/setup.luau")" = "$before" ] && [ -f "$cfg/signpost/json.luau" ] && [ ! -e "$cfg/signpost/added.luau" ]'
 
-# A command that fails to copy: the installed one stays.
-co3="$tmp/cli checkout"; mkdir "$co3"
-(cd "$here" && tar cf - --exclude .git --exclude docs/images .) | (cd "$co3" && tar xf -)
-echo "# next" >> "$co3/bin/signpost-notice"; chmod 000 "$co3/bin/signpost-notice"
-if "$co3/install.sh" "$cfg" >"$tmp/out" 2>&1; then echo "FAIL unreadable command accepted"; fail=1; fi
-chmod 755 "$co3/bin/signpost-notice"
-check "failed command copy: old command kept" '[ -x "$tmp/bin/signpost-notice" ] && ! grep -q "# next" "$tmp/bin/signpost-notice"'
-
 # --uninstall: refused while init.luau or shell.luau uses Signpost (comments don't count); then
 # everything goes, a changed copy backed up first.
 u="$tmp/uninstall"; mkdir -p "$u/shell"
@@ -172,17 +154,13 @@ check "uninstall: says to set the island root back" 'grep -q "island root" "$tmp
 printf 'return { profiles = { default = { island = { root = "clock" } } } } -- root = "signpost"\n' > "$u/shell/shell.luau"
 echo "-- mine" >> "$u/shell/widgets/signpost/init.luau"
 run --uninstall "$u"
-check "uninstall: folders and command gone" '[ ! -e "$u/signpost" ] && [ ! -e "$u/shell/widgets/signpost" ] && [ ! -e "$tmp/bin/signpost-notice" ] && [ ! -e "$u/.signpost-notice.installed" ]'
+check "uninstall: folders gone" '[ ! -e "$u/signpost" ] && [ ! -e "$u/shell/widgets/signpost" ]'
 check "uninstall: changed widget backed up, config not" 'grep -q mine "$u"/.backups/*/shell/widgets/signpost/init.luau && ! ls -d "$u"/.backups/*/signpost >/dev/null 2>&1'
 run --uninstall "$u"
 check "uninstall again: nothing there" 'grep -q "nothing installed" "$tmp/out"'
 run "$u" --link
 run --uninstall "$u"
-check "uninstall linked: links gone, checkout kept" '[ ! -L "$u/signpost" ] && [ ! -L "$tmp/bin/signpost-notice" ] && [ -f "$here/config/signpost/setup.luau" ]'
-ln -s "$tmp/elsewhere/bin/signpost-notice" "$tmp/bin/signpost-notice"
-run --uninstall "$u"
-check "uninstall: another checkout's command kept" '[ -L "$tmp/bin/signpost-notice" ]'
-rm "$tmp/bin/signpost-notice"
+check "uninstall linked: links gone, checkout kept" '[ ! -L "$u/signpost" ] && [ -f "$here/config/signpost/setup.luau" ]'
 if run --link --uninstall "$u"; then echo "FAIL --link with --uninstall accepted"; fail=1; fi
 
 [ "$fail" = 0 ] && echo "ok: install"

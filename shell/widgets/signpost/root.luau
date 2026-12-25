@@ -3,17 +3,14 @@
 -- init.luau hands it OmniShell's globals; tests hand it fakes (tests/root.test.luau).
 --   deps = { ui, omniwm, json }
 
-local message = require("./message")
 local colors = require("./colors")
 local context = require("./context")
-local noticelayer = require("./noticelayer")
 local overlaysModule = require("./overlays")
 local sheetlayer = require("./sheetlayer")
 local versionmatch = require("./versionmatch")
 
 return function(deps)
     local ui, omniwm = deps.ui, deps.omniwm
-    local notices = noticelayer(deps)
     local overlays = overlaysModule(deps)
     local sheet = sheetlayer(deps)
     local checker = versionmatch.checker(omniwm)
@@ -26,16 +23,6 @@ return function(deps)
             -- display it is for: the cheat sheet there.
             local display = if type(event.value) == "string" and event.value ~= "" then event.value else nil
             sheet.command(ctx, if display then "toggle " .. display else "toggle")
-        elseif event.name == "show" then
-            notices.show(ctx, event.value or "")
-        elseif event.name == "look" then
-            local look = event.value or ""
-            if message.isLook(look) then
-                omniwm.store.set("look", look)
-                ctx.state.look = look
-            else
-                omniwm.log("signpost: unknown look: " .. look)
-            end
         elseif event.name == "style" then
             local style = event.value or ""
             if colors.isStyle(style) then
@@ -44,8 +31,6 @@ return function(deps)
             else
                 omniwm.log("signpost: unknown style: " .. style)
             end
-        elseif event.name == "hide" then
-            notices.hide(ctx)
         elseif event.name == "sheet" then
             sheet.command(ctx, event.value)
         elseif event.name == "mode" then
@@ -73,9 +58,6 @@ return function(deps)
         end
         local map = overlays.columnMap(ctx, island, C)
         if map then layers[#layers + 1] = map end
-        -- Notices keep drawing above the sheet.
-        local notice = notices.render(ctx, island, C)
-        if notice then layers[#layers + 1] = notice end
         return ui.stack(layers)
     end
 

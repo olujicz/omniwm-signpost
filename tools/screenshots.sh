@@ -1,5 +1,5 @@
 #!/bin/sh
-# Takes the README's screenshots from the running widget: the notice looks and the cheat sheet,
+# Takes the README's screenshots from the running widget: the cheat sheet in each style,
 # only those the README shows. Run it on an empty workspace, since glass shows a blur of whatever
 # is behind it.
 #
@@ -38,7 +38,7 @@ done
     || { echo "screenshots: no settings.luau and init.luau in $config (set OMNIWM_CONFIG)" >&2; exit 1; }
 luau_run() { if command -v mise >/dev/null 2>&1; then mise exec luau@0.748 -- luau "$@"; else luau "$@"; fi; }
 
-# The main display: its id for the notices (screencapture's display 1), and its menu bar's height
+# The main display: its id for the sheet (screencapture's display 1), and its menu bar's height
 # in points, kept out of the comparison since its clock and meters change between shots.
 main=$(omniwmctl query displays --format json | jq -c '.result.payload.displays[] | select(.isMain)')
 display=$(echo "$main" | jq -r .id)
@@ -56,7 +56,6 @@ trigger() { omniwmctl shell trigger signpost "$@" >/dev/null; }
 was=$(appearance)
 widgets=$(defaults read com.apple.WindowManager StandardHideWidgets 2>/dev/null || echo 0)
 restore() {
-    trigger hide 2>/dev/null || true
     trigger sheet close 2>/dev/null || true
     if [ "$(appearance)" != "$was" ]; then
         if [ "$was" = dark ]; then setDark true; else setDark false; fi
@@ -117,36 +116,14 @@ crop() {
 # Whether the README shows image `name`; the others aren't taken.
 used() { grep -q "docs/images/$1\.png" "$here/README.md"; }
 
-# Shows a notice in `look` (with the icon of app `bundle`, if given), captures it and crops it.
-notice() {
-    used "$1" || return 0
-    name=$1 look=$2 title=$3 text=$4 symbol=$5 accent=$6 bundle=${7:-}
-    empty
-    trigger show "$(jq -cn --arg t "$title" --arg x "$text" --arg s "$symbol" --arg a "$accent" \
-        --arg l "$look" --arg d "$display" --arg b "$bundle" \
-        '{title: $t, text: $x, symbol: $s, accent: $a, look: $l, display: $d, seconds: 6}
-         + (if $b == "" then {} else {bundle: $b} end)')"
-    sleep 1.6 # past the slide-in
-    screencapture -x -D1 "$tmp/shot.png"
-    trigger hide
-    sleep 0.8
-    after
-    crop "$tmp/shot.png" "$name" 900 24 4% # the glass shadow is faint: room for it
-}
-
 take() {
     mode=$1
-    trigger hide
     trigger sheet close
     sleep 1
     for style in glass solid; do
+        used "$mode-$style-sheet" || continue
         trigger style "$style"
         sleep 1.5
-        notice "$mode-$style-notice" glass "Floating" "App rule: Finder" macwindow.on.rectangle amber \
-            com.apple.finder
-        notice "$mode-$style-banner" banner "Opened on Chat" "Messages · ✦ 3 go there · ✦ G bring here" \
-            arrow.up.forward.app blue com.apple.MobileSMS
-        used "$mode-$style-sheet" || continue
         empty
         trigger sheet open "$display"
         sleep 2

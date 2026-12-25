@@ -1,7 +1,7 @@
 --!nonstrict
 -- What the widget reads from OmniShell's ctx, shared by its layers. Pure: tests pass a plain ctx.
 
-local message = require("./message")
+local shared = require("./shared")
 
 local context = {}
 
@@ -39,6 +39,14 @@ function context.currentMode(ctx): string?
     return kind or ctx.state.mode
 end
 
+-- The bottom of the area windows use (above the Dock), display-local: from the island's
+-- usableRect when it looks right, else the display's height.
+function context.usableBottom(island): number
+    local r, height = island.usableRect, island.size.h
+    if r and r.y + r.h <= height and r.y + r.h > height / 2 then return r.y + r.h end
+    return height
+end
+
 -- A value the widget keeps in `store` (omniwm.store), read once and then kept in ctx.state
 -- (false: none saved); the triggers that change it set both.
 function context.saved(ctx, store, name: string): any
@@ -50,13 +58,13 @@ function context.saved(ctx, store, name: string): any
     return state[name] or nil
 end
 
--- Whether the island instance on this display is the one a command or notice for `display`
--- (nil: the focused display) is for. See message.isTarget.
+-- Whether the island instance on this display is the one a command for `display`
+-- (nil: the focused display) is for. See shared.isTarget.
 function context.isTarget(ctx, display: string?): boolean
     local island = ctx.data.island
     if not island then return false end
     local bar = ctx.data.bar
-    return message.isTarget({ display = display } :: any, island.display, bar and bar.workspaces,
+    return shared.isTarget(display, island.display, bar and bar.workspaces,
         context.focusedWorkspace(ctx), bar and bar.monitorId, context.navWorkspace(island))
 end
 

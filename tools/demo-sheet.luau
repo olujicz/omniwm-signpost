@@ -26,19 +26,11 @@ settings.appRules = {
     { bundleId = "com.apple.PhotoBooth", layout = "float" },
 }
 
--- Signpost's own keys, as setup() lists them.
+-- The sheet's own key, as setup() lists it.
 local hyper = cheatsheet.settingsHyper(settings)
-local listed, sheetHotkey = {}, nil
-for _, k in cheatsheet.signpostKeys(nil) do
-    local shown = cheatsheet.shownBinding(k.binding, hyper, hyper)
-    if k.id == "signpost.cheatSheet" then
-        sheetHotkey = shown
-    else
-        table.insert(listed, { id = k.id, binding = shown })
-    end
-end
+local sheetHotkey = cheatsheet.shownBinding(cheatsheet.sheetKey(nil).binding, hyper, hyper)
 
-local payload = cheatsheet.payload(settings, { hotkeys = listed, sheetHotkey = sheetHotkey })
+local payload = cheatsheet.payload(settings, { sheetHotkey = sheetHotkey })
 local chunks = cheatsheet.chunks(payload, 4000)
 for i, chunk in chunks do
     print("signpost.sheet." .. i .. "\t" .. chunk)

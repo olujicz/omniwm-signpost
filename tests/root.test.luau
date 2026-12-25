@@ -1,6 +1,6 @@
 -- Run: tests/run.sh (or: luau tests/root.test.luau)
 -- The whole widget (root.luau, which init.luau hands OmniShell's globals) against fake globals:
--- triggers, notices, the column map and the cheat sheet.
+-- triggers, the column map and the cheat sheet.
 local fake = require("./fakeshell")
 local makeRoot = require("../shell/widgets/signpost/root")
 local cheatsheet = require("../config/signpost/cheatsheet")
@@ -44,152 +44,19 @@ fresh()
 local bare = { state = {}, data = { vars = {} } }
 check("no island: empty box", (root.render(bare) :: any).kind == "box")
 
--- A notice goes to the focused display only, with or without a workspace bar.
-fresh()
-local here, there, barless = context("1"), context("2"), context("1", false)
-for _, c in { here, there, barless } do
-    root.trigger(c, { name = "show", value = '{"title":"Hello","text":"there"}' })
-end
-check("notice: on the focused display", key(root.render(here), "notice") ~= nil)
-check("notice: not on another", key(root.render(there), "notice") == nil)
-check("notice: focused display without a bar", key(root.render(barless), "notice") ~= nil)
-omniwm.fire()
-check("notice: gone when its timer fires", key(root.render(here), "notice") == nil)
-
--- The pointer on a notice keeps it up and shows a close button; off it, the notice goes soon.
-local function piece(c) return fake.find(root.render(c), function(n) return n.onHover ~= nil end) end
-local function close(c) return fake.find(root.render(c), function(n) return n.key == "close" end) end
-root.trigger(here, { name = "show", value = '{"title":"Hello","seconds":20}' })
-check("hover: no close button before", close(here) == nil)
-piece(here).onHover(here, { phase = "began" })
-local closeBtn = close(here)
-local closeBody = closeBtn and key(closeBtn, "body")
-check("hover: close button", closeBtn ~= nil and closeBtn.help == "Dismiss")
-check("hover: close button blurs like the style's frosted surfaces", closeBtn ~= nil and closeBtn.blurRadius == 30,
-    closeBtn and closeBtn.blurRadius)
-check("hover: close button has no wash-out hover fill", closeBtn ~= nil and closeBtn.hover == nil
-    and closeBody ~= nil and closeBody.hover == nil)
-check("hover: close button splits material and fill for Reduce Transparency", closeBtn ~= nil and closeBtn.material == "thin"
-    and closeBtn.fill == nil and closeBody ~= nil and closeBody.fill ~= nil and closeBody.material == nil)
-omniwm.fire()
-check("hover: stays up past its time", key(root.render(here), "notice") ~= nil)
-piece(here).onHover(here, { phase = "changed" })
-check("hover: moving on the card is not leaving", #omniwm.timers == 0 and close(here) ~= nil, #omniwm.timers)
-piece(here).onHover(here, { phase = "ended" })
-check("hover: goes soon after", #omniwm.timers == 1 and omniwm.timers[1].seconds == 4, omniwm.timers[1] and omniwm.timers[1].seconds)
-check("hover: no close button after", close(here) == nil)
-piece(here).onHover(here, { phase = "began" })
-close(here).onClick(here)
-check("hover: close button dismisses", here.state.notice == nil and key(root.render(here), "notice") == nil)
-omniwm.fire()
-root.trigger(here, { name = "show", value = '{"title":"Quick","seconds":2}' })
-piece(here).onHover(here, { phase = "began" })
-piece(here).onHover(here, { phase = "ended" })
-check("hover: a short notice keeps its own time", omniwm.timers[#omniwm.timers].seconds == 2)
-omniwm.fire()
-
--- Glass notice: text and detail share the second line when they fit; when they don't, the
--- detail gets a third line of its own instead of being cut off.
-local function textOf(tree: any, k: string): string?
-    local n = key(tree, k)
-    return n and n.text
-end
-fresh()
-local g = context("1")
-root.trigger(g, { name = "show", value = '{"title":"Done","text":"ok","detail":"3 skipped","look":"glass"}' })
-check("glass: short text and detail on one line", textOf(root.render(g), "second") == "ok · 3 skipped", textOf(root.render(g), "second"))
-check("glass: short, no third line", key(root.render(g), "detail") == nil)
-root.trigger(g, { name = "show", value = '{"title":"Deploy finished","look":"glass",'
-    .. '"text":"All 14 services healthy, 3 warnings about deprecated config keys were logged",'
-    .. '"detail":"See the release notes"}' })
-check("glass: long text keeps its own line", textOf(root.render(g), "second") == "All 14 services healthy, 3 warnings about deprecated config keys were logged", textOf(root.render(g), "second"))
-check("glass: long, detail on a third line", textOf(root.render(g), "detail") == "See the release notes", textOf(root.render(g), "detail"))
-
--- A short glass notice held at its minimum width sits in the middle: even room on both sides.
-fresh()
-local short = context("1")
-short.format = { measure = function(text: string, _) return #text * 6, 14 end }
-root.trigger(short, { name = "show", value = '{"title":"Hi","look":"glass"}' })
-local st, en = key(root.render(short), "start"), key(root.render(short), "end")
-check("glass: short notice centred", st ~= nil and en ~= nil and st.w == en.w and st.w > 4, st and st.w)
-
-check("notice: host events ignored", (function()
-    root.trigger(here, { source = "host", name = "show", value = '{"title":"x"}' })
-    return here.state.notice == nil
-end)())
-
--- A refused timer: the notice is skipped (it could never hide) and logged.
-fresh()
-omniwm.refuseTimers = true
-local c = context("1")
-root.trigger(c, { name = "show", value = '{"title":"Hello"}' })
-check("refused timer: no notice", c.state.notice == nil and key(root.render(c), "notice") == nil)
-check("refused timer: logged", string.find(omniwm.logs[1] or "", "notice timer", 1, true) ~= nil, omniwm.logs[1])
-
--- A bad notice is logged, not shown.
-fresh()
-c = context("1")
-root.trigger(c, { name = "show", value = '{"text":"no title"}' })
-check("bad notice: logged", string.find(omniwm.logs[1] or "", "title is required", 1, true) ~= nil, omniwm.logs[1])
-
--- A window notice: bottom of the window, decorative all through, rising from below.
-fresh()
-c = context("1")
-root.trigger(c, { name = "show", value = '{"title":"Floating","windowX":100,"windowY":100,"windowW":800,"windowH":600}' })
-local tree = root.render(c)
-local win = key(tree, "window")
-check("window notice: placed at the window", win ~= nil and win.dx == 100 and win.dy == 100 and win.w == 800)
-local clickable = fake.find(win and win[1], function(n)
-    return n.kind ~= "glass" and n.kind ~= "shape" and n.decorative ~= true
-end)
-check("window notice: every node decorative", clickable == nil, clickable and clickable.kind)
-local placed = fake.find(win, function(n) return n.align == "bottom" end)
-check("window notice: at the bottom", placed ~= nil and placed.dy == -28)
-check("window notice: rises from below", placed ~= nil and placed.appear and placed.appear.dy > 0,
-    placed and placed.appear and placed.appear.dy)
--- The next notice at the top of the display is clickable again (no decorative state left over).
-root.trigger(c, { name = "show", value = '{"title":"Plain"}' })
-local top = fake.find(root.render(c), function(n) return n.onClick ~= nil end)
-check("top notice after a window notice: clickable", top ~= nil and top.decorative ~= true)
-
--- noticePosition = "top": at the top of the window, sliding down as before.
-c.data.vars["signpost.noticePosition"] = "top"
-root.trigger(c, { name = "show", value = '{"title":"Floating","windowX":100,"windowY":100,"windowW":800,"windowH":600}' })
-placed = fake.find(root.render(c), function(n) return n.align == "top" and n.dy == 28 end)
-check("noticePosition top: at the window's top", placed ~= nil and placed.appear.dy < 0)
-
--- positions: a notice placed at the bottom right, rising from below.
-fresh()
-local pc = context("1")
-pc.data.vars["signpost.position.notice"] = "bottomTrailing 0 0"
-root.trigger(pc, { name = "show", value = '{"title":"Corner"}' })
-local corner = fake.find(root.render(pc), function(n) return n.onHover ~= nil end)
-check("positions: notice at the bottom right", corner ~= nil and corner.align == "bottomTrailing" and corner.dx == -16
-    and corner.dy == -(1080 - (24 + 990) + 18) and corner.appear.dy > 0, corner and corner.dy)
--- A notice at the top sits under the menu bar.
-fresh()
-c = context("1")
-root.trigger(c, { name = "show", value = '{"title":"Hello"}' })
-local notice = fake.find(key(root.render(c), "notice"), function(n) return n.onHover ~= nil end)
-check("notice: under the menu bar", notice ~= nil and notice.dy == 32, notice and notice.dy)
-
 -- The column map: shows on the focused display when the focused column changes, even though
 -- the island holds no keyboard focus (island.focused is false then).
 fresh()
-c = context("1")
+local c = context("1")
 c.data.island.focused = false
 local nav = c.data.island.navigation
 nav.windows = { { id = "a", column = 1 }, { id = "b", column = 2 }, { id = "c", column = 3 } }
 check("map: not for the first snapshot", key(root.render(c), "columnMap") == nil)
 nav.focused = "b"
 check("map: shows when the column changes", key(root.render(c), "columnMap") ~= nil)
-check("map: pill at the bottom", (key(root.render(c), "pill") or {}).align == "bottom", (key(root.render(c), "pill") or {}).align)
-
-c.data.vars["signpost.position.columnMap"] = "topTrailing 0 4"
-local movedMap = key(root.render(c), "pill")
-check("map: moved by its position var", movedMap ~= nil and movedMap.align == "topTrailing" and movedMap.dy == 24 + 8 + 4
-    and movedMap.dx == -16 and movedMap.appear.dy < 0, movedMap and movedMap.dy)
-c.data.vars["signpost.position.columnMap"] = nil
+local pill = key(root.render(c), "pill")
+check("map: pill at the bottom, above the Dock", pill ~= nil and pill.align == "bottom" and pill.dy == (24 + 990) - 1080 - 18
+    and pill.appear.dy > 0, pill and pill.dy)
 omniwm.fire()
 check("map: hides when its timer fires", key(root.render(c), "columnMap") == nil)
 local other = context("2")
@@ -205,14 +72,11 @@ omniwm.refuseTimers = true
 nav.focused = "a"
 check("map: no timer, not shown", key(root.render(c), "columnMap") == nil)
 
--- Look and style triggers: saved, and read from the store only once.
+-- The style trigger: saved, and read from the store only once.
 fresh()
 c = context("1")
-root.trigger(c, { name = "look", value = "banner" })
-check("look: saved", omniwm.stored.look == "banner" and c.state.look == "banner")
-root.trigger(c, { name = "look", value = "nope" })
-check("look: unknown logged", #omniwm.logs == 1)
-omniwm.logs = {}
+root.trigger(c, { name = "style", value = "nope" })
+check("style: unknown logged", #omniwm.logs == 1 and c.state.style == nil, omniwm.logs[1])
 root.trigger(c, { name = "style", value = "solid" })
 check("style: saved", omniwm.stored.style == "solid")
 local reads = 0
@@ -236,7 +100,7 @@ local settings = { general = { hyperKeyModifiers = "Control+Option+Command" }, h
     { id = "toggleFocusedWindowFloating", binding = "Hyper+F" },
     { id = "toggleFloatingFocus", binding = "Hyper+Shift+F" },
 } }
-local payload = cheatsheet.payload(settings, { hotkeys = {}, sheetHotkey = "Hyper+Slash" })
+local payload = cheatsheet.payload(settings, { sheetHotkey = "Hyper+Slash" })
 local function withSheet(ctx)
     for i, chunk in cheatsheet.chunks(payload, 4000) do
         ctx.data.vars["signpost.sheet." .. i] = chunk
@@ -250,7 +114,7 @@ local away = withSheet(context("2"))
 root.trigger(c, { name = "sheet", value = "toggle" })
 root.trigger(away, { name = "sheet", value = "toggle" })
 check("sheet: opens on the focused display", c.state.sheet == true and away.state.sheet ~= true)
-tree = root.render(c)
+local tree = root.render(c)
 local input = fake.find(tree, function(n) return n.kind == "input" end)
 check("sheet: search field", input ~= nil and input.onChange ~= nil)
 -- A Shift variant's line is keyed e<n>s (sheet/view.luau, entryLines).
@@ -283,7 +147,7 @@ do
         { name = "1", displayName = string.rep("A very long workspace name ", 4),
             monitorAssignment = { type = "specificDisplay", output = { name = "A display with a long name" } } },
     }, appRules = { { bundleId = "com.example.editor", assignToWorkspace = "1" } } },
-        { hotkeys = {}, sheetHotkey = "Hyper+Slash" })
+        { sheetHotkey = "Hyper+Slash" })
     local wc = context("1")
     for i, chunk in cheatsheet.chunks(wsPayload, 4000) do
         wc.data.vars["signpost.sheet." .. i] = chunk
@@ -298,14 +162,13 @@ do
         and type(wsLabel.maxWidth) == "number" and type(wsDisplay.maxWidth) == "number"
         and wsLabel.maxWidth + wsDisplay.maxWidth < wsCard.w - 2 * wsCard.pad, wsLabel and wsLabel.maxWidth)
 end
--- In window mode the Window mode card goes first, marked "On now"; not in another mode, nor
--- when the sheet doesn't follow the mode.
+-- In window mode the Window mode card goes first, marked "On now"; not in another mode.
 do
-    local function modeSheet(prefs: any?): any
+    local function modeSheet(): any
         local modePayload = cheatsheet.payload({ general = settings.general, hotkeys = {
             { id = "toggleWindowMode", binding = "Hyper+Semicolon" },
             { id = "cycleSizeForward", binding = "Unassigned", modeKey = "R" },
-        } }, { hotkeys = {}, sheetHotkey = "Hyper+Slash", prefs = prefs })
+        } }, { sheetHotkey = "Hyper+Slash" })
         local mc = context("1")
         for i, chunk in cheatsheet.chunks(modePayload, 4000) do
             mc.data.vars["signpost.sheet." .. i] = chunk
@@ -324,9 +187,6 @@ do
     check("mode: window mode card first", onNow(mc) == "Window mode", onNow(mc))
     root.trigger(mc, { name = "mode", value = "paused" })
     check("mode: none for another mode", onNow(mc) == nil, onNow(mc))
-    mc = modeSheet({ followMode = false })
-    root.trigger(mc, { name = "mode", value = "window" })
-    check("mode: none when not following", onNow(mc) == nil, onNow(mc))
 end
 c.data.island.size = { w = 1920, h = 1080 }
 check("sheet: no Esc pill (Escape and the clear button do it)", key(tree, "esc") == nil)
@@ -397,73 +257,6 @@ check("clear click: the button goes with the query", c.state.query == "" and key
 fake.find(cleared, function(n) return n.kind == "input" end).onCancel(c)
 check("esc after clearing: closes sheet", c.state.sheet == false)
 
--- Look details: the solid banner's lines start at the left (as the glass banner's do); the
--- glass look's second line is as legible as its title.
-fresh()
-c = context("1")
-root.trigger(c, { name = "style", value = "solid" })
-root.trigger(c, { name = "show", value = '{"title":"Banner","text":"a longer line under the title","look":"banner","accent":"amber"}' })
-local bannerTree = key(root.render(c), "notice")
-local lines = key(bannerTree, "lines")
-check("solid banner: lines start at the left", lines ~= nil and lines.center == false and lines.align == "leading")
-local bannerSub = lines and lines[2]
-check("solid banner: subtitle capped to 1 line", bannerSub ~= nil and bannerSub.lines == 1, bannerSub and bannerSub.lines)
-local bannerTitleRow = lines and lines[1]
-check("solid banner: light-mode symbol uses darkened ink", bannerTitleRow ~= nil and bannerTitleRow[1].color == bannerTitleRow[2].color
-    and string.sub(bannerTitleRow[1].color, 1, 1) == "#", bannerTitleRow and bannerTitleRow[1].color)
--- The solid style has only the banner: a glass notice is drawn as its banner.
-root.trigger(c, { name = "show", value = '{"title":"T","text":"in solid","look":"glass"}' })
-tree = key(root.render(c), "notice")
-check("solid glass: drawn as the banner, no glass body", key(tree, "bar") ~= nil and key(tree, "lines") ~= nil
-    and fake.find(tree, function(n) return n.kind == "glass" end) == nil)
--- Glass banner hugs its measured text without extra trailing slack.
-root.trigger(c, { name = "style", value = "glass" })
-c.format = { measure = function(_text: string, _) return 200, 14 end }
-root.trigger(c, { name = "show", value = '{"title":"Opened","text":"Messages","look":"banner"}' })
-tree = key(root.render(c), "notice")
-local glassBannerNode = fake.find(tree, function(n) return n.w ~= nil and n.h == 64 end)
-check("glass banner: no stray +20 trailing slack", glassBannerNode ~= nil and glassBannerNode.w == 274,
-    glassBannerNode and glassBannerNode.w)
-c.format = nil
-root.trigger(c, { name = "style", value = "solid" })
-root.trigger(c, { name = "style", value = "glass" })
-root.trigger(c, { name = "show", value = '{"title":"Glass","text":"second line","look":"glass"}' })
-tree = key(root.render(c), "notice")
-local label, second = key(tree, "label"), key(tree, "second")
-check("glass look: second line in the text color", label ~= nil and second ~= nil and second.color == label.color
-    and second.size == 12, second and second.color)
-
--- A saved look that is gone (the HUD, before 0.5.0): notices take the default look.
-fresh()
-omniwm.stored.look = "hud"
-c = context("1")
-root.trigger(c, { name = "show", value = '{"title":"Hud"}' })
-check("unknown saved look: default look", c.state.notice ~= nil and key(root.render(c), "glass") ~= nil)
-root.trigger(c, { name = "look", value = "hud" })
-check("unknown look trigger: logged", omniwm.logs[#omniwm.logs] == "signpost: unknown look: hud", omniwm.logs[#omniwm.logs])
-for _, look in { "glass", "banner" } do
-    root.trigger(c, { name = "show", value = '{"title":"T","look":"' .. look .. '","symbol":"bolt","bundle":"com.example.gone"}' })
-    local shown = key(key(root.render(c), "notice"), "icon")
-    check(look .. ": the symbol when the app has no icon", shown ~= nil and shown.placeholder == "bolt"
-        and shown.color == nil, shown and shown.placeholder)
-end
--- Light mode: accent text on the card is darker than the system color, and an amber badge's
--- symbol is dark, so both read.
-local colorsModule = require("../shell/widgets/signpost/colors")
-fresh()
-local lightCtx = context("1")
-omniwm.stored.style = "solid"
-root.trigger(lightCtx, { name = "show", value = '{"title":"Low battery","accent":"amber","look":"banner"}' })
-local solidTitle = fake.find(key(root.render(lightCtx), "notice"), function(n) return n.text == "Low battery" end)
-check("light: solid title in a darker amber", solidTitle ~= nil and string.sub(solidTitle.color, 1, 1) == "#"
-    and colorsModule.contrast(solidTitle.color, "#ffffff") >= 3, solidTitle and solidTitle.color)
-omniwm.stored.style = nil
-fresh()
-lightCtx = context("1")
-root.trigger(lightCtx, { name = "show", value = '{"title":"x","accent":"amber","look":"glass","bundle":"com.apple.Safari"}' })
-local badge = key(key(root.render(lightCtx), "notice"), "badge")
-check("light: dark symbol on an amber badge", badge ~= nil and badge[1].color == colorsModule.DARK_INK, badge and badge[1].color)
-
 -- Escape on the sheet: clears the query, then closes it.
 fresh()
 local esc = context("1")
@@ -477,8 +270,7 @@ check("sheet: Escape clears the query", esc.state.sheet == true and esc.state.qu
 sheetNode.onKey(esc, { key = "escape" })
 check("sheet: Escape closes it", esc.state.sheet == false)
 
--- A press outside the sheet closes it, unless another element of the island (a notice over it)
--- takes the press.
+-- A press outside the sheet closes it, unless another element of the island takes the press.
 fresh()
 local outside = context("1")
 root.trigger(outside, { name = "sheet", value = "open" })
@@ -487,29 +279,6 @@ panelNode.onOutsidePress(outside, { claimed = true })
 check("sheet: a claimed press outside keeps it", outside.state.sheet == true)
 panelNode.onOutsidePress(outside, { claimed = false })
 check("sheet: a press outside closes it", outside.state.sheet == false)
-
--- A notice that fails to draw (here OmniShell refusing its glass) is logged and taken down; the
--- rest of the island still draws.
-omniwm = fake.omniwm()
-local brittle = setmetatable({ glass = function() error("glass refused") end }, { __index = fake.ui })
-root = makeRoot({ ui = brittle, omniwm = omniwm, json = fake.json })
-local broken = context("1")
-root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass"}' })
-root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass","windowX":100,"windowY":100,"windowW":800,"windowH":600}' })
-local okRender, brokenTree = pcall(root.render, broken)
-check("broken notice: the island still renders", okRender and brokenTree ~= nil and key(brokenTree, "notice") == nil,
-    if okRender then nil else brokenTree)
-check("broken notice: logged", string.find(omniwm.logs[#omniwm.logs] or "", "glass refused", 1, true) ~= nil,
-    omniwm.logs[#omniwm.logs])
-check("broken notice: taken down", broken.state.notice == nil)
-root.trigger(broken, { name = "show", value = '{"title":"Hi","look":"glass"}' })
-okRender = pcall(root.render, broken)
-check("broken notice at the top: the island still renders", okRender and broken.state.notice == nil)
--- A decoder that throws is caught too.
-root = makeRoot({ ui = fake.ui, omniwm = omniwm, json = { decode = function() error("decoder broke") end } })
-local okShow = pcall(root.trigger, broken, { name = "show", value = '{"title":"Hi"}' })
-check("throwing decoder: logged, not raised", okShow and string.find(omniwm.logs[#omniwm.logs] or "", "decoder broke", 1, true) ~= nil,
-    omniwm.logs[#omniwm.logs])
 
 -- The column map keeps a run start per workspace only while the workspace is there.
 fresh()
@@ -533,9 +302,6 @@ omniwm = fake.omniwm()
 local quiet = { decode = function(_text: string): (any, string?) return nil, "bad JSON at 2" end }
 root = makeRoot({ ui = fake.ui, omniwm = omniwm, json = quiet })
 local badCtx = context("1")
-root.trigger(badCtx, { name = "show", value = "{x" })
-check("bad notice JSON: reason logged", string.find(omniwm.logs[#omniwm.logs] or "", "bad JSON at 2", 1, true) ~= nil,
-    omniwm.logs[#omniwm.logs])
 badCtx.data.vars = { ["signpost.sheet.1"] = "{x", ["signpost.sheet.count"] = "1",
     ["signpost.sheet.version"] = cheatsheet.version("{x") }
 badCtx.state.sheet = true
@@ -547,23 +313,6 @@ root.render(badCtx)
 root.render(badCtx)
 check("bad sheet JSON: not decoded and logged again on every render", #omniwm.logs == logged, #omniwm.logs)
 
--- Review fixes: stale hover events, stale displays, the island toggle.
--- A notice that replaces one under the pointer keeps its own time: the old card's "ended" is no leave.
-fresh()
-local hv = context("1")
-root.trigger(hv, { name = "show", value = '{"title":"First"}' })
-local oldPiece = fake.find(root.render(hv), function(n) return n.onHover ~= nil end)
-oldPiece.onHover(hv, { phase = "began" })
-root.trigger(hv, { name = "show", value = '{"title":"Second","seconds":30}' })
-oldPiece.onHover(hv, { phase = "ended" })
-check("hover: a replaced card's leave keeps the new notice's time",
-    omniwm.timers[#omniwm.timers].seconds == 30 and not hv.state.hovered, omniwm.timers[#omniwm.timers].seconds)
--- A leave without an enter changes nothing either.
-local newPiece = fake.find(root.render(hv), function(n) return n.onHover ~= nil end)
-local timersBefore = #omniwm.timers
-newPiece.onHover(hv, { phase = "ended" })
-check("hover: a leave without an enter", #omniwm.timers == timersBefore and omniwm.timers[#omniwm.timers].seconds == 30)
-
 -- OmniShell's island toggle opens and closes the sheet on its display.
 fresh()
 local tg, tgAway = context("1"), context("2")
@@ -573,22 +322,6 @@ root.trigger(tgAway, { name = "toggle", value = "PHL" })
 check("toggle: opens the sheet on its display", tg.state.sheet == true and tgAway.state.sheet ~= true)
 root.trigger(tg, { name = "toggle", value = "PHL" })
 check("toggle: closes it again", tg.state.sheet == false)
-
--- A display notice with a command: a click runs it; where OmniWM refuses that from the island,
--- the palette's commands open instead.
-fresh()
-local cmd = context("1")
-root.trigger(cmd, { name = "show", value = '{"title":"Build failed","command":"Open Build Log"}' })
-local clickable = fake.find(root.render(cmd), function(n) return n.onClick ~= nil and n.cursor == "pointer" end)
-check("command notice: clickable", clickable ~= nil)
-clickable.onClick(cmd)
-check("command notice: click runs it", omniwm.invoked[1] == "Open Build Log", omniwm.invoked[1])
-check("command notice: click hides it", cmd.state.notice == nil)
-omniwm.invokeFlexCommand = function() error("omniwm.invokeFlexCommand requires a mouse click on a bar, popout or drawer") end
-root.trigger(cmd, { name = "show", value = '{"title":"Build failed","command":"Open Build Log"}' })
-clickable = fake.find(root.render(cmd), function(n) return n.onClick ~= nil and n.cursor == "pointer" end)
-clickable.onClick(cmd)
-check("command notice: refused, palette instead", omniwm.ran[#omniwm.ran] == "open-command-palette commands", omniwm.ran[#omniwm.ran])
 
 if failures > 0 then
     error(failures .. " test(s) failed")

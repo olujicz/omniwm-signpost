@@ -119,12 +119,9 @@ local all, some = cheatsheet.floatRules({
 })
 check("floatRules", all.calc == true and all["com.apple.finder"] == nil and some["com.apple.finder"] == true)
 
--- Shortcuts that init.luau binds itself (Hyper+I, Hyper+/) are listed from the same definitions.
-m = cheatsheet.model({}, { hotkeys = { { id = "signpost.windowState", binding = "Hyper+I" } }, sheetHotkey = "Hyper+Slash" })
-check("extra hotkeys listed", #m.hotkeys == 3 and m.hotkeys[3].id == "signpost.windowState" and m.sheetHotkey == "Hyper+Slash")
-local defaultKeys = cheatsheet.signpostKeys(nil)
-check("signpost keys", #defaultKeys == 3 and defaultKeys[1].key == "I" and defaultKeys[2].binding == "Hyper+Slash"
-    and defaultKeys[3].binding == "Hyper+G")
+-- The sheet's own key, which init.luau binds itself.
+m = cheatsheet.model({}, { sheetHotkey = "Hyper+Slash" })
+check("sheet key in the model", m.sheetHotkey == "Hyper+Slash", m.sheetHotkey)
 
 -- Sheet prefs from setup() go along as they are.
 m = cheatsheet.model({}, { prefs = { hide = { "x" } } })
@@ -186,13 +183,10 @@ check("installedFrom: nothing found means unknown", cheatsheet.installedFrom("")
 check("keyName: slash", cheatsheet.keyName("/") == "Slash")
 check("keyName: letter upper-cased", cheatsheet.keyName("i") == "I")
 check("keyName: named key kept", cheatsheet.keyName("Space") == "Space")
-local ks = cheatsheet.signpostKeys(nil)
-check("signpostKeys: defaults", #ks == 3 and ks[1].key == "I" and ks[1].binding == "Hyper+I" and ks[2].binding == "Hyper+Slash"
-    and ks[3].id == "signpost.bring" and ks[3].binding == "Hyper+G")
-ks = cheatsheet.signpostKeys({ bring = "B" })
-check("signpostKeys: bring given", #ks == 3 and ks[3].binding == "Hyper+B")
-ks = cheatsheet.signpostKeys({ windowState = "w" })
-check("signpostKeys: custom", ks[1].key == "W" and ks[1].binding == "Hyper+W" and ks[2].key == "/")
+local sheetKey = cheatsheet.sheetKey(nil)
+check("sheetKey: default", sheetKey.key == "/" and sheetKey.binding == "Hyper+Slash", sheetKey.binding)
+sheetKey = cheatsheet.sheetKey("w")
+check("sheetKey: custom", sheetKey.key == "W" and sheetKey.binding == "Hyper+W", sheetKey.binding)
 
 -- Clashes with settings.luau hotkeys, written as Hyper+ or as the Hyper modifiers.
 local clashSettings = { hotkeys = {

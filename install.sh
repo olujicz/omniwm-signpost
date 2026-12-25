@@ -58,10 +58,6 @@ recorded() { # recorded DIR: DIR is still the copy an install left there, by its
 untouched() { # untouched SRC DEST: DEST is SRC, or the copy an install left there
     diff -rq -x .installed -x .DS_Store "$1" "$2" >/dev/null 2>&1 || recorded "$2"
 }
-# The commands' checksums are kept next to the config (a bin folder is no place for extra files).
-cli_recorded() { # cli_recorded FILE REC: FILE is still the command an install left, by the checksum in REC
-    [ -f "$2" ] && [ "$(cksum < "$1")" = "$(cat "$2")" ]
-}
 keep() { # keep SRC REL: back up SRC, a copy the user changed, as $backup/REL
     mkdir -p "$(dirname "$backup/$2")"
     cp -R "$1" "$backup/$2"
@@ -85,22 +81,27 @@ code() {
 requires() { code "$dir/init.luau" | grep -q 'signpost/setup'; }
 island_root() { code "$dir/shell/shell.luau" | grep -Eq "root[[:space:]]*=[[:space:]]*[\"']signpost[\"']"; }
 
-# What earlier versions left that this one has no use for.
-# MIGRATION(drop in 0.7.0): two releases on, take out retire, its two calls and its tests.
+# What earlier versions left that this one has no use for: the signpost-update command (up to
+# 0.4.0) and signpost-notice (up to 0.5.0), with their checksums, and the record of where
+# Signpost came from. A command you changed is backed up first; a link to another checkout is
+# left alone.
+# MIGRATION(drop in 0.7.0): take out retire, `bin`, its two calls and its tests.
+retired=0
 retire() {
-    # Left by versions up to 0.4.0: the signpost-update command (a copy you changed is backed up
-    # first, a link to another checkout is left alone) and its record of where Signpost came from.
-    cli="$bin/signpost-update"
-    if [ -L "$cli" ]; then
-        case "$(readlink "$cli")" in "$here"/*) rm "$cli" ;; esac
-    elif [ -f "$cli" ]; then
-        cli_recorded "$cli" "$dir/.signpost-update.installed" || keep "$cli" bin/signpost-update
-        rm "$cli"
-    fi
-    rm -f "$dir/.signpost-update.installed" "$dir/.signpost-source"
+    for name in signpost-update signpost-notice; do
+        cli="$bin/$name" rec="$dir/.$name.installed"
+        if [ -L "$cli" ]; then
+            case "$(readlink "$cli")" in "$here"/*) rm "$cli"; retired=1 ;; esac
+        elif [ -f "$cli" ]; then
+            { [ -f "$rec" ] && [ "$(cksum < "$cli")" = "$(cat "$rec")" ]; } || keep "$cli" "bin/$name"
+            rm "$cli"; retired=1
+        fi
+        rm -f "$rec"
+    done
+    rm -f "$dir/.signpost-source"
 }
 
-# --uninstall: Signpost's folders and command go; a copy changed since the last install is backed
+# --uninstall: Signpost's folders go; a copy changed since the last install is backed
 # up first. init.luau and shell.luau must stop using it first: OmniWM's next reload would fail
 # without the config half, and the island would lose its root widget.
 if [ "$uninstall" = 1 ]; then
@@ -121,16 +122,8 @@ if [ "$uninstall" = 1 ]; then
             rm -rf "$dest"; removed=1
         fi
     done
-    cli="$bin/signpost-notice"
-    if [ -L "$cli" ]; then
-        # Only a link into this checkout: one into another checkout is that one's install.
-        case "$(readlink "$cli")" in "$here"/*) rm "$cli"; removed=1 ;; esac
-    elif [ -f "$cli" ]; then
-        cli_recorded "$cli" "$dir/.signpost-notice.installed" || keep "$cli" bin/signpost-notice
-        rm "$cli"; removed=1
-    fi
-    rm -f "$dir/.signpost-notice.installed"
     retire
+    [ "$retired" = 0 ] || removed=1
     if [ "$removed" = 1 ]; then echo "signpost removed from $dir"; else echo "signpost: nothing installed in $dir"; fi
     if [ -d "$backup" ]; then
         echo "  your changed copy is in $backup"
@@ -204,29 +197,6 @@ last=init.luau
 place "$here/shell/widgets/signpost" "shell/widgets/signpost"
 last=setup.luau
 place "$here/config/signpost" "signpost"
-# The command gets the same care: a copy changed since the last install is backed up before it
-# is replaced.
-mkdir -p "$bin"
-name=signpost-notice
-cli="$bin/$name"
-cli_sum="$dir/.$name.installed"
-# An untouched copy or a link stays until the new one replaces it: a copy that fails leaves
-# a working command.
-if [ ! -L "$cli" ] && [ -e "$cli" ] && ! cmp -s "$here/bin/$name" "$cli" && ! cli_recorded "$cli" "$cli_sum"; then
-    mkdir -p "$backup/bin"
-    mv "$cli" "$backup/bin/$name"
-fi
-if [ "$link" = 1 ]; then
-    ln -s "$here/bin/$name" "$cli.new.$$"
-    mv -f "$cli.new.$$" "$cli"
-    rm -f "$cli_sum"
-else
-    # Copied next to it, then renamed over it: never half a command, and never none.
-    cp "$here/bin/$name" "$cli.new.$$"
-    chmod +x "$cli.new.$$"
-    mv "$cli.new.$$" "$cli"
-    cksum < "$cli" > "$cli_sum"
-fi
 retire
 
 how=installed; [ "$link" = 1 ] && how="linked from $here"
@@ -234,11 +204,6 @@ echo "signpost $(cat "$here/VERSION") $how into $dir"
 if [ -d "$backup" ]; then
     echo "  your changed copy is in $backup"
 fi
-case ":$PATH:" in
-    *":$bin:"*) ;;
-    *) echo "  note: $bin is not on your PATH, so signpost-notice won't be found by name" ;;
-esac
-
 requires || cat <<'MSG'
 
 Add to init.luau (once):

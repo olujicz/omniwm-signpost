@@ -32,15 +32,8 @@ OmniWM reloads when these files change. If Signpost still doesn't show, restart 
 Read the log. Signpost logs a message when:
 
 - an option has the wrong type or an unknown name. It uses the default instead.
-- `settings.luau` already binds one of its keys. Your binding wins, and Signpost skips its own. Pick another key with `keys`; see [Keys](configuration.md#keys).
+- `settings.luau` already binds its key. Your binding wins, and Signpost skips its own. Pick another key with `keys`; see [Keys](configuration.md#keys).
 - a key in `keys` has modifiers in it, such as `"Shift+G"`. Give only the key: Signpost adds Hyper.
-
-## A notice from a script doesn't show
-
-- `signpost-notice: command not found`: the installer puts it in `~/.local/bin`. Add that folder to your `PATH`.
-- `signpost-notice` exits with a message about a look, an accent or the seconds: the value is wrong. Its message lists the right ones.
-- No message, and no notice: the widget dropped it. The log says why, for example `signpost: unknown accent: pink` or `signpost: title is required`.
-- A notice with `--display` shows nowhere: the id or name doesn't match a display. Check `omniwmctl query displays`.
 
 ## An app is missing from the Workspaces card
 

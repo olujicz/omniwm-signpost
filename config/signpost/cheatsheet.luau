@@ -50,26 +50,11 @@ function cheatsheet.keyName(key: string): string
     return KEY_NAMES[key] or (if #key == 1 then (string.gsub(key, "[a-z]", string.upper)) else key)
 end
 
-export type SignpostKey = { id: string, key: string, binding: string }
-
--- Shortcuts Signpost binds itself (not in settings.luau hotkeys): bound as hyper + key by
--- setup, listed on the sheet from here, so the two can't disagree. `keys` overrides the keys.
-local SIGNPOST_KEYS: { { id: string, option: string, default: string? } } = {
-    { id = "signpost.windowState", option = "windowState", default = "I" },
-    { id = "signpost.cheatSheet", option = "cheatSheet", default = "/" },
-    { id = "signpost.bring", option = "bring", default = "G" },
-}
-
-function cheatsheet.signpostKeys(keys: any?): { SignpostKey }
-    local out: { SignpostKey } = {}
-    for _, d in SIGNPOST_KEYS do
-        local given = if type(keys) == "table" then keys[d.option] else nil
-        local key: string? = if type(given) == "string" and given ~= "" then given else d.default
-        if not key then continue end
-        if #key == 1 then key = (string.gsub(key, "[a-z]", string.upper)) end
-        table.insert(out, { id = d.id, key = key, binding = "Hyper+" .. cheatsheet.keyName(key) })
-    end
-    return out
+-- The sheet's own key, which setup binds as hyper + key and the sheet lists; "/" unless `given`.
+function cheatsheet.sheetKey(given: string?): { key: string, binding: string }
+    local key = given or "/"
+    if #key == 1 then key = (string.gsub(key, "[a-z]", string.upper)) end
+    return { key = key, binding = "Hyper+" .. cheatsheet.keyName(key) }
 end
 
 local MODIFIER_ALIASES: { [string]: string } = { cmd = "command", ctrl = "control", opt = "option", alt = "option" }
@@ -241,7 +226,7 @@ function cheatsheet.mouse(settings: any): { Binding }
     return out
 end
 
--- `extra`: { hotkeys = {Binding}, sheetHotkey = string, prefs = table, installed = {[id]: true}? }
+-- `extra`: { sheetHotkey = string, prefs = table, installed = {[id]: true}? }
 -- from setup.luau. With `installed`, apps not in it are left off the Workspaces card.
 function cheatsheet.model(settings: any, extra: any?): Model
     local m: Model = {
@@ -268,10 +253,6 @@ function cheatsheet.model(settings: any, extra: any?): Model
 
     for _, f in cheatsheet.filledWhenMissing(settings, m.hyper) do
         table.insert(m.hotkeys, f)
-    end
-
-    for _, h in (extra and extra.hotkeys) or {} do
-        table.insert(m.hotkeys, { id = h.id, binding = h.binding })
     end
 
     local ws = settings.windowSwitcher

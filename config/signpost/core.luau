@@ -1,40 +1,16 @@
 -- Signpost's setup, built around an `omniwm` API so tests can pass a fake one
 -- (tests/setup.test.luau). setup.luau passes the real one.
 
-local json = require("./json")
-local notices = require("./notice")
 local cheatsheet = require("./cheatsheet")
 local optionsModule = require("./options")
-local bring = require("./bring")
 local VERSION = require("./version")
 
 local core = {}
 
 local WIDGET = "signpost"
-local READS = { "windows", "details", "columns", "frames", "monitors", "rules", "workspaces" }
--- What window.open needs (notices.openedElsewhere): the window and workspace
--- rows, and the monitors for the display you're on. "details" is required: without it a
--- workspace row has no `visible` or `displayName`, and every new window looked out of sight.
-core.OPEN_READS = { "windows", "workspaces", "monitors", "details" }
--- Windows that opened out of sight, waiting to be looked at again; the oldest go past this.
-core.WAITING_MAX = 8
--- Each key reads only what its action needs: the sheet only which display is current, bring the
--- rows it moves windows between (as window.open), the window-state notice everything.
-core.KEY_READS = {
-    ["signpost.cheatSheet"] = { "monitors", "details" },
-    ["signpost.bring"] = core.OPEN_READS,
-}
--- The notice looks, one palette command each. The widget (message.luau) keeps its own copy;
--- tests/message.test.luau checks they match.
-core.LOOKS = { "glass", "banner" }
-
--- A position as the widget reads it (placement.luau): "<align> <x> <y>", the nudge in whole
--- points (an integer prints without a decimal point the locale could turn into a comma).
-function core.positionVar(p: { at: string, x: number, y: number }): string
-    return p.at .. " " .. tostring(math.floor(p.x + 0.5)) .. " " .. tostring(math.floor(p.y + 0.5))
-end
+-- The sheet key reads only which display is current.
+local KEY_READS = { "monitors", "details" }
 local CHUNKS_KEY = "signpost.sheetChunks" -- how many signpost.sheet.<n> vars the last publish set
-local ELSEWHERE_KEY = "signpost.lastElsewhere" -- the bring key's window, kept across reloads
 -- macOS's Liquid Glass setting (System Settings › Appearance, Clear … Tinted) as `defaults` keeps it.
 local GLASS_READ = { "/usr/bin/defaults", "read", "-g", "NSGlassTintAmount" }
 local SETTINGS_APP = "com.apple.systempreferences"
@@ -54,28 +30,20 @@ local function capitalized(s: string): string
     return (string.gsub(s, "^[a-z]", string.upper))
 end
 
+-- The id of the display you're on, from `e.monitors` ("details" gives each row `current`), as the
+-- island's bar.monitorId has it ("display:2"); nil when unknown.
+local function currentDisplay(e: any): string?
+    for _, m in e.monitors or {} do
+        if m.current and m.id ~= nil then
+            local id = tostring(m.id)
+            return if string.sub(id, 1, 8) == "display:" then id else "display:" .. id
+        end
+    end
+    return nil
+end
+
 function core.make(wm: any): (options: any?) -> ()
     local done = false
-
-    local sheetMayBeOpen = false -- the sheet key was pressed since the last close sent
-
-    -- A notice (JSON) to the widget.
-    local function notify(notice: string)
-        wm.dispatch("shell", "trigger", WIDGET, "show", notice)
-    end
-
-    local function say(title: string, text: string?, e: any)
-        local t: { [string]: string | number } = { title = title, symbol = "info.circle", accent = "gray", seconds = 1.6 }
-        if text then t.text = text end
-        local display = notices.currentDisplay(e)
-        if display then t.display = display end
-        notify(json.encode(t))
-    end
-
-    local function show(e: any, id: string?)
-        local notice = notices.noticeFor(e, id)
-        if notice then notify(notice) end
-    end
 
     -- Unset vars a bigger payload (or a sheet now switched off) left behind. omniwm.store
     -- remembers the count across reloads; it can only be used inside a callback.
@@ -130,88 +98,6 @@ function core.make(wm: any): (options: any?) -> ()
         local settingsHyper: string = cheatsheet.settingsHyper(settings)
         local hyper: string = opts.hyper or settingsHyper
 
-        -- Signpost's own keys: a key settings.luau already uses stays with settings.luau, and
-        -- Signpost skips it and says so. Worked out first, so notices can name the bring key.
-        local wanted: { [string]: boolean } = {
-            ["signpost.windowState"] = opts.notices, ["signpost.cheatSheet"] = opts.cheatSheet,
-            ["signpost.bring"] = opts.bringHere,
-        }
-        -- Two Signpost keys on one chord: the first in signpostKeys order keeps it.
-        local free: { [string]: any } = {}
-        local claimed: { [string]: string } = {}
-        for _, k in cheatsheet.signpostKeys(opts.keys) do
-            if not wanted[k.id] then continue end
-            local taken = cheatsheet.clash(settings, hyper, k.binding, settingsHyper)
-            local chord = cheatsheet.normalBinding(k.binding, hyper)
-            if taken then
-                wm.log("signpost: " .. k.binding .. " is already " .. taken .. " in settings.luau; "
-                    .. "pick another key with setup{ keys = { ... } }")
-            elseif claimed[chord] then
-                wm.log("signpost: " .. k.binding .. " is already " .. claimed[chord] .. "; "
-                    .. k.id .. " gets no key, pick another with setup{ keys = { ... } }")
-            else
-                claimed[chord] = k.id
-                free[k.id] = k
-            end
-        end
-        -- A key as the sheet and notices name it (spelled out when Signpost's Hyper isn't settings.luau's).
-        local function shown(binding: string): string
-            return cheatsheet.shownBinding(binding, hyper, settingsHyper)
-        end
-        local bringKey = free["signpost.bring"]
-        local bringBinding: string? = if opts.bringHere and bringKey then shown(bringKey.binding) else nil
-
-        if opts.bringHere then
-            wm.on("window.close", function(e: any)
-                if e.id and wm.store.get(ELSEWHERE_KEY) == e.id then wm.store.set(ELSEWHERE_KEY, nil) end
-            end)
-        end
-
-        -- A new window on a workspace no display shows: say where it went, and remember it for
-        -- the bring key. Quiet for the first seconds after loading, when OmniWM admits every
-        -- open window.
-        local tellElsewhere = opts.notices and opts.noticeOpenedElsewhere
-        if tellElsewhere or opts.bringHere then
-            local started = false
-            wm.timer({ afterSeconds = 5 }, function()
-                started = true
-            end)
-            -- A window an app rule sends to its workspace opens before OmniWM shows you that
-            -- workspace, so the event's snapshot calls it out of sight. Each candidate is looked
-            -- at again a second later, with a fresh read: only one still out of sight counts.
-            -- One timer serves a burst of windows (a script may run 16 timers).
-            local waiting: { any } = {}
-            local recheck: any = nil
-            local function lookAgain(ctx: any)
-                recheck = nil
-                local list = waiting
-                waiting = {}
-                for _, opened in list do
-                    local e = notices.reopened(ctx, opened)
-                    local notice = e and notices.openedElsewhere(e, settings, bringBinding)
-                    if not notice then continue end
-                    if opts.bringHere then wm.store.set(ELSEWHERE_KEY, opened.id) end
-                    if tellElsewhere then notify(notice) end
-                end
-            end
-            wm.on("window.open", function(e: any)
-                if not started or not notices.openedElsewhere(e, settings, bringBinding) then return end
-                table.insert(waiting, { id = e.id, bundleId = e.bundleId })
-                if #waiting > core.WAITING_MAX then table.remove(waiting, 1) end
-                if not recheck then
-                    recheck = wm.timer({ afterSeconds = 1 }, lookAgain, { reads = core.OPEN_READS })
-                end
-            end, { reads = core.OPEN_READS })
-        end
-        if opts.notices then
-            for _, look in core.LOOKS do
-                wm.command("Signpost Look: " .. capitalized(look), function(ctx: any)
-                    wm.dispatch("shell", "trigger", WIDGET, "look", look)
-                    show(ctx, ctx.windowId)
-                end, { reads = READS })
-            end
-        end
-
         -- The style switch, kept by the widget across restarts (a `style` option wins at reload).
         for _, style in optionsModule.STYLES do
             wm.command("Signpost Style: " .. capitalized(style), function()
@@ -219,18 +105,29 @@ function core.make(wm: any): (options: any?) -> ()
             end)
         end
 
-        local actions: { [string]: (ctx: any) -> () } = {}
-        if opts.notices then
-            actions["signpost.windowState"] = function(ctx: any)
-                show(ctx, ctx.windowId)
-            end
-        end
+        local sheetHotkey: string? = nil
         if opts.cheatSheet then
-            -- The focused display goes along, so the sheet opens there even without a workspace bar.
-            actions["signpost.cheatSheet"] = function(ctx: any)
-                local display: string? = notices.currentDisplay(ctx)
-                sheetMayBeOpen = true
-                wm.dispatch("shell", "trigger", WIDGET, "sheet", if display then "toggle " .. display else "toggle")
+            local sheetMayBeOpen = false -- the sheet key was pressed since the last close sent
+            local k = cheatsheet.sheetKey(opts.keys and opts.keys.cheatSheet)
+            -- A key settings.luau already uses stays with settings.luau.
+            local taken = cheatsheet.clash(settings, hyper, k.binding, settingsHyper)
+            if taken then
+                wm.log("signpost: " .. k.binding .. " is already " .. taken .. " in settings.luau; "
+                    .. "pick another key with setup{ keys = { cheatSheet = ... } }")
+            else
+                -- A chord OmniWM refuses mustn't stop init.luau.
+                local ok, err = pcall(wm.keymap.set, hyper .. "+" .. k.key, function(ctx: any)
+                    -- The focused display goes along, so the sheet opens there even without a workspace bar.
+                    local display = currentDisplay(ctx)
+                    sheetMayBeOpen = true
+                    wm.dispatch("shell", "trigger", WIDGET, "sheet", if display then "toggle " .. display else "toggle")
+                end, { reads = KEY_READS })
+                if ok then
+                    -- As the sheet names it: spelled out when Signpost's Hyper isn't settings.luau's.
+                    sheetHotkey = cheatsheet.shownBinding(k.binding, hyper, settingsHyper)
+                else
+                    wm.log("signpost: couldn't bind " .. k.binding .. " (" .. tostring(err) .. ")")
+                end
             end
             -- Another window or app taking focus (a swipe to a fullscreen Space, Cmd-Tab) closes
             -- the sheet: a hidden island keeps it, and it would pop up again later, unasked.
@@ -243,44 +140,6 @@ function core.make(wm: any): (options: any?) -> ()
             wm.on("window.active", leave)
             wm.on("app.activated", leave)
         end
-        if opts.bringHere then
-            local function bringIt(ctx: any)
-                local saved = wm.store.get(ELSEWHERE_KEY)
-                local lastElsewhere: string? = if type(saved) == "string" then saved else nil
-                local plan, reason = bring.plan(ctx, lastElsewhere)
-                if not plan then
-                    say("Nothing to bring", bring.why(reason, lastElsewhere), ctx)
-                    -- "No focused workspace" passes (a workspace switch), and a minimized or
-                    -- hidden window can come back; keep the window for then.
-                    if reason ~= "no workspace" and reason ~= "hidden" then wm.store.set(ELSEWHERE_KEY, nil) end
-                    return
-                end
-                wm.store.set(ELSEWHERE_KEY, nil)
-                for _, d in plan do
-                    wm.dispatch(table.unpack(d))
-                end
-            end
-            actions["signpost.bring"] = bringIt
-            wm.command("Signpost: Bring Window Here", bringIt, { reads = core.OPEN_READS })
-        end
-        local listed = {}
-        local sheetHotkey: string? = nil
-        for _, k in cheatsheet.signpostKeys(opts.keys) do
-            local action = actions[k.id]
-            if not action or not free[k.id] then continue end
-            -- A bad chord (keys = { bring = "Shift+G" } slipped past options) mustn't stop init.luau.
-            local ok, err = pcall(wm.keymap.set, hyper .. "+" .. k.key, action,
-                { reads = core.KEY_READS[k.id] or READS })
-            if not ok then
-                wm.log("signpost: couldn't bind " .. k.binding .. " (" .. tostring(err) .. ")")
-                continue
-            end
-            if k.id == "signpost.cheatSheet" then
-                sheetHotkey = shown(k.binding)
-            else
-                table.insert(listed, { id = k.id, binding = shown(k.binding) })
-            end
-        end
 
         -- Widget-only switches.
         wm.timer({ afterSeconds = 1 }, function()
@@ -288,19 +147,6 @@ function core.make(wm: any): (options: any?) -> ()
                 wm.dispatch("shell", "unset", "signpost.columnMap")
             else
                 wm.dispatch("shell", "set", "signpost.columnMap", "off")
-            end
-            if opts.noticePosition == "top" then
-                wm.dispatch("shell", "set", "signpost.noticePosition", "top")
-            else
-                wm.dispatch("shell", "unset", "signpost.noticePosition")
-            end
-            for _, piece in optionsModule.PIECES do
-                local p = opts.positions and opts.positions[piece]
-                if p then
-                    wm.dispatch("shell", "set", "signpost.position." .. piece, core.positionVar(p))
-                else
-                    wm.dispatch("shell", "unset", "signpost.position." .. piece)
-                end
             end
             -- This half's version, which the widget compares with its own (a reinstall warning).
             wm.dispatch("shell", "set", "signpost.configVersion", VERSION)
@@ -328,7 +174,7 @@ function core.make(wm: any): (options: any?) -> ()
         wm.on("system.wake", readGlass)
 
         -- The keyboard mode goes to the widget for the mode-aware sheet.
-        if opts.cheatSheet and opts.sheetFollowsMode then
+        if opts.cheatSheet then
             -- The mode is global, so every display's instance takes it as is.
             -- Sent only when it changes: each trigger renders the widget on every display.
             local lastMode: string? = nil -- unknown after a reload: the widget may be in any mode
@@ -350,17 +196,8 @@ function core.make(wm: any): (options: any?) -> ()
         -- settings.luau as JSON in shell vars signpost.sheet.<n> (a var holds at most 4096
         -- bytes), then count and version; the widget reads them only when the hash matches.
         local extra: { [string]: any } = {
-            hotkeys = listed,
             sheetHotkey = sheetHotkey,
-            prefs = {
-                hide = opts.hide,
-                labels = opts.labels,
-                showWorkspaces = opts.showWorkspaces,
-                showFloating = opts.showFloating,
-                followMode = opts.sheetFollowsMode,
-                followLayout = opts.sheetFollowsLayout,
-                runActions = opts.sheetRunsActions,
-            },
+            prefs = { hide = opts.hide, labels = opts.labels },
         }
         -- Spotlight says which of the rules' apps are installed. Its index can be partial, so an
         -- app it doesn't list gets a second look in the usual app folders; only an app neither
