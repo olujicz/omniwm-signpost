@@ -4,6 +4,8 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 
 ## Unreleased
 
+## 0.6.0 (2026-12-25)
+
 - Signpost is now the cheat sheet and the column map, and shows no notices. "Opened on …", Hyper+I (window state and why), the "Signpost Look" commands and the `notices` option are gone. The log says so if you still set the option.
 - Hyper+G and "Signpost: Bring Window Here" are gone, with `bringHere`, `keys.bring` and `keys.windowState`.
 - The `signpost-notice` command and the `show` trigger behind it are gone, so scripts can't post notices through Signpost anymore. The installer removes the command from `~/.local/bin`, backing it up first if you changed it.
