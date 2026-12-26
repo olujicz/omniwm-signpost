@@ -5,6 +5,7 @@ local fake = require("./fakeshell")
 local view = require("../shell/widgets/signpost/sheet/view")
 local entries = require("../shell/widgets/signpost/sheet/entries")
 local colors = require("../shell/widgets/signpost/colors")
+local shared = require("../shell/widgets/signpost/shared")
 
 local failures = 0
 local function check(name: string, cond: boolean, got: any?)
@@ -227,6 +228,25 @@ check("floating icons: rows within one of each other", #counts >= 2 and math.abs
 -- Light mode's titles read, a step darker than the keys.
 check("light mode: titles lead the keys", colors.contrast(colors.themed.muted, "#ffffff") >= 5
     and colors.contrast(colors.themed.muted, "#ffffff") > colors.contrast(colors.themed.keys, "#ffffff"), colors.themed.muted)
+
+-- The centered sheet starts on a whole pixel, or every line on it blurs.
+check("snapped: already even", shared.snapped(900, 1080, 1) == 900)
+check("snapped: a pixel larger, 1x", shared.snapped(896, 1049, 1) == 897)
+check("snapped: no part of a pixel", shared.snapped(895.5, 1049, 1) == 897 and shared.snapped(899.5, 1080, 1) == 900)
+check("snapped: a pixel larger, Retina", shared.snapped(896.5, 1049, 0.5) == 897 and shared.snapped(896, 1049, 0.5) == 896)
+for _, case in { { 1, "glass" }, { 2, "glass" }, { 1, "solid" }, { 2, "solid" } } do
+    local scale, style = case[1] :: number, case[2] :: string
+    local C = colors.pick(nil, style, nil, scale)
+    for _, area in { 1049, 1056 } do
+        local sheet = view.render(model, { w = 1366, h = area, query = "", inputKey = "q", colors = C, ui = fake.ui })
+        if sheet.w == nil then sheet = key(sheet, "body") end -- frost: the sized layer is the inner one
+        local x, y = (1366 - sheet.w) / 2 * scale, (area - sheet.h) / 2 * scale
+        check(style .. " sheet on whole pixels at " .. scale .. "x in " .. area, x % 1 == 0 and y % 1 == 0, x .. ", " .. y)
+    end
+end
+-- The solid sheet's height is computed too, so its cards must measure up as well.
+local solidNav = key(render(colors.pick(nil, "solid")), "card1Navigate")
+check("cardHeight: matches the solid card", view.cardHeight(lines) == drawnHeight(solidNav), drawnHeight(solidNav))
 
 if failures > 0 then
     error(failures .. " test(s) failed")

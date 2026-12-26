@@ -30,6 +30,12 @@ function context.focusedLayout(ctx): string?
     return bar and bar.layout
 end
 
+-- This display's pixels per point, or nil before OmniWM 0.9.7, which doesn't tell. Selected, so
+-- the widget isn't drawn again for the rest of the bar's data.
+function context.scale(ctx): number?
+    return if ctx.select then ctx.select("bar", "scale") else nil
+end
+
 -- The keyboard mode now: the bar reports its kind live (when this display has a native bar);
 -- the trigger from setup.luau carries a named mode's name and covers displays without a bar.
 function context.currentMode(ctx): string?

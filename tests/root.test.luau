@@ -72,6 +72,23 @@ omniwm.refuseTimers = true
 nav.focused = "a"
 check("map: no timer, not shown", key(root.render(c), "columnMap") == nil)
 
+-- An even number of columns makes the map an odd width; the lit segment takes the extra pixel, so
+-- the centered map still starts on a whole pixel.
+for _, case in { { 1, "glass", 60 }, { 2, "glass", 59 }, { 1, "solid", 60 }, { 2, "solid", 59 } } do
+    fresh()
+    local two = context("1")
+    two.data.bar.scale = case[1]
+    two.select = function(k1: string, k2: string) local t = two.data[k1]; return t and t[k2] end
+    root.trigger(two, { name = "style", value = case[2] })
+    local n = two.data.island.navigation
+    n.windows = { { id = "a", column = 1 }, { id = "b", column = 2 } }
+    root.render(two)
+    n.focused = "b"
+    local segments = key(root.render(two), "segments")
+    local w = 18 + segments.gap + segments[1].w + segments[2].w
+    check("map: whole pixels, " .. case[2] .. " at " .. case[1] .. "x", w == case[3], w)
+end
+
 -- The style trigger: saved, and read from the store only once.
 fresh()
 c = context("1")
@@ -322,6 +339,24 @@ root.trigger(tgAway, { name = "toggle", value = "PHL" })
 check("toggle: opens the sheet on its display", tg.state.sheet == true and tgAway.state.sheet ~= true)
 root.trigger(tg, { name = "toggle", value = "PHL" })
 check("toggle: closes it again", tg.state.sheet == false)
+
+-- Hairlines follow the display's scale, also when it changes while the sheet is open.
+fresh()
+c = withSheet(context("1"))
+c.select = function(k1: string, k2: string) local t = c.data[k1]; return t and t[k2] end
+root.trigger(c, { name = "sheet", value = "toggle" })
+local function edge(): number
+    local content = fake.find(root.render(c), function(n) return n.key == "content" end)
+    return content.borderWidth
+end
+local function separator(): number
+    return fake.find(root.render(c), function(n) return n.key == "line" and n.fill ~= nil end).h
+end
+check("hairline: half a point without a scale", edge() == 0.5 and separator() == 0.5, edge())
+c.data.bar.scale = 1
+check("hairline: a point on a 1x display", edge() == 1 and separator() == 1, edge())
+c.data.bar.scale = 2
+check("hairline: half a point on Retina", edge() == 0.5 and separator() == 0.5, edge())
 
 if failures > 0 then
     error(failures .. " test(s) failed")

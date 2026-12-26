@@ -51,4 +51,12 @@ function shared.estimateWidth(text: string, size: number, weight: string?): numb
     return math.ceil(n * size * per)
 end
 
+-- `size` in whole pixels, one more if centering it in `area` would put its edges between two pixels, which
+-- blurs every line on it. `pixel`: one pixel in points (colors' `hairline`).
+function shared.snapped(size: number, area: number, pixel: number): number
+    local pixels = math.ceil(size / pixel - 0.001)
+    local free = math.floor(area / pixel + 0.5) - pixels
+    return (if free % 2 == 0 then pixels else pixels + 1) * pixel
+end
+
 return shared

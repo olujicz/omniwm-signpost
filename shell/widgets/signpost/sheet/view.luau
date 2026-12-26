@@ -282,9 +282,9 @@ end
 -- `outer`: padding outside that row (a card's, for a separator between cards).
 local function divider(key: string, w: number, outer: number?)
     local edge = (outer or 0) + ROW_PAD + INSET
-    return U.row{ key = key, w = w, h = colors.HAIRLINE, align = "leading",
-        U.box{ key = "lead", w = edge, h = colors.HAIRLINE },
-        U.box{ key = "line", w = w - 2 * edge, h = colors.HAIRLINE, fill = C.cardBorder } }
+    return U.row{ key = key, w = w, h = C.hairline, align = "leading",
+        U.box{ key = "lead", w = edge, h = C.hairline },
+        U.box{ key = "line", w = w - 2 * edge, h = C.hairline, fill = C.cardBorder } }
 end
 
 -- A section: its title in the menu header's style (Bold 13, secondary) over its rows. On glass it
@@ -422,7 +422,7 @@ function view.render(model, env)
     ink = colors.accentText(C, "blue", shared.ACCENTS.blue.hex, C.hyper)
     local narrow = env.w < 1440
     -- At most PANEL_MAX wide, so a short action isn't far from its keys.
-    local panelW = math.min(PANEL_MAX, math.floor(env.w * (if narrow then 0.95 else 0.75)))
+    local panelW = shared.snapped(math.min(PANEL_MAX, math.floor(env.w * (if narrow then 0.95 else 0.75))), env.w, C.hairline)
     local panelH = math.floor(env.h * 0.94)
     local columns = if narrow then 2 else 3
     local S = C.style
@@ -461,7 +461,7 @@ function view.render(model, env)
         -- Without card boxes, a menu's separator between sections (inset to the text).
         if #col > 0 and not S.cardOutline then
             col[#col + 1] = divider("sep" .. i, colW, S.cardPad)
-            heights[c] += S.gap + colors.HAIRLINE
+            heights[c] += S.gap + C.hairline
         end
         col[#col + 1] = cards[i]
         heights[c] += S.gap + view.cardHeight(sizes[i] - 2)
@@ -526,7 +526,7 @@ function view.render(model, env)
         -- As text on the sheet, darker in light mode so it reads.
         if accent then color = colors.accentText(C, env.tag.accent, accent.hex, color) end
         versionTag = U.row{ key = "version", h = HEADER_H, gap = 6, pad = 10, radius = S.fieldRadius,
-            fill = colors.alpha(color, 0.12), border = C.fieldBorder, borderWidth = colors.HAIRLINE, help = env.tag.help,
+            fill = colors.alpha(color, 0.12), border = C.fieldBorder, borderWidth = C.hairline, help = env.tag.help,
             U.symbol{ key = "symbol", name = env.tag.symbol, size = 13, weight = "medium", color = color },
             U.text{ key = "text", text = env.tag.text, size = 13, weight = "semibold", color = color } }
     end
@@ -534,12 +534,12 @@ function view.render(model, env)
 
     local appear = { opacity = 0, scale = 0.97, animate = { response = 0.3, bounce = S.sheetBounce } }
     local exit = { opacity = 0, scale = 0.98, animate = 0.15 }
-    -- Native glass needs the sheet's height: the tallest column, or the scroll area's limit.
+    -- The sheet's height (native glass needs it): the tallest column, or the scroll area's limit.
     local contentH = if empty then EMPTY_H else math.max(table.unpack(heights))
     -- When it scrolls, a gutter after the last card, so its bottom edge can scroll into view.
     local gutter = if contentH > scrollH then U.box{ key = "gutter", w = 1, h = S.sheetPad } else nil
+    local h = shared.snapped(2 * S.sheetPad + HEADER_H + S.sheetGap + math.min(contentH, scrollH), env.h, C.hairline)
     if S.sheetBlur then
-        local h = 2 * S.sheetPad + HEADER_H + S.sheetGap + math.min(contentH, scrollH)
         local look = colors.liquidLook(C, C.sheet, S.sheetBlur)
         look.shadow, look.shadowRadius, look.shadowOffset = C.sheetShadow, 28, { x = 0, y = S.sheetShadowY }
         -- Room for that shadow: its radius plus its drop, so the glass body doesn't clip it.
@@ -550,9 +550,9 @@ function view.render(model, env)
                 header,
                 U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true, center = false, body, gutter } }, U)
     end
-    return frost(U.column, { key = "sheet", w = panelW, maxHeight = panelH, gap = S.sheetGap, pad = S.sheetPad,
+    return frost(U.column, { key = "sheet", w = panelW, h = h, gap = S.sheetGap, pad = S.sheetPad,
         radius = S.sheetRadius, material = S.sheetMaterial, fill = C.sheet,
-        border = C.sheetBorder, borderWidth = colors.HAIRLINE,
+        border = C.sheetBorder, borderWidth = C.hairline,
         shadow = C.sheetShadow, shadowRadius = S.sheetShadowRadius, shadowOffset = { x = 0, y = S.sheetShadowY },
         appear = appear, exit = exit,
         focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,

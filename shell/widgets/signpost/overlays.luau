@@ -73,27 +73,30 @@ return function(deps)
             end
         end
         if not m or not state.mapShown then return nil end
+        local width, height = island.size.w, island.size.h
+        -- The map's width: 9 of padding on each side, the segments and the gaps between them. The
+        -- lit segment takes the pixel that centering may need.
+        local w = 18 + 5 * (m.count - 1)
+        for i = 1, m.count do
+            w += columnmap.width(m, i)
+        end
+        local mapW = shared.snapped(w, width, C.hairline)
         local row = { key = "segments", h = 6, gap = 5, align = "center" }
         for i = 1, m.count do
             local lit = i == m.focused
             -- A tabbed column (several windows) gets a faint outline; other on-screen columns are
             -- half lit (only with Visible Containers on).
-            row[#row + 1] = ui.box{ key = "c" .. i, w = columnmap.width(m, i), h = 6, radius = 3,
+            row[#row + 1] = ui.box{ key = "c" .. i, w = columnmap.width(m, i) + (if lit then mapW - w else 0), h = 6, radius = 3,
                 fill = if lit then C.segment elseif columnmap.inView(m, i) then C.segmentView else C.segmentDim,
                 border = if m.tabs[i] > 1 and not lit then C.segmentTabs else nil, borderWidth = 1,
                 animate = MOTION, decorative = true }
         end
-        local width, height = island.size.w, island.size.h
         local pill = { key = "pill", align = "bottom", dy = context.usableBottom(island) - height - BOTTOM_GAP, decorative = true,
             appear = { opacity = 0, dy = 6, animate = MOTION },
             exit = { opacity = 0, animate = 0.2 } }
         if C.style.liquidBlur then
-            local w = 18 + 5 * (m.count - 1)
-            for i = 1, m.count do
-                w += columnmap.width(m, i)
-            end
             return ui.stack{ key = "columnMap", w = width, h = height, align = "bottom",
-                liquid(pill, w, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
+                liquid(pill, mapW, 24, 12, colors.liquidLook(C, C.glass, C.style.liquidBlur), ui.stack, { align = "center", decorative = true, ui.row(row) }, ui) }
         end
         -- The solid style: an opaque card with an outline and a soft shadow.
         pill.pad, pill.radius, pill.fill = 9, 12, C.overlay

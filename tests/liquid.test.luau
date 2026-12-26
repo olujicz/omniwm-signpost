@@ -49,6 +49,12 @@ local inner = covered[2][1]
 check("covered: the glass shape sits a hairline in, concentric, so its circular corners stay under the cover",
     inner.w == 99 and inner.h == 49 and inner.dx == 24.5 and inner.dy == 24.5 and inner.radius == 19.5, inner.w)
 
+-- One pixel on a display that isn't Retina: every edge a whole point.
+local plain = liquid({ key = "p" }, 100, 50, 20, { fill = "f", cover = "c", edge = "e", sheen = "s", hairline = 1 },
+    kind("row"), {}, k)
+check("hairline from the look", plain[3].borderWidth == 1 and plain[4].borderWidth == 1 and plain[4].dx == 1
+    and plain[4].w == 98 and plain[2][1].w == 98 and plain[2][1].radius == 19, plain[3].borderWidth)
+
 local roomy = liquid({ key = "r" }, 100, 50, 20, { fill = "f", margin = 36 }, kind("row"), {}, k)
 check("margin: more room for a big shadow", roomy[2].w == 172 and roomy[2].dx == -36 and roomy[2][1].dx == 36,
     roomy[2].w)

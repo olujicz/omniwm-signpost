@@ -77,6 +77,13 @@ check("solid ignores macOS glass", colors.pick({ ["signpost.glassTint"] = "0" },
 check("sheet keeps a floor tint", colors.pick({ ["signpost.glassTint"] = "0" }).sheet == "surface/" .. colors.SHEET_TINT.light
     and colors.pick({ ["signpost.glassTint"] = "1" }).sheet ~= "surface/" .. colors.SHEET_TINT.light)
 
+-- Hairlines are one pixel of the display: its scale, or Retina's when OmniWM doesn't tell (before 0.9.7).
+check("hairline: by scale", colors.pick(nil, nil, nil, 1).hairline == 1 and colors.pick(nil, nil, nil, 2).hairline == 0.5)
+check("hairline: no usable scale", colors.pick(nil).hairline == 0.5 and colors.pick(nil, nil, nil, 0).hairline == 0.5)
+check("hairline: Retina is the default set, others cached", colors.pick(nil, nil, nil, 2) == colors.themed
+    and colors.pick(nil, nil, nil, 1) == colors.pick(nil, nil, nil, 1))
+check("hairline: in the glass look", colors.liquidLook(colors.pick(nil, nil, nil, 1), "x", 14).hairline == 1)
+
 -- Dark mode: a deeper tint, more blur, the glass's own lit rim and a fainter inner hairline;
 -- light mode keeps the rim off.
 local night = colors.pick(nil, nil, "dark")

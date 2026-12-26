@@ -42,7 +42,8 @@ return function(deps)
     function root.render(ctx)
         -- The style the widget keeps ("glass" or "solid"; the `style` trigger sets it).
         local style = context.saved(ctx, omniwm.store, "style")
-        local C = colors.pick(ctx.data.vars, if colors.isStyle(style) then style else nil, ctx.data.appearance)
+        local C = colors.pick(ctx.data.vars, if colors.isStyle(style) then style else nil, ctx.data.appearance,
+            context.scale(ctx))
         -- The version match; `tag` goes in the cheat sheet's header.
         local tag = checker(ctx)
         local island = ctx.data.island

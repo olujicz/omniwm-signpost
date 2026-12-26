@@ -12,7 +12,8 @@ local shared = require("./shared")
 local colors = {}
 
 colors.DEFAULT_TINT = 0.75
--- Width of the hairlines around glass pieces: one pixel on a Retina display, as macOS draws them.
+-- Width of a hairline on a Retina display: one pixel, as macOS draws them. Drawing goes by a set's
+-- own `hairline` (colors.pick), which is one pixel on the display it is for.
 colors.HAIRLINE = 0.5
 
 -- What differs between the styles besides color: materials, sheet geometry and motion.
@@ -56,6 +57,7 @@ export type Colors = {
     night: boolean?, -- glass style in dark mode
     edge: string?, -- dark hairline around native glass pieces (glass style only)
     accents: { [string]: string }?, -- accent names to palette roles, so they adapt to light mode
+    hairline: number, -- one pixel in points: 0.5 on Retina, 1 on other displays
     light: boolean, -- light mode (themed, macOS light): accents need their darker ink for text
     style: Style,
 }
@@ -201,6 +203,7 @@ function colors.make(tint: number?, style: string?, appearance: string?): Colors
     end
     out.accents = ACCENT_ROLES
     out.light = not night
+    out.hairline = colors.HAIRLINE
     out.style = s
     return (out :: any) :: Colors
 end
@@ -273,7 +276,7 @@ end
 function colors.liquidLook(c: Colors, fill: string, blur: number?)
     local o = if c.night and c.style.optics then colors.NIGHT_OPTICS else c.style.optics
     if c.night and blur then blur *= colors.NIGHT_BLUR end
-    return { fill = "#00000000", cover = fill, edge = c.edge, sheen = c.rim, shadow = c.shadow, blur = blur,
+    return { hairline = c.hairline, fill = "#00000000", cover = fill, edge = c.edge, sheen = c.rim, shadow = c.shadow, blur = blur,
         saturation = o and o.saturation, rim = o and o.rim, light = o and o.light }
 end
 
@@ -308,15 +311,18 @@ end
 local cache: { [string]: Colors } = {}
 
 -- `vars` are the shell vars (the tint, colors.tint); `style` is the style the widget keeps
--- (nil: glass); `appearance` is macOS's ("light" or "dark", ctx.data.appearance).
-function colors.pick(vars: { [string]: string }?, style: string?, appearance: string?): Colors
+-- (nil: glass); `appearance` is macOS's ("light" or "dark", ctx.data.appearance); `scale` the
+-- display's pixels per point (context.scale; nil: Retina's).
+function colors.pick(vars: { [string]: string }?, style: string?, appearance: string?, scale: number?): Colors
     local name = if colors.isStyle(style) then style :: string else "glass"
     local tint = colors.tint(vars, name)
     local night = if appearance == "dark" then "dark" else nil
-    local key = name .. ":" .. tostring(tint) .. ":" .. (night or "light")
+    local hairline = if scale and scale > 0 then 1 / scale else colors.HAIRLINE
+    local key = name .. ":" .. tostring(tint) .. ":" .. (night or "light") .. ":" .. hairline
     local found = cache[key]
     if not found then
         found = colors.make(tint, name, night)
+        found.hairline = hairline
         cache[key] = found
     end
     return found
