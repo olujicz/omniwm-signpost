@@ -188,7 +188,7 @@ end
 local function line(key: string, keysEl, action: string, dim: boolean?, click: Click?, width: number, keysW: number,
     indent: number?)
     local color = if filled(click) then C.onAccent else C.text
-    local props = rowProps({ key = key, align = "leading", opacity = if dim then 0.52 else nil }, width)
+    local props = rowProps({ key = key, opacity = if dim then 0.52 else nil }, width)
     props[#props + 1] = lead(INSET + (indent or 0))
     props[#props + 1] = U.text{ key = "action", text = action, size = 13, weight = "medium", color = color, lines = 1,
         maxWidth = actionWidth(width, keysW, click, indent or 0) }
@@ -225,7 +225,7 @@ end
 local function subheading(key: string, text: string, width: number, dim: boolean?)
     return U.column{ key = key, w = width, h = LINE_H, center = false, opacity = if dim then 0.52 else nil,
         U.box{ key = "above", w = 1, h = HEADING_DROP },
-        U.row{ key = "label", pad = ROW_PAD, align = "leading", lead(),
+        U.row{ key = "label", pad = ROW_PAD, lead(),
             U.text{ key = "heading", text = text, size = 11, weight = "bold", color = C.muted,
                 lines = 1, maxWidth = math.max(40, width - 2 * (ROW_PAD + INSET)) } } }
 end
@@ -282,7 +282,7 @@ end
 -- `outer`: padding outside that row (a card's, for a separator between cards).
 local function divider(key: string, w: number, outer: number?)
     local edge = (outer or 0) + ROW_PAD + INSET
-    return U.row{ key = key, w = w, h = C.hairline, align = "leading",
+    return U.row{ key = key, w = w, h = C.hairline,
         U.box{ key = "lead", w = edge, h = C.hairline },
         U.box{ key = "line", w = w - 2 * edge, h = C.hairline, fill = C.cardBorder } }
 end
@@ -293,7 +293,7 @@ end
 local function card(title: string, lines, key: string, w: number, active: boolean?)
     local S = C.style
     local inner = w - 2 * S.cardPad
-    local head = U.row{ key = "title", w = inner, h = HEAD_H, pad = ROW_PAD, align = "leading", lead(),
+    local head = U.row{ key = "title", w = inner, h = HEAD_H, pad = ROW_PAD, lead(),
         U.text{ key = "text", text = title, size = 13, weight = "bold",
             color = if active or S.accentTitles then ink else C.muted },
         if active then U.box{ key = "onGap", w = 8, h = 1 } else nil,
@@ -326,7 +326,7 @@ local function iconRows(apps, width: number, indent: number, key: string, out)
     for j, app in apps do
         local r = rows[#rows]
         if (j - 1) % per == 0 then
-            r = rowProps({ key = key .. j, gap = ICON_GAP, align = "leading" }, width)
+            r = rowProps({ key = key .. j, gap = ICON_GAP }, width)
             r[#r + 1] = U.box{ key = "indent", w = indent - ICON_GAP, h = 1 }
             rows[#rows + 1] = r
         end
@@ -373,16 +373,16 @@ local function workspacesCard(model, w: number, env)
         local command = run.workspace(ws.name)
         local click = if command then { command = command, id = "workspace:" .. ws.name, env = env } else nil
         local sel = filled(click)
-        local head = rowProps({ key = "w" .. i, align = "leading", lead(),
-            U.row{ key = "num", w = NUM_W, align = "leading",
+        local head = rowProps({ key = "w" .. i, lead(),
+            U.row{ key = "num", w = NUM_W,
                 U.text{ key = "name", text = ws.name, size = 13, weight = "medium", color = if sel then C.onAccent else C.keys } },
             U.box{ key = "numGap", w = WS_GAP, h = 1 },
-            U.row{ key = "labelSlot", w = labelW, align = "leading",
+            U.row{ key = "labelSlot", w = labelW,
                 U.text{ key = "label", text = labelOf(ws), size = 13, weight = "medium", color = if sel then C.onAccent else C.text,
                     lines = 1, maxWidth = labelW } } }, inner)
         if displayW > 0 then
             head[#head + 1] = U.box{ key = "displayGap", w = WS_GAP, h = 1 }
-            head[#head + 1] = U.row{ key = "displaySlot", w = displayW, align = "leading",
+            head[#head + 1] = U.row{ key = "displaySlot", w = displayW,
                 U.text{ key = "display", text = ws.display, size = 11,
                     color = if sel then C.onAccent else C.keys, lines = 1, maxWidth = displayW } }
         end
@@ -472,7 +472,7 @@ function view.render(model, env)
     local body
     local empty = #model.groups == 0 and #model.workspaces == 0 and #model.floating == 0
     if empty then
-        body = U.stack{ key = "emptyBox", w = inner, h = math.min(EMPTY_H, scrollH), align = "center",
+        body = U.stack{ key = "emptyBox", w = inner, h = math.min(EMPTY_H, scrollH),
             U.text{ key = "empty", text = if env.query ~= "" then "Nothing matches “" .. env.query .. "”"
                 else "No cheat-sheet data yet", size = 15, color = C.muted, lines = 1, maxWidth = inner - 40 } }
     else
@@ -548,7 +548,7 @@ function view.render(model, env)
             { gap = S.sheetGap, pad = S.sheetPad, center = false, radius = S.sheetRadius,
                 focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
                 header,
-                U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true, center = false, body, gutter } }, U)
+                U.column{ key = "scroll", w = inner, scroll = true, center = false, body, gutter } }, U)
     end
     return frost(U.column, { key = "sheet", w = panelW, h = h, gap = S.sheetGap, pad = S.sheetPad,
         radius = S.sheetRadius, material = S.sheetMaterial, fill = C.sheet,
@@ -557,7 +557,7 @@ function view.render(model, env)
         appear = appear, exit = exit,
         focusable = true, keys = { "escape" }, onKey = env.onKey, onOutsidePress = env.onOutside,
         header,
-        U.column{ key = "scroll", w = inner, maxHeight = scrollH, scroll = true,
+        U.column{ key = "scroll", w = inner, scroll = true,
             center = false, body, gutter },
     }, U.stack)
 end
