@@ -95,6 +95,12 @@ function cheatsheet.normalBinding(binding: string, hyper: string): string
     return table.concat(mods, "+")
 end
 
+-- Shortcuts OmniWM uses only inside the command palette ("palette.nextResult") or Overview
+-- ("overview.closeSelection"). They aren't global, and their binding may be "Default".
+local function isLocal(id: any): boolean
+    return type(id) == "string" and (string.sub(id, 1, 8) == "palette." or string.sub(id, 1, 9) == "overview.")
+end
+
 -- The settings.luau hotkey already on `binding` ("Hyper+I"), if any. Bindings there may spell
 -- Hyper out as its modifiers, in any order and case. `hyper` is what Hyper means in `binding`
 -- (Signpost's, setup{ hyper = … }); `settingsHyper` what it means in settings.luau (its
@@ -102,7 +108,7 @@ end
 function cheatsheet.clash(settings: any, hyper: string, binding: string, settingsHyper: string?): string?
     local want = cheatsheet.normalBinding(binding, hyper)
     for _, h in settings.hotkeys or {} do
-        if type(h.binding) == "string" and type(h.id) == "string"
+        if type(h.binding) == "string" and type(h.id) == "string" and not isLocal(h.id)
             and cheatsheet.normalBinding(h.binding, settingsHyper or hyper) == want then
             return h.id
         end
@@ -160,7 +166,7 @@ function cheatsheet.filledWhenMissing(settings: any, hyper: string): { Binding }
     local taken: { [string]: boolean } = {}
     for _, h in settings.hotkeys or {} do
         if type(h.id) == "string" then ids[h.id] = true end
-        if present(h.binding) then taken[cheatsheet.normalBinding(h.binding, hyper)] = true end
+        if present(h.binding) and not isLocal(h.id) then taken[cheatsheet.normalBinding(h.binding, hyper)] = true end
     end
     local out: { Binding } = {}
     for _, f in FILLED_WHEN_MISSING do
@@ -237,7 +243,7 @@ function cheatsheet.model(settings: any, extra: any?): Model
     }
 
     for _, h in settings.hotkeys or {} do
-        if type(h.id) ~= "string" then continue end
+        if type(h.id) ~= "string" or isLocal(h.id) then continue end
         if present(h.binding) then
             table.insert(m.hotkeys, { id = h.id, binding = h.binding })
         end

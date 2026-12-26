@@ -5,6 +5,7 @@ Releases are the `vX.Y.Z` tags on GitHub. Changes on `main` collect under Unrele
 ## Unreleased
 
 - Thin lines (the sheet's edge, its separators, the column map's edge) are exactly one pixel on every display. On displays that aren't Retina they were half a pixel, and the sheet and the map could sit between two pixels, so they looked faint or blurry. Needs OmniWM 0.9.7; older versions draw them as before.
+- The cheat sheet no longer lists shortcuts that work only inside the command palette or Overview (`palette.*` and `overview.*` in `settings.luau`) as if they worked everywhere. They also no longer keep Signpost from binding its own key.
 
 ## 0.6.0 (2026-12-25)
 

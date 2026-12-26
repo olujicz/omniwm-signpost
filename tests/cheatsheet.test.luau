@@ -207,6 +207,22 @@ check("clash: fewer modifiers isn't Hyper",
 check("normalBinding: same chord, same text",
     cheatsheet.normalBinding("Hyper+I", "Control+Option+Command") == cheatsheet.normalBinding("option+command+control+i", "Control+Option+Command"))
 
+-- palette.* and overview.* work only inside the command palette and Overview: not on the sheet,
+-- no clash with Signpost's key, and (as in OmniWM) no chord taken from undo.
+local localOnly = { hotkeys = {
+    { id = "palette.applicationActions", binding = "Default" },
+    { id = "palette.nextResult", binding = "Hyper+Slash" },
+    { id = "overview.closeSelection", binding = "Option+Command+Z" },
+    { id = "openCommandPalette.windows", binding = "Hyper+W" },
+} }
+local listed: { string } = {}
+for _, h in cheatsheet.model(localOnly).hotkeys do table.insert(listed, h.id) end
+check("local shortcuts: left off the sheet", table.concat(listed, ",") == "openCommandPalette.windows,undo,redo",
+    table.concat(listed, ","))
+check("local shortcuts: no clash", cheatsheet.clash(localOnly, "Control+Option+Command", "Hyper+Slash") == nil)
+check("local shortcuts: a global palette key still clashes",
+    cheatsheet.clash(localOnly, "Control+Option+Command", "Hyper+W") == "openCommandPalette.windows")
+
 -- Bundle ids match without regard to case (Spotlight query and filter).
 check("spotlight query ignores case", string.find(cheatsheet.spotlightQuery({ "com.a" }) or "", '"com.a"c', 1, true) ~= nil,
     cheatsheet.spotlightQuery({ "com.a" }))
