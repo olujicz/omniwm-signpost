@@ -20,10 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
-        with:
-          install_args: luau@0.748 shellcheck
-      - name: shellcheck
-        run: |
-          mise exec shellcheck -- shellcheck -s sh -S warning install.sh scripts/*.sh
-          mise exec shellcheck -- shellcheck -s sh -S warning -e SC2016,SC2034,SC2154 tests/*.sh
-      - run: sh tests/run.sh
+      # The tools come from mise.toml.
+      - run: mise exec -- just check
+      - run: mise exec -- just test
